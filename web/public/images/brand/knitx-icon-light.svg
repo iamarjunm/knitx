@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="KNITX Icon Light">
+  <rect width="1024" height="1024" fill="#FFFFFF" />
+  <g transform="translate(33, 0)">
+    <rect x="180" y="332" width="44" height="44" fill="#E11D2E" />
+    <g fill="#000000">
+      <!-- K -->
+      <path d="M246 332H310V692H246Z" />
+      <path d="M310 500L444 332H516L348 536Z" />
+      <path d="M332 496L382 456L522 692H450Z" />
+      <!-- X -->
+      <path d="M556 332H626L778 692H708Z" />
+      <path d="M708 332H778L626 692H556Z" />
+    </g>
+  </g>
+</svg>

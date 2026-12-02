@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Check, Lock } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Lock, Play } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useVault } from "@/context/VaultContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
@@ -320,6 +320,14 @@ export default function FlagshipHomeClient({
                     <span>{config.heroCtaSecondary || "EXPLORE DROPS"}</span>
                   </Link>
                 )}
+
+                <Link
+                  href="/trailer"
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 border border-white/45 bg-black/40 px-5 py-3.5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-sm transition-colors hover:border-white hover:bg-white hover:text-black sm:w-auto"
+                >
+                  <Play className="h-3 w-3 fill-current" />
+                  <span>WATCH FILM · 00:36</span>
+                </Link>
               </div>
             </div>
 

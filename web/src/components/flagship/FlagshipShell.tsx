@@ -543,6 +543,14 @@ export default function FlagshipShell({
                 </li>
                 <li>
                   <Link
+                    href="/trailer"
+                    className="transition-opacity hover:opacity-60"
+                  >
+                    Campaign Film
+                  </Link>
+                </li>
+                <li>
+                  <Link
                     href="/#waitlist"
                     className="transition-opacity hover:opacity-60"
                   >

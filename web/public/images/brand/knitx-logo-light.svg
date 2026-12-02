@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 500" width="1600" height="500" role="img" aria-label="KNITX Logo Light">
+  <rect width="1600" height="500" fill="#FFFFFF" />
+  <g transform="translate(93, 0)">
+    <rect x="222" y="233" width="34" height="34" fill="#E11D2E" />
+    <g fill="#000000">
+      <!-- K -->
+      <path d="M305 172H339V328H305Z" />
+      <path d="M339 246L414 172H456L356 268Z" />
+      <path d="M358 238L382 216L460 328H418Z" />
+      <!-- N -->
+      <path d="M520 328V172H556L634 278V172H668V328H632L554 222V328Z" />
+      <!-- I -->
+      <path d="M738 172H772V328H738Z" />
+      <!-- T -->
+      <path d="M836 172H980V204H925V328H891V204H836Z" />
+      <!-- X -->
+      <path d="M1044 172H1084L1192 328H1152Z" />
+      <path d="M1152 172H1192L1084 328H1044Z" />
+    </g>
+  </g>
+</svg>
