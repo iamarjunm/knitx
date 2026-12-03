@@ -56,6 +56,22 @@ interface CreateProductPayload {
   productionDays?: number;
 }
 
+interface CreateDropPayload {
+  dropNumber?: string;
+  title: string;
+  subtitle?: string;
+  phase?: DropPhase;
+  launchDate?: string;
+  manifesto?: string;
+  waitlistCount?: number;
+  totalSlots?: number;
+  themePreset?: string;
+  accentColor?: string;
+  accessMode?: string;
+  navBadge?: string;
+  customHeadline?: string;
+}
+
 interface UpdateDropPayload {
   _id?: string;
   dropNumber?: string;
@@ -66,6 +82,15 @@ interface UpdateDropPayload {
   manifesto?: string;
   waitlistCount?: number;
   totalSlots?: number;
+  themePreset?: string;
+  accentColor?: string;
+  accessMode?: string;
+  navBadge?: string;
+  customHeadline?: string;
+}
+
+interface DeleteDropPayload {
+  _id: string;
 }
 
 interface AdmitWaitlistPayload {
@@ -108,7 +133,9 @@ interface UpdateOrderStatusPayload {
 type AdminActionRequest =
   | { action: "update_product"; payload: UpdateProductPayload }
   | { action: "create_product"; payload: CreateProductPayload }
+  | { action: "create_drop"; payload: CreateDropPayload }
   | { action: "update_drop"; payload: UpdateDropPayload }
+  | { action: "delete_drop"; payload: DeleteDropPayload }
   | { action: "admit_waitlist"; payload: AdmitWaitlistPayload }
   | { action: "admit_batch"; payload: AdmitBatchPayload }
   | {
@@ -426,8 +453,109 @@ async function handleCreateProduct(payload: CreateProductPayload) {
   });
 }
 
+interface ExtendedDropFields extends Partial<Omit<DropCampaign, "_id">> {
+  themePreset?: string;
+  accentColor?: string;
+  accessMode?: string;
+  navBadge?: string;
+  customHeadline?: string;
+}
+
+async function handleCreateDrop(payload: CreateDropPayload) {
+  const title = payload.title?.trim();
+  if (!title) {
+    return NextResponse.json(
+      { ok: false, error: "Drop title is required." },
+      { status: 400 }
+    );
+  }
+
+  const dropNumber = payload.dropNumber?.trim() || "002";
+  const phase: DropPhase =
+    payload.phase && VALID_DROP_PHASES.has(payload.phase)
+      ? payload.phase
+      : "teaser";
+  const subtitle = payload.subtitle?.trim() || "Upcoming limited-edition drop.";
+  const launchDate =
+    typeof payload.launchDate === "string" && payload.launchDate.trim()
+      ? payload.launchDate.trim()
+      : "";
+  const manifesto = payload.manifesto?.trim() || "";
+  const waitlistCount =
+    typeof payload.waitlistCount === "number" &&
+    Number.isFinite(payload.waitlistCount)
+      ? Math.max(0, Math.round(payload.waitlistCount))
+      : 0;
+  const totalSlots =
+    typeof payload.totalSlots === "number" && Number.isFinite(payload.totalSlots)
+      ? Math.max(1, Math.round(payload.totalSlots))
+      : 150;
+
+  const optionalFields: Partial<ExtendedDropFields> = {};
+  if (typeof payload.themePreset === "string" && payload.themePreset.trim()) {
+    optionalFields.themePreset = payload.themePreset.trim();
+  }
+  if (typeof payload.accentColor === "string" && payload.accentColor.trim()) {
+    optionalFields.accentColor = payload.accentColor.trim();
+  }
+  if (typeof payload.accessMode === "string" && payload.accessMode.trim()) {
+    optionalFields.accessMode = payload.accessMode.trim();
+  }
+  if (typeof payload.navBadge === "string" && payload.navBadge.trim()) {
+    optionalFields.navBadge = payload.navBadge.trim();
+  }
+  if (typeof payload.customHeadline === "string" && payload.customHeadline.trim()) {
+    optionalFields.customHeadline = payload.customHeadline.trim();
+  }
+
+  let dropId = `drop-${slugify(title)}-${crypto.randomBytes(3).toString("hex")}`;
+  let persistedToStudio = false;
+
+  if (hasSanityWriteToken) {
+    try {
+      const doc = {
+        _type: "drop" as const,
+        dropNumber,
+        title,
+        slug: { _type: "slug" as const, current: slugify(`${dropNumber}-${title}`) },
+        subtitle,
+        phase,
+        ...(launchDate ? { launchDate } : {}),
+        ...(manifesto ? { manifesto } : {}),
+        waitlistCount,
+        totalSlots,
+        ...optionalFields,
+      };
+      const created = await writeClient.create(doc);
+      if (created?._id) {
+        dropId = created._id;
+        persistedToStudio = true;
+      }
+    } catch {
+      persistedToStudio = false;
+    }
+  }
+
+  return NextResponse.json({
+    ok: true,
+    persistedToStudio,
+    drop: {
+      _id: dropId,
+      dropNumber,
+      title,
+      subtitle,
+      phase,
+      launchDate,
+      manifesto,
+      waitlistCount,
+      totalSlots,
+      ...optionalFields,
+    },
+  });
+}
+
 async function handleUpdateDrop(payload: UpdateDropPayload) {
-  const patchFields: Partial<Omit<DropCampaign, "_id">> = {};
+  const patchFields: ExtendedDropFields = {};
 
   if (typeof payload.dropNumber === "string" && payload.dropNumber.trim()) {
     patchFields.dropNumber = payload.dropNumber.trim();
@@ -441,7 +569,7 @@ async function handleUpdateDrop(payload: UpdateDropPayload) {
   if (payload.phase && VALID_DROP_PHASES.has(payload.phase)) {
     patchFields.phase = payload.phase;
   }
-  if (typeof payload.launchDate === "string" && payload.launchDate.trim()) {
+  if (typeof payload.launchDate === "string") {
     patchFields.launchDate = payload.launchDate.trim();
   }
   if (typeof payload.manifesto === "string") {
@@ -458,6 +586,21 @@ async function handleUpdateDrop(payload: UpdateDropPayload) {
     Number.isFinite(payload.totalSlots)
   ) {
     patchFields.totalSlots = Math.max(1, Math.round(payload.totalSlots));
+  }
+  if (typeof payload.themePreset === "string") {
+    patchFields.themePreset = payload.themePreset.trim();
+  }
+  if (typeof payload.accentColor === "string") {
+    patchFields.accentColor = payload.accentColor.trim();
+  }
+  if (typeof payload.accessMode === "string") {
+    patchFields.accessMode = payload.accessMode.trim();
+  }
+  if (typeof payload.navBadge === "string") {
+    patchFields.navBadge = payload.navBadge.trim();
+  }
+  if (typeof payload.customHeadline === "string") {
+    patchFields.customHeadline = payload.customHeadline.trim();
   }
 
   let resolvedId = payload._id?.trim() || "drop-001-monsoon-concrete";
@@ -481,7 +624,16 @@ async function handleUpdateDrop(payload: UpdateDropPayload) {
         );
       }
       if (targetId) {
-        await writeClient.patch(targetId).set(patchFields).commit();
+        const sanitySet: Record<string, unknown> = { ...patchFields };
+        const shouldUnsetLaunchDate = patchFields.launchDate === "";
+        if (shouldUnsetLaunchDate) {
+          delete sanitySet.launchDate;
+        }
+        let patchOp = writeClient.patch(targetId).set(sanitySet);
+        if (shouldUnsetLaunchDate) {
+          patchOp = patchOp.unset(["launchDate"]);
+        }
+        await patchOp.commit();
         resolvedId = targetId;
         persistedToStudio = true;
       }
@@ -497,6 +649,39 @@ async function handleUpdateDrop(payload: UpdateDropPayload) {
       _id: resolvedId,
       ...patchFields,
     },
+  });
+}
+
+async function handleDeleteDrop(payload: DeleteDropPayload) {
+  const id = payload._id?.trim();
+  if (!id) {
+    return NextResponse.json(
+      { ok: false, error: "Drop _id is required." },
+      { status: 400 }
+    );
+  }
+
+  let persistedToStudio = false;
+  if (hasSanityWriteToken) {
+    try {
+      const exists = await writeClient.fetch<string | null>(
+        `*[_type == "drop" && _id == $id][0]._id`,
+        { id },
+        { cache: "no-store" }
+      );
+      if (exists) {
+        await writeClient.delete(exists);
+        persistedToStudio = true;
+      }
+    } catch {
+      persistedToStudio = false;
+    }
+  }
+
+  return NextResponse.json({
+    ok: true,
+    persistedToStudio,
+    deletedId: id,
   });
 }
 
@@ -908,8 +1093,12 @@ export async function POST(request: Request) {
         return handleUpdateProduct(body.payload as UpdateProductPayload);
       case "create_product":
         return handleCreateProduct(body.payload as CreateProductPayload);
+      case "create_drop":
+        return handleCreateDrop(body.payload as CreateDropPayload);
       case "update_drop":
         return handleUpdateDrop(body.payload as UpdateDropPayload);
+      case "delete_drop":
+        return handleDeleteDrop(body.payload as DeleteDropPayload);
       case "admit_waitlist":
         return handleAdmitWaitlist(body.payload as AdmitWaitlistPayload);
       case "admit_batch":

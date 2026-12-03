@@ -45,6 +45,19 @@ export const siteSettings = defineType({
       rows: 6,
       description: 'Managed automatically by the KNITX Admin Portal (/admin).',
     }),
+    defineField({
+      name: 'configVersion',
+      title: 'Customizer Config Version',
+      type: 'number',
+      initialValue: 2,
+      description: 'Optional storefront configuration schema version.',
+    }),
+    defineField({
+      name: 'defaultThemePreset',
+      title: 'Default Theme Preset',
+      type: 'string',
+      description: 'Optional default theme preset identifier.',
+    }),
   ],
   preview: {
     select: {

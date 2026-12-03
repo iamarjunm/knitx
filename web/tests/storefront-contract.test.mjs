@@ -1,0 +1,953 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { registerHooks } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const webRoot = path.resolve(__dirname, "..");
+const srcRoot = path.join(webRoot, "src");
+
+function resolveTsFile(candidatePath) {
+  const candidates = [
+    candidatePath,
+    `${candidatePath}.ts`,
+    `${candidatePath}.tsx`,
+    path.join(candidatePath, "index.ts"),
+  ];
+  for (const file of candidates) {
+    if (fs.existsSync(file) && fs.statSync(file).isFile()) {
+      return pathToFileURL(file).href;
+    }
+  }
+  return null;
+}
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith("@/")) {
+      const target = path.join(srcRoot, specifier.slice(2));
+      const resolved = resolveTsFile(target);
+      if (resolved) {
+        return { url: resolved, shortCircuit: true };
+      }
+    }
+    if (
+      (specifier.startsWith("./") || specifier.startsWith("../")) &&
+      context.parentURL?.startsWith("file:")
+    ) {
+      const parentDir = path.dirname(fileURLToPath(context.parentURL));
+      const target = path.resolve(parentDir, specifier);
+      const resolved = resolveTsFile(target);
+      if (resolved) {
+        return { url: resolved, shortCircuit: true };
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const storefrontConfig = await import("../src/lib/storefront-config.ts");
+const coreCatalog = await import("../src/lib/core-catalog.ts");
+const flagshipMedia = await import("../src/lib/flagship-media.ts");
+const trailerShaders = await import("../src/lib/trailer-shaders.ts");
+const trailerEngine = await import("../src/lib/trailer-engine.ts");
+
+const {
+  DEFAULT_CORE_COLLECTIONS,
+  DEFAULT_CORE_PALETTE,
+  DEFAULT_ENGAGEMENT_CONFIG,
+  DEFAULT_HOME_SECTIONS,
+  DEFAULT_SITE_ACCESS,
+  DEFAULT_THEME_CONFIG,
+  HOME_SECTION_CATALOG,
+  PRODUCT_CARD_DESIGNS,
+  THEME_PRESETS,
+  applyThemePreset,
+  buildLeadsCsv,
+  calculateBundleDiscount,
+  calculatePromoDiscount,
+  isFutureLaunchDate,
+  matchOfferCode,
+  mergeStorefrontConfigV2,
+  parseThemePresetJson,
+  pickWeightedOfferReward,
+  reorderOrderedItems,
+  resolveThemePalette,
+  resolveThemeVisuals,
+  serializeThemePresetJson,
+  sortLeadsDeterministic,
+} = storefrontConfig;
+
+const { CORE_COLLECTION_GARMENTS, DEFAULT_STOREFRONT_CONFIG } = coreCatalog;
+const { FLAGSHIP_MEDIA, buildFlagshipTimeline } = flagshipMedia;
+const {
+  TRAILER_FRAGMENT_SHADER,
+  TRAILER_VERTEX_SHADER,
+  WebGL2TrailerCompositor,
+} = trailerShaders;
+const {
+  CAMPAIGN_CUTS,
+  TRAILER_SFX_LIST,
+  TrailerAudioEngine,
+  getActiveAct,
+  getCutDuration,
+  getTrailerCanvasDimensions,
+  previewSfx,
+  renderTrailerFrame,
+} = trailerEngine;
+
+function createMockCanvasContext() {
+  const calls = [];
+  const noop = () => {};
+  const grad = { addColorStop: noop };
+  return {
+    calls,
+    fillStyle: "#000000",
+    strokeStyle: "#000000",
+    lineWidth: 1,
+    globalAlpha: 1,
+    font: "12px sans-serif",
+    textAlign: "left",
+    textBaseline: "alphabetic",
+    shadowColor: "#000000",
+    shadowBlur: 0,
+    filter: "none",
+    save: noop,
+    restore: noop,
+    clearRect: noop,
+    fillRect: noop,
+    strokeRect: noop,
+    beginPath: noop,
+    rect: noop,
+    clip: noop,
+    arc: noop,
+    moveTo: noop,
+    lineTo: noop,
+    stroke: noop,
+    fill: noop,
+    translate: noop,
+    rotate: noop,
+    scale: noop,
+    fillText(text) {
+      calls.push({ type: "fillText", text: String(text) });
+    },
+    drawImage(img) {
+      calls.push({ type: "drawImage", src: img?.src ?? "" });
+    },
+    measureText(text) {
+      return { width: String(text).length * 10 };
+    },
+    createLinearGradient: () => grad,
+    createPattern: () => null,
+  };
+}
+
+test("Reload & corrupt JSON recovery preserves Config v2 defaults and settings", () => {
+  for (const corruptInput of [null, undefined, "not-json", 42, [], { theme: "bad", coreStore: 123 }]) {
+    const recovered = mergeStorefrontConfigV2(corruptInput, DEFAULT_STOREFRONT_CONFIG);
+    assert.equal(recovered.configVersion, 2);
+    assert.equal(recovered.engagement.gameEnabled, false);
+    assert.equal(recovered.coreStore.bundleDiscountInr, 0);
+    assert.equal(recovered.siteAccess.homeFocus, "split");
+    assert.equal(recovered.siteAccess.homeDropsDisplay, "teaser_strip");
+    assert.equal(recovered.coreStore.palette.length, 8);
+    assert.deepEqual(
+      recovered.siteAccess.navOrder,
+      ["core", "drops", "archive", "vote", "submit", "atelier"]
+    );
+  }
+
+  assert.equal(DEFAULT_SITE_ACCESS.pages.home.status, "live");
+  assert.equal(DEFAULT_SITE_ACCESS.pages.core.status, "live");
+  assert.equal(DEFAULT_SITE_ACCESS.pages.submit.status, "live");
+  assert.equal(DEFAULT_SITE_ACCESS.pages.atelier.status, "live");
+  assert.equal(DEFAULT_SITE_ACCESS.pages.drops.status, "coming_soon_undated");
+  assert.equal(DEFAULT_SITE_ACCESS.pages.archive.status, "coming_soon_undated");
+  assert.equal(DEFAULT_SITE_ACCESS.pages.vote.status, "coming_soon_undated");
+
+  const reorderedPalette = reorderOrderedItems(
+    DEFAULT_CORE_PALETTE,
+    "crimson-rust",
+    -1
+  );
+  const customInput = {
+    theme: {
+      activePreset: "christmas",
+      ambientEffect: "snow",
+      ambientIntensity: "festive",
+      seasonalBadgeText: "WINTER ATELIER",
+    },
+    siteAccess: {
+      homeDropsDisplay: "teaser_strip",
+      navOrder: ["drops", "core", "drops", "atelier"],
+    },
+    coreStore: {
+      palette: reorderedPalette,
+      bundleDiscountInr: 750,
+    },
+    engagement: {
+      gameEnabled: false,
+    },
+  };
+
+  const roundTripped = mergeStorefrontConfigV2(
+    JSON.parse(JSON.stringify(customInput)),
+    DEFAULT_STOREFRONT_CONFIG
+  );
+
+  assert.equal(roundTripped.theme.activePreset, "christmas");
+  assert.equal(roundTripped.theme.ambientEffect, "snow");
+  assert.equal(roundTripped.siteAccess.homeDropsDisplay, "teaser_strip");
+  assert.deepEqual(
+    roundTripped.siteAccess.navOrder,
+    ["drops", "core", "atelier", "archive", "vote", "submit"]
+  );
+  assert.equal(roundTripped.coreStore.bundleDiscountInr, 750);
+  assert.equal(roundTripped.engagement.gameEnabled, false);
+  assert.equal(roundTripped.coreStore.palette[6].id, "crimson-rust");
+  assert.equal(roundTripped.coreStore.palette[7].id, "midnight-navy");
+  assert.deepEqual(
+    roundTripped.coreStore.palette.map((c) => c.order),
+    [0, 1, 2, 3, 4, 5, 6, 7]
+  );
+
+  const resolved = resolveThemePalette(
+    roundTripped.theme,
+    roundTripped.coreStore.collections
+  );
+  assert.equal(resolved.accent, "#B91C1C");
+});
+
+test("reorderOrderedItems swaps neighbors, handles boundaries, and stays immutable", () => {
+  const initial = [
+    { id: "a", order: 0 },
+    { id: "b", order: 1 },
+    { id: "c", order: 2 },
+  ];
+
+  // Boundary no-ops
+  const topNoOp = reorderOrderedItems(initial, "a", -1);
+  assert.deepEqual(topNoOp.map((x) => x.id), ["a", "b", "c"]);
+  assert.deepEqual(topNoOp.map((x) => x.order), [0, 1, 2]);
+
+  const bottomNoOp = reorderOrderedItems(initial, "c", 1);
+  assert.deepEqual(bottomNoOp.map((x) => x.id), ["a", "b", "c"]);
+
+  const missingNoOp = reorderOrderedItems(initial, "nonexistent", 1);
+  assert.deepEqual(missingNoOp.map((x) => x.id), ["a", "b", "c"]);
+
+  // Valid moves
+  const movedDown = reorderOrderedItems(initial, "a", 1);
+  assert.deepEqual(movedDown.map((x) => x.id), ["b", "a", "c"]);
+  assert.deepEqual(movedDown.map((x) => x.order), [0, 1, 2]);
+
+  const movedUp = reorderOrderedItems(movedDown, "c", -1);
+  assert.deepEqual(movedUp.map((x) => x.id), ["b", "c", "a"]);
+  assert.deepEqual(movedUp.map((x) => x.order), [0, 1, 2]);
+
+  // Original untouched
+  assert.deepEqual(initial.map((x) => x.id), ["a", "b", "c"]);
+});
+
+test("buildLeadsCsv sorts deterministically, quotes RFC-4180 chars, and neutralizes formula injection", () => {
+  const leads = [
+    {
+      _id: "lead-b",
+      email: "older@example.com",
+      name: '=cmd|"/C calc"!A0',
+      source: "site_gate",
+      pageKey: "home",
+      rewardCode: "+123",
+      createdAt: "2026-12-01T10:00:00.000Z",
+    },
+    {
+      _id: "lead-a",
+      email: "newer@example.com",
+      name: 'Ada, "Founder"\nLine2',
+      source: "page_drops",
+      pageKey: "drops",
+      rewardCode: "-MINUS",
+      createdAt: "2026-12-02T10:00:00.000Z",
+    },
+    {
+      _id: "lead-c",
+      email: "tie1@example.com",
+      name: "@SUM(A1)",
+      source: "\tTAB",
+      pageKey: "\rCR",
+      rewardCode: "₹500 — café 🚀",
+      createdAt: "2026-12-01T10:00:00.000Z",
+    },
+  ];
+
+  const sorted = sortLeadsDeterministic(leads);
+  assert.deepEqual(sorted.map((l) => l._id), ["lead-a", "lead-b", "lead-c"]);
+
+  const csv = buildLeadsCsv(leads);
+  const lines = csv.split("\r\n");
+  assert.equal(
+    lines[0],
+    "_id,email,name,source,pageKey,rewardCode,createdAt"
+  );
+
+  // lead-a comes first (newest createdAt), with RFC-4180 quoting and '-' neutralized
+  assert.ok(csv.includes('"Ada, ""Founder""\nLine2"'));
+  assert.ok(csv.includes("'-MINUS"));
+
+  // Dangerous formula prefixes neutralized
+  assert.ok(csv.includes('"\'=cmd|""/C calc""!A0"'));
+  assert.ok(csv.includes("'+123"));
+  assert.ok(csv.includes("'@SUM(A1)"));
+  assert.ok(csv.includes("'\tTAB"));
+  assert.ok(csv.includes('"\'\rCR"'));
+  assert.ok(csv.includes("₹500 — café 🚀"));
+});
+
+test("Empty inputs, bundle discounts, and weighted offer helpers behave safely", () => {
+  assert.equal(matchOfferCode("", DEFAULT_ENGAGEMENT_CONFIG), null);
+  assert.equal(matchOfferCode("   ", DEFAULT_ENGAGEMENT_CONFIG), null);
+
+  const matched = matchOfferCode("kx250-abcd", DEFAULT_ENGAGEMENT_CONFIG);
+  assert.ok(matched);
+  assert.equal(matched.discountType, "flat_inr");
+  assert.equal(matched.discountValue, 250);
+  assert.equal(calculatePromoDiscount(2000, matched.discountType, matched.discountValue), 250);
+
+  const setItems = [
+    { title: "CORE 460GSM BOXY HOODIE", priceInr: 3400, quantity: 1 },
+    { title: "CORE 400GSM HEAVYWEIGHT JOGGER", priceInr: 3250, quantity: 1 },
+  ];
+  assert.equal(calculateBundleDiscount(setItems, 500), 500);
+  assert.equal(calculateBundleDiscount(setItems, 0), 0);
+  assert.equal(calculateBundleDiscount([], 500), 0);
+  assert.equal(
+    calculateBundleDiscount(
+      [{ title: "CORE 460GSM BOXY HOODIE", priceInr: 3400, quantity: 2 }],
+      500
+    ),
+    0
+  );
+
+  const drawn = pickWeightedOfferReward(DEFAULT_ENGAGEMENT_CONFIG.rewards, 0.05);
+  assert.ok(drawn);
+  assert.equal(drawn.id, "perk-flat-250");
+
+  const emptyGateConfig = mergeStorefrontConfigV2(
+    {
+      siteAccess: {
+        pages: {
+          drops: {
+            status: "coming_soon_undated",
+            launchDate: "",
+            headline: "",
+            subline: "",
+          },
+        },
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.equal(emptyGateConfig.siteAccess.pages.drops.status, "coming_soon_undated");
+  assert.equal(emptyGateConfig.siteAccess.pages.drops.launchDate, "");
+  assert.equal(emptyGateConfig.siteAccess.pages.drops.headline, "");
+});
+
+test("Special characters, XSS payloads, Markdown, and Unicode survive Config v2 round-trip", () => {
+  const payload =
+    `<script>alert(1)</script> & " ' \` * _ # [link](https://example.com) , =cmd|'/C calc'!A0 +123 ₹500 — café 🚀`;
+
+  const saved = mergeStorefrontConfigV2(
+    {
+      siteAccess: {
+        pages: {
+          drops: {
+            headline: payload,
+            subline: payload,
+          },
+        },
+      },
+      engagement: {
+        promoBannerText: payload,
+        rewards: [
+          {
+            id: "special-tier",
+            label: payload,
+            codePrefix: "KXTEST",
+            discountType: "flat_inr",
+            discountValue: 500,
+            weight: 100,
+            active: true,
+          },
+        ],
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+
+  const reloaded = mergeStorefrontConfigV2(
+    JSON.parse(JSON.stringify(saved)),
+    DEFAULT_STOREFRONT_CONFIG
+  );
+
+  assert.equal(reloaded.siteAccess.pages.drops.headline, payload);
+  assert.equal(reloaded.siteAccess.pages.drops.subline, payload);
+  assert.equal(reloaded.engagement.promoBannerText, payload);
+  assert.equal(reloaded.engagement.rewards[0].label, payload);
+});
+
+test("Starter Core catalog covers Hoodies 460 GSM, Sweatshirts 440 GSM, and Joggers 400 GSM across all 8 starter colors", () => {
+  const expectedColors = [
+    "Washed Obsidian",
+    "Chalk Bone",
+    "Mineral Slate",
+    "Warm Sand",
+    "Deep Espresso",
+    "Sage Stone",
+    "Midnight Navy",
+    "Crimson Rust",
+  ];
+
+  assert.deepEqual(
+    DEFAULT_CORE_PALETTE.map((c) => c.name),
+    expectedColors
+  );
+
+  const hoodie = CORE_COLLECTION_GARMENTS.find(
+    (g) => g.category === "Hoodie" && g.gsmWeight === "460 GSM"
+  );
+  const sweatshirt = CORE_COLLECTION_GARMENTS.find(
+    (g) => g.category === "Sweatshirt" && g.gsmWeight === "440 GSM"
+  );
+  const jogger = CORE_COLLECTION_GARMENTS.find(
+    (g) => g.category === "Jogger" && g.gsmWeight === "400 GSM"
+  );
+
+  assert.ok(hoodie, "Expected 460 GSM Hoodie");
+  assert.ok(sweatshirt, "Expected 440 GSM Sweatshirt");
+  assert.ok(jogger, "Expected 400 GSM Jogger");
+
+  for (const garment of [hoodie, sweatshirt, jogger]) {
+    assert.deepEqual(
+      garment.swatches.map((s) => s.name),
+      expectedColors
+    );
+  }
+});
+
+test("v13 bespoke studio photography assets exist and wire cleanly across FLAGSHIP_MEDIA and Core catalog", () => {
+  const v13Files = [
+    "v13-core-hoodie-obsidian.jpg",
+    "v13-core-sweatshirt-sand.jpg",
+    "v13-core-jogger-set.jpg",
+    "v13-core-8color-macro.jpg",
+    "v13-core-navy-rust-duo.jpg",
+    "v13-drops-shadow-runway.jpg",
+  ];
+  for (const filename of v13Files) {
+    const absPath = path.join(webRoot, "public", "images", filename);
+    assert.ok(fs.existsSync(absPath), `Missing image asset ${filename}`);
+    assert.ok(fs.statSync(absPath).size > 100000, `Expected non-empty image ${filename}`);
+  }
+
+  assert.equal(FLAGSHIP_MEDIA.heroEditorialLight, "/images/hero-editorial-light.jpg");
+  assert.equal(FLAGSHIP_MEDIA.coreHoodieObsidian, "/images/v13-core-hoodie-obsidian.jpg");
+  assert.equal(FLAGSHIP_MEDIA.coreSweatshirtSand, "/images/v13-core-sweatshirt-sand.jpg");
+  assert.equal(FLAGSHIP_MEDIA.coreJoggerSet, "/images/v13-core-jogger-set.jpg");
+  assert.equal(FLAGSHIP_MEDIA.core8ColorMacro, "/images/v13-core-8color-macro.jpg");
+  assert.equal(FLAGSHIP_MEDIA.coreNavyRustDuo, "/images/v13-core-navy-rust-duo.jpg");
+  assert.equal(FLAGSHIP_MEDIA.dropsShadowRunway, "/images/v13-drops-shadow-runway.jpg");
+
+  assert.equal(DEFAULT_CORE_COLLECTIONS[0].coverImageUrl, FLAGSHIP_MEDIA.coreHoodieObsidian);
+  assert.equal(DEFAULT_CORE_COLLECTIONS[1].coverImageUrl, FLAGSHIP_MEDIA.coreSweatshirtSand);
+  assert.equal(DEFAULT_CORE_COLLECTIONS[2].coverImageUrl, FLAGSHIP_MEDIA.coreJoggerSet);
+  assert.equal(DEFAULT_CORE_COLLECTIONS[3].coverImageUrl, FLAGSHIP_MEDIA.coreNavyRustDuo);
+});
+
+test("Theme DNA presets (incl. Signature Gallery #E11D2E/#FFFFFF/#0A0A0A, diwali, monsoon_noir, desert_travertine, cyber_obsidian), resolveThemeVisuals, and JSON export/import", () => {
+  assert.equal(THEME_PRESETS.signature.palette.bg, "#FFFFFF");
+  assert.equal(THEME_PRESETS.signature.palette.surface, "#F4F4F5");
+  assert.equal(THEME_PRESETS.signature.palette.ink, "#0A0A0A");
+  assert.equal(THEME_PRESETS.signature.palette.muted, "#666666");
+  assert.equal(THEME_PRESETS.signature.palette.accent, "#E11D2E");
+  assert.equal(THEME_PRESETS.signature.palette.accentForeground, "#FFFFFF");
+  assert.equal(THEME_PRESETS.signature.palette.border, "#E5E5E7");
+  assert.equal(THEME_PRESETS.signature.gradientFrom, "#FFFFFF");
+  assert.equal(THEME_PRESETS.signature.gradientTo, "#F4F4F5");
+  assert.equal(DEFAULT_STOREFRONT_CONFIG.accentColor, "#E11D2E");
+  assert.equal(DEFAULT_STOREFRONT_CONFIG.coreStore.bundleDiscountInr, 0);
+  assert.equal(DEFAULT_SITE_ACCESS.homeFocus, "split");
+  assert.equal(DEFAULT_SITE_ACCESS.homeDropsDisplay, "teaser_strip");
+  assert.equal(
+    DEFAULT_CORE_COLLECTIONS.some((c) => /SAVE\s*₹500/i.test(c.badge ?? "")),
+    false
+  );
+  assert.equal(
+    /SAVE\s*₹500/i.test(DEFAULT_ENGAGEMENT_CONFIG.promoBannerText),
+    false
+  );
+  assert.equal(THEME_PRESETS.monsoon_noir.palette.accent, "#D4D4D8");
+  assert.ok(THEME_PRESETS.diwali);
+  assert.ok(THEME_PRESETS.desert_travertine);
+  assert.ok(THEME_PRESETS.cyber_obsidian);
+  assert.equal(THEME_PRESETS.diwali.defaultAmbient, "embers");
+  assert.equal(THEME_PRESETS.monsoon_noir.defaultAmbient, "rain");
+
+  const diwaliTheme = applyThemePreset(DEFAULT_THEME_CONFIG, "diwali");
+  const diwaliVisuals = resolveThemeVisuals(diwaliTheme, []);
+  assert.equal(diwaliVisuals.presetId, "diwali");
+  assert.equal(diwaliVisuals.ambientEffect, "embers");
+  assert.equal(diwaliVisuals.typographyMood, "editorial");
+  assert.equal(diwaliVisuals.palette.accent, "#F59E0B");
+  assert.ok(diwaliVisuals.cssFontDisplay.includes("Instrument Serif"));
+  assert.equal(diwaliVisuals.cssRadius, "4px");
+  assert.equal(diwaliVisuals.navbarStyle, "glass_float");
+
+  const cyberTheme = applyThemePreset(DEFAULT_THEME_CONFIG, "cyber_obsidian");
+  const cyberVisuals = resolveThemeVisuals(cyberTheme, []);
+  assert.equal(cyberVisuals.palette.accent, "#C8F200");
+  assert.equal(cyberVisuals.navbarStyle, "floating_pill");
+  assert.equal(cyberVisuals.cardAspect, "square_1_1");
+  assert.equal(cyberVisuals.cssCardAspect, "1 / 1");
+  assert.equal(cyberVisuals.cssBorderWidth, "2px");
+  assert.equal(cyberVisuals.particleSpeed, 1.3);
+
+  const withSavedPreset = mergeStorefrontConfigV2(
+    {
+      theme: {
+        activePreset: "desert_travertine",
+        ambientIntensity: "medium",
+        typographyMood: "editorial",
+        surfaceTexture: "grain",
+        cardStyle: "elevated_editorial",
+        borderRadius: "pill",
+        buttonStyle: "solid",
+        heroTreatment: "cinematic_vignette",
+        displayTracking: "wide",
+        navbarStyle: "floating_pill",
+        displayFont: "instrument_serif",
+        bodyFont: "mono",
+        headingCase: "normal",
+        displayScale: "monumental",
+        cardAspect: "tall_3_4",
+        borderWidth: "bold",
+        heroScrimOpacity: 62,
+        textureOpacity: 44,
+        particleSpeed: 1.65,
+        particleOpacity: 0.9,
+        motionStyle: "editorial_slow",
+        announcementBg: "#1C1713",
+        announcementInk: "#F4EFE6",
+        gradientFrom: "#F4EFE6",
+        gradientTo: "#E4D9C7",
+        savedPresets: [
+          {
+            id: "saved-1",
+            name: "Desert Travertine ₹500",
+            palette: THEME_PRESETS.desert_travertine.palette,
+            gradientFrom: "#F4EFE6",
+            gradientTo: "#E4D9C7",
+            typographyMood: "editorial",
+            displayTracking: "wide",
+            surfaceTexture: "grain",
+            cardStyle: "elevated_editorial",
+            borderRadius: "pill",
+            buttonStyle: "solid",
+            heroTreatment: "cinematic_vignette",
+            ambientEffect: "none",
+            ambientIntensity: "medium",
+            navbarStyle: "floating_pill",
+            displayFont: "instrument_serif",
+            bodyFont: "mono",
+            particleSpeed: 1.65,
+            particleOpacity: 0.9,
+            seasonalBadgeText: "TRAVERTINE",
+            createdAt: "2026-12-02T00:00:00.000Z",
+          },
+        ],
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+
+  const reloaded = mergeStorefrontConfigV2(
+    JSON.parse(JSON.stringify(withSavedPreset)),
+    DEFAULT_STOREFRONT_CONFIG
+  );
+
+  assert.equal(reloaded.theme.activePreset, "desert_travertine");
+  assert.equal(reloaded.theme.navbarStyle, "floating_pill");
+  assert.equal(reloaded.theme.bodyFont, "mono");
+  assert.equal(reloaded.theme.particleSpeed, 1.65);
+  assert.equal(reloaded.theme.particleOpacity, 0.9);
+  assert.equal(reloaded.theme.savedPresets.length, 1);
+  assert.equal(reloaded.theme.savedPresets[0].name, "Desert Travertine ₹500");
+
+  const visuals = resolveThemeVisuals(reloaded.theme, []);
+  assert.equal(visuals.cssRadius, "24px");
+  assert.equal(visuals.cssTrackingDisplay, "0.08em");
+  assert.equal(visuals.cssDisplayScale, "1.14");
+  assert.equal(visuals.cssCardAspect, "3 / 4");
+  assert.equal(visuals.cssHeroScrim, "0.62");
+
+  // 1-click JSON export/import preserves savedPresets
+  const exportedJson = serializeThemePresetJson(reloaded.theme);
+  const imported = parseThemePresetJson(exportedJson, reloaded.theme);
+  assert.equal(imported.ok, true);
+  if (imported.ok) {
+    assert.equal(imported.theme.activePreset, "desert_travertine");
+    assert.equal(imported.theme.savedPresets.length, 1);
+  }
+  assert.equal(parseThemePresetJson("", DEFAULT_THEME_CONFIG).ok, false);
+  assert.equal(parseThemePresetJson("{bad", DEFAULT_THEME_CONFIG).ok, false);
+
+  // Corrupt DNA / savedPresets fallback safely
+  const recovered = mergeStorefrontConfigV2(
+    {
+      theme: {
+        activePreset: "invalid_preset",
+        ambientEffect: "tornado",
+        ambientIntensity: "extreme",
+        typographyMood: "comic",
+        navbarStyle: "invalid",
+        displayFont: "comic_sans",
+        bodyFont: "invalid",
+        headingCase: "invalid",
+        displayScale: "huge",
+        cardAspect: "wide",
+        borderWidth: "thick",
+        motionStyle: "warp",
+        heroScrimOpacity: 999,
+        particleSpeed: 99,
+        particleOpacity: -5,
+        savedPresets: ["corrupt", 123, null],
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.equal(recovered.theme.activePreset, "signature");
+  assert.equal(recovered.theme.ambientEffect, "none");
+  assert.equal(recovered.theme.navbarStyle, "solid_minimal");
+  assert.equal(recovered.theme.heroScrimOpacity, 85);
+  assert.equal(recovered.theme.particleSpeed, 2.2);
+  assert.equal(recovered.theme.particleOpacity, 0.15);
+  assert.equal(recovered.theme.savedPresets.length, 0);
+});
+
+test("Editorial trailer engine supports all 6 cuts, 4 background styles, 3 aspects, optical film grade, multi-SFX audio, and zero red/14-day copy", () => {
+  assert.equal(DEFAULT_STOREFRONT_CONFIG.campaignStudio.featuredCut, "knitx_manifesto");
+  assert.deepEqual(
+    CAMPAIGN_CUTS.map((c) => c.id),
+    [
+      "knitx_manifesto",
+      "core_launch",
+      "drops_glimpse",
+      "core_8_colors",
+      "festive_campaign",
+      "coming_soon_loop",
+    ]
+  );
+
+  assert.equal(getCutDuration("knitx_manifesto"), 32.0);
+  assert.equal(getCutDuration("core_launch"), 26.0);
+  assert.equal(getCutDuration("drops_glimpse"), 16.0);
+  assert.equal(getCutDuration("core_8_colors"), 14.0);
+  assert.equal(getCutDuration("festive_campaign"), 16.0);
+  assert.equal(getCutDuration("coming_soon_loop"), 10.0);
+
+  assert.deepEqual(getTrailerCanvasDimensions("16:9"), { width: 1920, height: 1080 });
+  assert.deepEqual(getTrailerCanvasDimensions("9:16"), { width: 1080, height: 1920 });
+  assert.deepEqual(getTrailerCanvasDimensions("1:1"), { width: 1080, height: 1080 });
+
+  assert.ok(TRAILER_VERTEX_SHADER.includes("#version 300 es"));
+  assert.ok(TRAILER_FRAGMENT_SHADER.includes("uniform sampler2D u_frame"));
+  assert.equal(TRAILER_FRAGMENT_SHADER.includes("clothHeight"), false);
+  const compositor = new WebGL2TrailerCompositor();
+  assert.equal(compositor.isWebGL2Supported(), false); // Graceful fallback in Node
+
+  assert.equal(TRAILER_SFX_LIST.length, 12);
+  assert.equal(typeof previewSfx, "function");
+  const audio = new TrailerAudioEngine();
+  assert.equal(typeof audio.setSoundProfile, "function");
+  assert.equal(typeof audio.previewSfx, "function");
+  for (const method of [
+    "playSubDropBoom",
+    "playLaserSlice",
+    "playCameraShutter",
+    "playTapeStop",
+    "playGlitchZap",
+    "playRiserWhoosh",
+    "playBrassStab",
+    "playGlassChime",
+    "playFireworkPop",
+    "playSnareClap",
+    "playHiHatRoll",
+    "playRadarPing",
+  ]) {
+    assert.equal(typeof audio[method], "function", `Expected audio.${method}`);
+  }
+  previewSfx("sub_boom", audio);
+  audio.dispose();
+
+  const mockImages = {
+    heroCampaign: { src: "/images/v12-hero-flagship.jpg", naturalWidth: 1200, naturalHeight: 800 },
+    coreHoodieSlate: { src: "/images/v12-core-hoodie-slate.jpg", naturalWidth: 1200, naturalHeight: 800 },
+    coreHoodieObsidian: { src: "/images/v13-core-hoodie-obsidian.jpg", naturalWidth: 1200, naturalHeight: 800 },
+    coreSweatshirtSand: { src: "/images/v13-core-sweatshirt-sand.jpg", naturalWidth: 1200, naturalHeight: 800 },
+    coreJoggerSet: { src: "/images/v13-core-jogger-set.jpg", naturalWidth: 1200, naturalHeight: 800 },
+    core8ColorMacro: { src: "/images/v13-core-8color-macro.jpg", naturalWidth: 1200, naturalHeight: 800 },
+    coreNavyRustDuo: { src: "/images/v13-core-navy-rust-duo.jpg", naturalWidth: 1200, naturalHeight: 800 },
+    dropsShadowRunway: { src: "/images/v13-drops-shadow-runway.jpg", naturalWidth: 1200, naturalHeight: 800 },
+    coreColorwaysStack: { src: "/images/v12-core-colorways-stack.jpg", naturalWidth: 1200, naturalHeight: 800 },
+    coreCampaignDuo: { src: "/images/v12-core-campaign-duo.jpg", naturalWidth: 1200, naturalHeight: 800 },
+    dropBomberStudio: { src: "/images/v12-drop-bomber-studio.jpg", naturalWidth: 1200, naturalHeight: 800 },
+    mysterySilhouette: { src: "/images/look-mystery-veil.jpg", naturalWidth: 1200, naturalHeight: 800 },
+    atelierSunlit: { src: "/images/v12-atelier-sunlit.jpg", naturalWidth: 1200, naturalHeight: 800 },
+  };
+
+  for (const cut of CAMPAIGN_CUTS) {
+    for (const aspect of ["16:9", "9:16", "1:1"]) {
+      const dims = getTrailerCanvasDimensions(aspect);
+      const ctx = createMockCanvasContext();
+      const sampleTime =
+        cut.id === "knitx_manifesto" ? 20.0 : getCutDuration(cut.id) * 0.45;
+      const act = getActiveAct(sampleTime, cut.id);
+      assert.ok(act.id.length > 0);
+
+      renderTrailerFrame(ctx, dims.width, dims.height, sampleTime, mockImages, {
+        brandName: "KNITX",
+        accentColor: "#111113",
+        editionLabel: "EDITION 01",
+        dropTitle: "MONSOON CONCRETE",
+        dropSubtitle: "Limited editions",
+        coreTitle: "KNITX CORE",
+        cutId: cut.id,
+        backgroundStyle: "editorial_photo",
+        corePalette: DEFAULT_CORE_PALETTE,
+        allowDropsClearPhotosInTeasers: false,
+        shaderIntensity: 0.7,
+        chromaticAmount: 0.25,
+        grainAmount: 0.3,
+        beatFlash: 0.5,
+        soundProfile: "cinema_brass",
+      });
+
+      const drawnSources = ctx.calls
+        .filter((c) => c.type === "drawImage")
+        .map((c) => c.src);
+
+      if (cut.id === "drops_glimpse" || cut.id === "knitx_manifesto") {
+        assert.ok(
+          !drawnSources.includes("/images/v12-drop-bomber-studio.jpg"),
+          `${cut.id} must not draw clear drop photos when allowDropsClearPhotosInTeasers is false`
+        );
+      }
+    }
+  }
+
+  for (const bgStyle of [
+    "editorial_photo",
+    "monochrome_noir",
+    "gallery_minimal",
+    "theme_studio",
+  ]) {
+    const ctx = createMockCanvasContext();
+    renderTrailerFrame(ctx, 1920, 1080, 6.0, mockImages, {
+      brandName: "KNITX",
+      accentColor: "#111113",
+      editionLabel: "EDITION 01",
+      dropTitle: "MONSOON CONCRETE",
+      dropSubtitle: "Limited editions",
+      coreTitle: "KNITX CORE",
+      cutId: "knitx_manifesto",
+      backgroundStyle: bgStyle,
+      corePalette: DEFAULT_CORE_PALETTE,
+      allowDropsClearPhotosInTeasers: false,
+    });
+    assert.ok(ctx.calls.some((c) => c.type === "drawImage"));
+  }
+
+  const trailerEngineSrc = fs.readFileSync(path.join(srcRoot, "lib/trailer-engine.ts"), "utf8");
+  const trailerShadersSrc = fs.readFileSync(path.join(srcRoot, "lib/trailer-shaders.ts"), "utf8");
+  assert.equal(/#E11D2E|#FF4500/i.test(trailerEngineSrc), false, "trailer-engine.ts must not contain loud red");
+  assert.equal(/#E11D2E|#FF4500/i.test(trailerShadersSrc), false, "trailer-shaders.ts must not contain loud red");
+  assert.equal(/SAVE\s*₹500/i.test(trailerEngineSrc), false, "trailer-engine.ts must not contain SAVE ₹500");
+
+  const timeline = buildFlagshipTimeline("DROP 001", "MONSOON CONCRETE", 4);
+  const serializedTimeline = JSON.stringify(timeline);
+  const ownedLibSources = [
+    fs.readFileSync(path.join(srcRoot, "lib/storefront-config.ts"), "utf8"),
+    fs.readFileSync(path.join(srcRoot, "lib/core-catalog.ts"), "utf8"),
+    fs.readFileSync(path.join(srcRoot, "lib/flagship-media.ts"), "utf8"),
+    trailerShadersSrc,
+    trailerEngineSrc,
+    serializedTimeline,
+  ].join("\n");
+
+  for (const forbidden of [
+    /\b14\s*days\b/i,
+    /\b2\s*weeks\b/i,
+    /\btwo\s*weeks\b/i,
+    /\bpost-drop\b/i,
+    /\bunbranded\b/i,
+    /\bmumbai\b/i,
+    /\bbombay\b/i,
+  ]) {
+    assert.equal(
+      forbidden.test(ownedLibSources),
+      false,
+      `Forbidden copy matched ${forbidden}`
+    );
+  }
+});
+
+test("Sprint 6: Home section builder, 5 Drop product card designs, and conditional future launch date contracts", () => {
+  assert.equal(DEFAULT_HOME_SECTIONS.length, 6);
+  assert.deepEqual(
+    DEFAULT_HOME_SECTIONS.map((s) => s.id),
+    [
+      "home-hero",
+      "home-drops",
+      "home-core",
+      "home-atelier",
+      "home-waitlist",
+      "home-community-diptych",
+    ]
+  );
+  assert.deepEqual(
+    DEFAULT_HOME_SECTIONS.map((s) => s.order),
+    [0, 1, 2, 3, 4, 5]
+  );
+
+  assert.equal(HOME_SECTION_CATALOG.length, 8);
+  assert.equal(
+    HOME_SECTION_CATALOG.find((c) => c.type === "editorial_banner")?.repeatable,
+    true
+  );
+  assert.equal(
+    HOME_SECTION_CATALOG.filter((c) => c.repeatable).length,
+    1
+  );
+
+  assert.equal(PRODUCT_CARD_DESIGNS.length, 5);
+  assert.deepEqual(
+    PRODUCT_CARD_DESIGNS.map((d) => d.id),
+    [
+      "gallery_frameless",
+      "editorial_poster",
+      "atelier_spec",
+      "split_monolith",
+      "floating_lookbook",
+    ]
+  );
+  assert.equal(DEFAULT_SITE_ACCESS.productCardDesign, "gallery_frameless");
+
+  // Reorder + Add editorial_banner w/ XSS + Subtract section persists across mergeStorefrontConfigV2
+  const xssBannerTitle = `<script>alert(1)</script> ₹500 — café 🚀`;
+  const reordered = reorderOrderedItems(DEFAULT_HOME_SECTIONS, "home-core", -1);
+  assert.equal(reordered[1].id, "home-core");
+
+  const withoutWaitlist = reordered
+    .filter((s) => s.id !== "home-waitlist")
+    .concat({
+      id: "banner-1",
+      type: "editorial_banner",
+      label: "Custom Statement",
+      enabled: true,
+      order: 99,
+      customTitle: xssBannerTitle,
+      customSubtitle: "Heavyweight editorial note",
+      customCtaLabel: "SHOP CORE",
+      customCtaHref: "/core",
+    });
+
+  const saved = mergeStorefrontConfigV2(
+    {
+      dropLaunchDate: "",
+      siteAccess: {
+        productCardDesign: "split_monolith",
+        homeSections: withoutWaitlist,
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+
+  const reloaded = mergeStorefrontConfigV2(
+    JSON.parse(JSON.stringify(saved)),
+    DEFAULT_STOREFRONT_CONFIG
+  );
+
+  assert.equal(reloaded.siteAccess.productCardDesign, "split_monolith");
+  assert.equal(
+    reloaded.siteAccess.homeSections.some((s) => s.id === "home-waitlist"),
+    false,
+    "Subtracted section must stay removed across save/reload"
+  );
+  assert.equal(reloaded.siteAccess.homeSections.length, 6);
+  assert.deepEqual(
+    reloaded.siteAccess.homeSections.map((s) => s.order),
+    [0, 1, 2, 3, 4, 5]
+  );
+  const banner = reloaded.siteAccess.homeSections.find((s) => s.id === "banner-1");
+  assert.ok(banner);
+  assert.equal(banner.customTitle, xssBannerTitle);
+
+  // Empty homeSections array is preserved (not overwritten by defaults)
+  const emptySections = mergeStorefrontConfigV2(
+    { siteAccess: { homeSections: [] } },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.deepEqual(emptySections.siteAccess.homeSections, []);
+
+  // Invalid productCardDesign & malformed/duplicate homeSections sanitize cleanly
+  const sanitized = mergeStorefrontConfigV2(
+    {
+      siteAccess: {
+        productCardDesign: "invalid_card",
+        homeSections: [
+          { id: "dup", type: "hero", label: "Hero 1", enabled: true, order: 2 },
+          { id: "dup", type: "hero", label: "Hero Duplicate", enabled: false, order: 0 },
+          { id: "bad", type: "nonexistent_type", label: "Bad", enabled: true, order: 1 },
+          null,
+        ],
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.equal(sanitized.siteAccess.productCardDesign, "gallery_frameless");
+  assert.equal(sanitized.siteAccess.homeSections.length, 1);
+  assert.equal(sanitized.siteAccess.homeSections[0].label, "Hero 1");
+  assert.equal(sanitized.siteAccess.homeSections[0].order, 0);
+
+  // Non-array homeSections falls back to DEFAULT_HOME_SECTIONS
+  const nonArrayFallback = mergeStorefrontConfigV2(
+    { siteAccess: { homeSections: "corrupt" } },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.equal(nonArrayFallback.siteAccess.homeSections.length, 6);
+
+  // isFutureLaunchDate & dropLaunchDate === ""
+  const fixedNow = Date.parse("2026-12-03T00:00:00.000Z");
+  assert.equal(DEFAULT_STOREFRONT_CONFIG.dropLaunchDate, "");
+  assert.equal(isFutureLaunchDate("", fixedNow), false);
+  assert.equal(isFutureLaunchDate("   ", fixedNow), false);
+  assert.equal(isFutureLaunchDate(null, fixedNow), false);
+  assert.equal(isFutureLaunchDate(undefined, fixedNow), false);
+  assert.equal(isFutureLaunchDate("not-a-date", fixedNow), false);
+  assert.equal(isFutureLaunchDate("2026-12-02T23:59:59.000Z", fixedNow), false);
+  assert.equal(isFutureLaunchDate("2026-12-03T00:00:00.000Z", fixedNow), false);
+  assert.equal(isFutureLaunchDate("2026-12-03T00:00:01.000Z", fixedNow), true);
+
+  // Explicit "" clears a previously dated launchDate
+  const withDate = mergeStorefrontConfigV2(
+    { dropLaunchDate: "2027-01-01T00:00:00.000Z" },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.equal(withDate.dropLaunchDate, "2027-01-01T00:00:00.000Z");
+  const clearedDate = mergeStorefrontConfigV2(
+    { dropLaunchDate: "" },
+    withDate
+  );
+  assert.equal(clearedDate.dropLaunchDate, "");
+});

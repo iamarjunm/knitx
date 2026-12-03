@@ -7,7 +7,7 @@ export const revalidate = 30;
 export const metadata: Metadata = {
   title: "KNITX CORE — Heavyweight Essential Wardrobe",
   description:
-    "Signature heavyweight 320–480 GSM mineral-dyed wardrobe essentials crafted in India with subtle KNITX branding. Opens two weeks after Drop 1 for admitted Drop 1 and community waitlist accounts.",
+    "Heavyweight 400–460 GSM hoodies, sweatshirts, and joggers in 8 mineral tones crafted in India with subtle signature KNITX branding.",
 };
 
 export default async function CorePage() {

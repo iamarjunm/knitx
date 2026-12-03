@@ -1,35 +1,27 @@
 import type { Product } from "./types";
+import {
+  DEFAULT_CAMPAIGN_STUDIO_CONFIG,
+  DEFAULT_CORE_PALETTE,
+  DEFAULT_CORE_STORE_CONFIG,
+  DEFAULT_ENGAGEMENT_CONFIG,
+  DEFAULT_SITE_ACCESS,
+  DEFAULT_THEME_CONFIG,
+  type CampaignStudioConfig,
+  type CoreGarment,
+  type CoreStoreConfig,
+  type CoreSwatch,
+  type EngagementConfig,
+  type SiteAccessConfig,
+  type StorefrontConfigV2Extension,
+  type ThemeConfig,
+} from "./storefront-config";
 
-export interface CoreSwatch {
-  id: string;
-  name: string;
-  hex: string;
-  borderHex?: string;
-  imageUrl: string;
-}
-
-export interface CoreGarment {
-  _id: string;
-  serialCode: string;
-  title: string;
-  category: "Hoodie" | "Tee" | "Zip" | "Crewneck" | "Trouser" | "Long Sleeve";
-  priceInr: number;
-  gsmWeight: string;
-  fabric: string;
-  fit: string;
-  description: string;
-  craftsmanship: string[];
-  sizes: string[];
-  productionDays: number;
-  defaultSwatchId: string;
-  swatches: CoreSwatch[];
-  inStock: boolean;
-}
+export * from "./storefront-config";
 
 export type CoreAccessMode = "community" | "open" | "locked";
 export type StoreDropPhase = "waitlist" | "live" | "core_early" | "sold_out";
 
-export interface StorefrontConfig {
+export interface StorefrontConfig extends StorefrontConfigV2Extension {
   brandName: string;
   accentColor: string;
   announcementEnabled: boolean;
@@ -56,6 +48,11 @@ export interface StorefrontConfig {
   showSubmitSection: boolean;
   showAtelierSection: boolean;
   footerTagline: string;
+  theme: ThemeConfig;
+  siteAccess: SiteAccessConfig;
+  coreStore: CoreStoreConfig;
+  engagement: EngagementConfig;
+  campaignStudio: CampaignStudioConfig;
 }
 
 export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
@@ -63,32 +60,66 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   accentColor: "#E11D2E",
   announcementEnabled: false,
   announcementText:
-    "WAITLIST LIVE · ACCOUNT-BASED DROP ACCESS · KNITX CORE OPENS 2 WEEKS POST-DROP FOR COMMUNITY MEMBERS",
-  heroEyebrow: "LIMITED-EDITION DROPS · CUT TO ORDER · ZERO RESTOCKS",
+    "KNITX CORE LIVE · 400–460 GSM HOODIES, SWEATSHIRTS & JOGGERS · 8 MINERAL COLORS",
+  heroEyebrow: "EDITION 01 · LIMITED DROPS & HEAVYWEIGHT CORE",
   heroTitleOverride: "",
   heroSubtitle:
-    "Numbered Indian streetwear cut to order. One-of-one collector works and strictly limited small-batch editions.",
-  heroCtaPrimary: "JOIN WAITLIST",
-  heroCtaSecondary: "ENTER DROP",
+    "Heavyweight Indian hoodies, sweatshirts, and joggers alongside strictly limited editions.",
+  heroCtaPrimary: "SHOP CORE",
+  heroCtaSecondary: "DROPS COMING SOON",
   dropPhase: "waitlist",
   activeDropNumber: "DROP 001",
   activeDropTitle: "MONSOON CONCRETE",
-  dropLaunchDate: "2026-12-01T14:30:00.000Z",
+  dropLaunchDate: "",
   coreEnabled: true,
   coreTitle: "KNITX CORE",
   coreSubtitle:
-    "Heavyweight everyday essentials in curated mineral colorways finished with subtle signature KNITX branding. Opens 2 weeks after Drop 1 for admitted Drop 1 & community waitlist accounts.",
-  coreLaunchOffsetDays: 14,
+    "Heavyweight 400–460 GSM hoodies, sweatshirts, and joggers in 8 mineral colorways with subtle signature KNITX branding.",
+  coreLaunchOffsetDays: 0,
   coreLaunchDateOverride: "",
-  coreAccessMode: "community",
+  coreAccessMode: "open",
   masterAccessCode: "KNITX-001",
   coreAccessCode: "KNITX-CORE",
   gridColumns: 4,
   showVoteSection: true,
   showSubmitSection: true,
   showAtelierSection: true,
-  footerTagline: "CRAFTED IN INDIA · LIMITED EDITIONS · CUT TO ORDER · ZERO DEADSTOCK",
+  footerTagline:
+    "CRAFTED IN INDIA · HEAVYWEIGHT ESSENTIALS & LIMITED EDITIONS · CUT TO ORDER",
+  configVersion: 2,
+  theme: DEFAULT_THEME_CONFIG,
+  siteAccess: DEFAULT_SITE_ACCESS,
+  coreStore: DEFAULT_CORE_STORE_CONFIG,
+  engagement: DEFAULT_ENGAGEMENT_CONFIG,
+  campaignStudio: DEFAULT_CAMPAIGN_STUDIO_CONFIG,
 };
+
+const SWATCH_IMAGES: Record<string, string> = {
+  "washed-obsidian": "/images/v13-core-hoodie-obsidian.jpg",
+  "chalk-bone": "/images/v12-core-colorways-stack.jpg",
+  "mineral-slate": "/images/v12-core-hoodie-slate.jpg",
+  "warm-sand": "/images/v13-core-sweatshirt-sand.jpg",
+  "deep-espresso": "/images/v13-core-jogger-set.jpg",
+  "sage-stone": "/images/v12-core-campaign-duo.jpg",
+  "midnight-navy": "/images/v13-core-navy-rust-duo.jpg",
+  "crimson-rust": "/images/v13-core-8color-macro.jpg",
+};
+
+function buildStarterSwatches(
+  primaryImage: string,
+  defaultSwatchId: string
+): CoreSwatch[] {
+  return DEFAULT_CORE_PALETTE.map((color) => ({
+    id: color.id,
+    name: color.name,
+    hex: color.hex,
+    ...(color.borderHex ? { borderHex: color.borderHex } : {}),
+    imageUrl:
+      color.id === defaultSwatchId
+        ? primaryImage
+        : (SWATCH_IMAGES[color.id] ?? primaryImage),
+  }));
+}
 
 export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
   {
@@ -101,7 +132,7 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     fabric: "100% Combed Ring-Spun Heavy Diagonal French Terry",
     fit: "Structured Boxy Cropped Fit · Drop Shoulder",
     description:
-      "Architectural everyday hoodie milled to 460 GSM with a self-supporting double-lined hood, zero drawstrings, and dense 2x2 ribbed cuffs. Finished with tonal KNITX embroidery and woven archival hem branding.",
+      "Architectural everyday hoodie milled to 460 GSM with a self-supporting double-lined hood, zero drawstrings, and dense 2x2 ribbed cuffs.",
     craftsmanship: [
       "460 GSM brushed diagonal loopback cotton",
       "Double-layer structured hood with zero drawstrings",
@@ -110,302 +141,148 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     ],
     sizes: ["S", "M", "L", "XL"],
     productionDays: 5,
-    defaultSwatchId: "mineral-slate",
+    defaultSwatchId: "washed-obsidian",
     inStock: true,
-    swatches: [
-      {
-        id: "mineral-slate",
-        name: "Mineral Slate",
-        hex: "#6E7378",
-        imageUrl: "/images/v12-core-hoodie-slate.jpg",
-      },
-      {
-        id: "washed-obsidian",
-        name: "Washed Obsidian",
-        hex: "#161618",
-        imageUrl: "/images/v12-core-hoodie-slate.jpg",
-      },
-      {
-        id: "chalk-bone",
-        name: "Chalk Bone",
-        hex: "#F2EFE9",
-        borderHex: "#D4D0C8",
-        imageUrl: "/images/v12-core-campaign-duo.jpg",
-      },
-      {
-        id: "deep-espresso",
-        name: "Deep Espresso",
-        hex: "#332924",
-        imageUrl: "/images/v12-core-campaign-duo.jpg",
-      },
-      {
-        id: "sage-stone",
-        name: "Sage Stone",
-        hex: "#6D7469",
-        imageUrl: "/images/v12-core-colorways-stack.jpg",
-      },
-    ],
+    swatches: buildStarterSwatches(
+      "/images/v13-core-hoodie-obsidian.jpg",
+      "washed-obsidian"
+    ),
   },
   {
     _id: "core-kx-02",
     serialCode: "KX-CORE-02",
-    title: "CORE 320GSM HEAVYWEIGHT TEE",
-    category: "Tee",
-    priceInr: 1850,
-    gsmWeight: "320 GSM",
-    fabric: "100% Open-End Dry-Hand Carded Indian Cotton",
-    fit: "Oversized Box Fit · High 3cm Mock Rib Collar",
+    title: "CORE 440GSM STUDIO SWEATSHIRT",
+    category: "Sweatshirt",
+    priceInr: 3100,
+    gsmWeight: "440 GSM",
+    fabric: "100% Heavy Combed Cotton French Terry",
+    fit: "Wide Chest · Gently Tapered Rib Waistband",
     description:
-      "Our foundational heavyweight tee engineered with a dry, crisp hand-feel and a dense 3cm collar rib that never loses shape. Dyed in small mineral baths across six timeless colorways with signature tonal KNITX branding.",
+      "Clean, sculptural sweatshirt with reverse-side flatlock shoulder reinforcement and a thick ribbed neckline across all 8 mineral colorways.",
     craftsmanship: [
-      "320 GSM dry-hand heavy single jersey",
-      "3cm high-tension mock rib collar",
-      "Subtle tonal KNITX embroidery & woven side-seam branding",
-      "Twin-needle reinforced hem & interior woven KNITX neck label",
+      "440 GSM pre-shrunk heavyweight French terry",
+      "Subtle tonal flatlock shoulder seam articulation",
+      "Dense 7cm waist & cuff ribbing",
+      "Soft mineral enzyme wash with tonal KNITX embroidery",
     ],
     sizes: ["S", "M", "L", "XL"],
-    productionDays: 4,
-    defaultSwatchId: "chalk-bone",
+    productionDays: 5,
+    defaultSwatchId: "warm-sand",
     inStock: true,
-    swatches: [
-      {
-        id: "chalk-bone",
-        name: "Chalk Bone",
-        hex: "#F2EFE9",
-        borderHex: "#D4D0C8",
-        imageUrl: "/images/v12-core-colorways-stack.jpg",
-      },
-      {
-        id: "washed-obsidian",
-        name: "Washed Obsidian",
-        hex: "#161618",
-        imageUrl: "/images/v12-core-colorways-stack.jpg",
-      },
-      {
-        id: "warm-sand",
-        name: "Warm Sand",
-        hex: "#C8BFA8",
-        imageUrl: "/images/v12-core-colorways-stack.jpg",
-      },
-      {
-        id: "mineral-slate",
-        name: "Mineral Slate",
-        hex: "#6E7378",
-        imageUrl: "/images/v12-core-colorways-stack.jpg",
-      },
-      {
-        id: "deep-espresso",
-        name: "Deep Espresso",
-        hex: "#332924",
-        imageUrl: "/images/v12-core-campaign-duo.jpg",
-      },
-      {
-        id: "sage-stone",
-        name: "Sage Stone",
-        hex: "#6D7469",
-        imageUrl: "/images/v12-core-colorways-stack.jpg",
-      },
-    ],
+    swatches: buildStarterSwatches(
+      "/images/v13-core-sweatshirt-sand.jpg",
+      "warm-sand"
+    ),
   },
   {
     _id: "core-kx-03",
     serialCode: "KX-CORE-03",
-    title: "CORE 480GSM TWO-WAY ZIP HOODIE",
-    category: "Zip",
+    title: "CORE 400GSM HEAVYWEIGHT JOGGER",
+    category: "Jogger",
+    priceInr: 3250,
+    gsmWeight: "400 GSM",
+    fabric: "Heavyweight Structured Cotton Fleece",
+    fit: "Relaxed Tapered Drape · Concealed Drawcord",
+    description:
+      "Structured heavyweight fleece jogger with an internal concealed drawcord, deep side-seam pockets, and clean tonal KNITX hem branding.",
+    craftsmanship: [
+      "400 GSM high-recovery cotton fleece",
+      "Tailored front pintuck seam for structured drape",
+      "Concealed interior cotton-twill drawcord",
+      "Deep cotton-poplin pocket bags",
+    ],
+    sizes: ["S", "M", "L", "XL"],
+    productionDays: 5,
+    defaultSwatchId: "deep-espresso",
+    inStock: true,
+    swatches: buildStarterSwatches(
+      "/images/v13-core-jogger-set.jpg",
+      "deep-espresso"
+    ),
+  },
+  {
+    _id: "core-kx-04",
+    serialCode: "KX-CORE-04",
+    title: "CORE 460GSM TWO-WAY ZIP HOODIE",
+    category: "Hoodie",
     priceInr: 3900,
-    gsmWeight: "480 GSM",
+    gsmWeight: "460 GSM",
     fabric: "Heavyweight Loopback Terry with Brushed Metal Hardware",
     fit: "Cropped Boxy Outer-Layer Proportion",
     description:
-      "Substantial outer-layer zip silhouette cut from 480 GSM unbrushed loopback cotton with custom KNITX-engraved two-way metal hardware. Built to layer cleanly over Core 320 GSM tees.",
+      "Substantial outer-layer zip silhouette cut from 460 GSM unbrushed loopback cotton with custom KNITX-engraved two-way metal hardware.",
     craftsmanship: [
-      "480 GSM heavy loopback cotton body",
+      "460 GSM heavy loopback cotton body",
       "Custom KNITX-engraved two-way brushed gunmetal zipper",
       "Bar-tacked angled welt pockets & structured hood",
       "Garment-washed tonal finish with subtle embroidered KNITX insignia",
     ],
     sizes: ["S", "M", "L", "XL"],
     productionDays: 6,
-    defaultSwatchId: "deep-espresso",
+    defaultSwatchId: "midnight-navy",
     inStock: true,
-    swatches: [
-      {
-        id: "deep-espresso",
-        name: "Deep Espresso",
-        hex: "#332924",
-        imageUrl: "/images/v12-core-campaign-duo.jpg",
-      },
-      {
-        id: "washed-obsidian",
-        name: "Washed Obsidian",
-        hex: "#161618",
-        imageUrl: "/images/v12-core-hoodie-slate.jpg",
-      },
-      {
-        id: "mineral-slate",
-        name: "Mineral Slate",
-        hex: "#6E7378",
-        imageUrl: "/images/v12-core-hoodie-slate.jpg",
-      },
-      {
-        id: "warm-sand",
-        name: "Warm Sand",
-        hex: "#C8BFA8",
-        imageUrl: "/images/v12-core-colorways-stack.jpg",
-      },
-    ],
-  },
-  {
-    _id: "core-kx-04",
-    serialCode: "KX-CORE-04",
-    title: "CORE 440GSM ARCHITECTURAL CREWNECK",
-    category: "Crewneck",
-    priceInr: 3100,
-    gsmWeight: "440 GSM",
-    fabric: "100% Heavy Combed Cotton French Terry",
-    fit: "Wide Chest · Gently Tapered Rib Waistband",
-    description:
-      "Clean, sculptural crewneck sweatshirt with reverse-side flatlock shoulder reinforcement and a thick ribbed neckline that frames layered tees cleanly.",
-    craftsmanship: [
-      "440 GSM pre-shrunk heavyweight French terry",
-      "Subtle tonal flatlock shoulder seam articulation",
-      "Dense 7cm waist & cuff ribbing",
-      "Soft mineral enzyme wash",
-    ],
-    sizes: ["S", "M", "L", "XL"],
-    productionDays: 5,
-    defaultSwatchId: "warm-sand",
-    inStock: true,
-    swatches: [
-      {
-        id: "warm-sand",
-        name: "Warm Sand",
-        hex: "#C8BFA8",
-        imageUrl: "/images/v12-core-colorways-stack.jpg",
-      },
-      {
-        id: "chalk-bone",
-        name: "Chalk Bone",
-        hex: "#F2EFE9",
-        borderHex: "#D4D0C8",
-        imageUrl: "/images/v12-core-campaign-duo.jpg",
-      },
-      {
-        id: "washed-obsidian",
-        name: "Washed Obsidian",
-        hex: "#161618",
-        imageUrl: "/images/v12-core-hoodie-slate.jpg",
-      },
-      {
-        id: "sage-stone",
-        name: "Sage Stone",
-        hex: "#6D7469",
-        imageUrl: "/images/v12-core-colorways-stack.jpg",
-      },
-    ],
+    swatches: buildStarterSwatches(
+      "/images/v13-core-navy-rust-duo.jpg",
+      "midnight-navy"
+    ),
   },
   {
     _id: "core-kx-05",
     serialCode: "KX-CORE-05",
-    title: "CORE 400GSM WIDE-LEG LOUNGE TROUSER",
-    category: "Trouser",
-    priceInr: 3250,
-    gsmWeight: "400 GSM",
-    fabric: "Heavyweight Structured Cotton Fleece",
-    fit: "Full-Length Straight Wide Leg · Open Tailored Hem",
+    title: "CORE 440GSM ARCHITECTURAL CREW SWEATSHIRT",
+    category: "Sweatshirt",
+    priceInr: 3200,
+    gsmWeight: "440 GSM",
+    fabric: "100% Heavy Combed Indian Cotton Terry",
+    fit: "Oversized Box Silhouette · Dropped Shoulder",
     description:
-      "Tailored-drape heavyweight fleece trouser with an internal concealed drawcord, deep side-seam pockets, and an open wide hem that breaks cleanly over footwear.",
+      "Elevated daily sweatshirt built on our signature boxy block with double-needle collar binding and mineral garment dye.",
     craftsmanship: [
-      "400 GSM high-recovery cotton fleece",
-      "Tailored front pintuck crease for structured drape",
-      "Concealed interior cotton-twill drawcord",
-      "Deep cotton-poplin pocket bags",
+      "440 GSM dense combed cotton loopback",
+      "High-recovery 2x2 ribbed cuffs and hem",
+      "Tonal mineral garment dye across 8 signature tones",
+      "Pre-shrunk studio finish",
     ],
     sizes: ["S", "M", "L", "XL"],
     productionDays: 5,
-    defaultSwatchId: "washed-obsidian",
+    defaultSwatchId: "chalk-bone",
     inStock: true,
-    swatches: [
-      {
-        id: "washed-obsidian",
-        name: "Washed Obsidian",
-        hex: "#161618",
-        imageUrl: "/images/v12-core-campaign-duo.jpg",
-      },
-      {
-        id: "mineral-slate",
-        name: "Mineral Slate",
-        hex: "#6E7378",
-        imageUrl: "/images/v12-core-hoodie-slate.jpg",
-      },
-      {
-        id: "deep-espresso",
-        name: "Deep Espresso",
-        hex: "#332924",
-        imageUrl: "/images/v12-core-campaign-duo.jpg",
-      },
-      {
-        id: "warm-sand",
-        name: "Warm Sand",
-        hex: "#C8BFA8",
-        imageUrl: "/images/v12-core-colorways-stack.jpg",
-      },
-    ],
+    swatches: buildStarterSwatches(
+      "/images/v12-core-colorways-stack.jpg",
+      "chalk-bone"
+    ),
   },
   {
     _id: "core-kx-06",
     serialCode: "KX-CORE-06",
-    title: "CORE 340GSM LONG-SLEEVE BOX TEE",
-    category: "Long Sleeve",
-    priceInr: 2250,
-    gsmWeight: "340 GSM",
-    fabric: "Heavyweight Single Jersey Combed Cotton",
-    fit: "Relaxed Box Silhouette · Ribbed Cuffs",
+    title: "CORE 400GSM WIDE-DRAPE JOGGER",
+    category: "Jogger",
+    priceInr: 3350,
+    gsmWeight: "400 GSM",
+    fabric: "Heavyweight Combed Cotton Fleece",
+    fit: "Full-Length Wide Drape · Open & Cuffed Styling",
     description:
-      "Mid-weight transitional long-sleeve cut on our signature boxy block with cuffed sleeves and a structured high collar.",
+      "Wide-drape fleece jogger engineered to pair seamlessly with Core 460 GSM hoodies and 440 GSM sweatshirts in monochrome sets.",
     craftsmanship: [
-      "340 GSM dense combed cotton jersey",
-      "Ribbed cuffs that hold sleeve stack",
-      "Tonal mineral garment dye",
-      "Pre-shrunk studio finish",
+      "400 GSM combed heavyweight fleece",
+      "Double-stitched elastic waistband with internal cord",
+      "Reinforced gusset panel for clean everyday movement",
+      "Subtle woven KNITX archival tab",
     ],
     sizes: ["S", "M", "L", "XL"],
-    productionDays: 4,
-    defaultSwatchId: "sage-stone",
+    productionDays: 5,
+    defaultSwatchId: "mineral-slate",
     inStock: true,
-    swatches: [
-      {
-        id: "sage-stone",
-        name: "Sage Stone",
-        hex: "#6D7469",
-        imageUrl: "/images/v12-core-colorways-stack.jpg",
-      },
-      {
-        id: "chalk-bone",
-        name: "Chalk Bone",
-        hex: "#F2EFE9",
-        borderHex: "#D4D0C8",
-        imageUrl: "/images/v12-core-campaign-duo.jpg",
-      },
-      {
-        id: "washed-obsidian",
-        name: "Washed Obsidian",
-        hex: "#161618",
-        imageUrl: "/images/v12-core-hoodie-slate.jpg",
-      },
-      {
-        id: "mineral-slate",
-        name: "Mineral Slate",
-        hex: "#6E7378",
-        imageUrl: "/images/v12-core-hoodie-slate.jpg",
-      },
-    ],
+    swatches: buildStarterSwatches(
+      "/images/v12-core-hoodie-slate.jpg",
+      "mineral-slate"
+    ),
   },
 ];
 
 export function computeCoreLaunchDate(
   dropLaunchIso: string,
-  offsetDays = 14,
+  offsetDays = 0,
   overrideIso?: string
 ): string {
   if (overrideIso && overrideIso.trim().length > 0) {

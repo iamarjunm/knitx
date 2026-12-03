@@ -1,0 +1,927 @@
+"use client";
+
+import React from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Eye,
+  EyeOff,
+  Globe,
+  LayoutTemplate,
+  Lock,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import {
+  DEFAULT_HOME_SECTIONS,
+  HOME_SECTION_CATALOG,
+  MANAGED_PAGE_KEYS,
+  PRODUCT_CARD_DESIGNS,
+  reorderOrderedItems,
+  type ComingSoonGate,
+  type GateStatus,
+  type HomeSectionItem,
+  type HomeSectionType,
+  type ManagedPageKey,
+  type ProductCardDesign,
+  type SiteAccessConfig,
+  type StorefrontConfig,
+} from "@/lib/core-catalog";
+
+interface PagesComingSoonTabProps {
+  draft: StorefrontConfig;
+  patchDraft: <K extends keyof StorefrontConfig>(
+    key: K,
+    value: StorefrontConfig[K]
+  ) => void;
+}
+
+const GATE_STATUS_OPTIONS: Array<{ value: GateStatus; label: string }> = [
+  { value: "live", label: "Live" },
+  { value: "coming_soon_undated", label: "Coming Soon (Undated)" },
+  { value: "coming_soon_dated", label: "Coming Soon (Dated Countdown)" },
+  { value: "hidden", label: "Hidden" },
+];
+
+function futureIsoDays(days: number): string {
+  return new Date(Date.now() + days * 86400 * 1000).toISOString();
+}
+
+function renderCardDesignPreview(design: ProductCardDesign) {
+  if (design === "editorial_poster") {
+    return (
+      <div className="relative h-20 w-full overflow-hidden bg-[#18181B]">
+        <div className="absolute top-1.5 left-1.5 h-1.5 w-6 bg-white/80" />
+        <div className="absolute inset-x-0 bottom-0 space-y-1 bg-gradient-to-t from-black/90 to-transparent p-1.5">
+          <div className="h-1.5 w-14 bg-white" />
+          <div className="h-1 w-9 bg-white/60" />
+        </div>
+      </div>
+    );
+  }
+  if (design === "atelier_spec") {
+    return (
+      <div className="flex h-20 w-full flex-col justify-between border border-[#D4D4D8] bg-white p-1.5">
+        <div className="flex justify-between border-b border-[#E5E5E7] pb-1">
+          <span className="h-1 w-6 bg-[#0A0A0A]/40" />
+          <span className="h-1 w-4 bg-[#0A0A0A]/40" />
+        </div>
+        <div className="my-1 flex-1 bg-[#F4F4F5]" />
+        <div className="flex justify-between border-t border-[#E5E5E7] pt-1">
+          <span className="h-1.5 w-9 bg-[#0A0A0A]" />
+          <span className="h-1.5 w-5 bg-[#0A0A0A]/60" />
+        </div>
+      </div>
+    );
+  }
+  if (design === "split_monolith") {
+    return (
+      <div className="flex h-20 w-full flex-col overflow-hidden bg-[#0A0A0A]">
+        <div className="flex-1 bg-[#E4E4E7]" />
+        <div className="space-y-1 bg-[#0A0A0A] p-1.5">
+          <div className="h-1.5 w-12 bg-white" />
+          <div className="h-1 w-7 bg-white/50" />
+        </div>
+      </div>
+    );
+  }
+  if (design === "floating_lookbook") {
+    return (
+      <div className="flex h-20 w-full flex-col items-center justify-between bg-white p-1">
+        <div className="h-11 w-full bg-[#F4F4F5]" />
+        <div className="flex flex-col items-center gap-1 pb-0.5">
+          <span className="h-1 w-10 bg-[#0A0A0A]" />
+          <span className="h-[1px] w-4 bg-[#D4D4D8]" />
+          <span className="h-1 w-6 bg-[#666666]" />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex h-20 w-full flex-col justify-between bg-white">
+      <div className="relative h-14 w-full bg-[#F4F4F5]">
+        <span className="absolute top-1.5 left-1.5 h-1.5 w-5 bg-[#0A0A0A]" />
+      </div>
+      <div className="space-y-1 pt-1">
+        <div className="h-1.5 w-14 bg-[#0A0A0A]" />
+        <div className="h-1 w-8 bg-[#666666]" />
+      </div>
+    </div>
+  );
+}
+
+export default function PagesComingSoonTab({
+  draft,
+  patchDraft,
+}: PagesComingSoonTabProps) {
+  const { siteAccess } = draft;
+
+  const homeSections = Array.isArray(siteAccess.homeSections)
+    ? siteAccess.homeSections
+    : DEFAULT_HOME_SECTIONS;
+
+  const currentCardDesign: ProductCardDesign =
+    siteAccess.productCardDesign || "gallery_frameless";
+
+  const updateSiteAccess = (patch: Partial<SiteAccessConfig>) => {
+    patchDraft("siteAccess", { ...siteAccess, ...patch });
+  };
+
+  const updateSiteGate = (patch: Partial<ComingSoonGate>) => {
+    updateSiteAccess({ siteGate: { ...siteAccess.siteGate, ...patch } });
+  };
+
+  const updatePageGate = (
+    key: ManagedPageKey,
+    patch: Partial<ComingSoonGate>
+  ) => {
+    updateSiteAccess({
+      pages: {
+        ...siteAccess.pages,
+        [key]: {
+          ...siteAccess.pages[key],
+          ...patch,
+        },
+      },
+    });
+  };
+
+  const moveNavKey = (key: ManagedPageKey, direction: -1 | 1) => {
+    const list = [...siteAccess.navOrder];
+    const idx = list.indexOf(key);
+    const target = idx + direction;
+    if (idx < 0 || target < 0 || target >= list.length) return;
+    [list[idx], list[target]] = [list[target], list[idx]];
+    updateSiteAccess({ navOrder: list });
+  };
+
+  const setHomeSections = (next: HomeSectionItem[]) => {
+    const reindexed = next.map((item, idx) => ({ ...item, order: idx }));
+    updateSiteAccess({ homeSections: reindexed });
+  };
+
+  const handleMoveHomeSection = (id: string, direction: -1 | 1) => {
+    const reordered = reorderOrderedItems(homeSections, id, direction);
+    setHomeSections(reordered);
+  };
+
+  const handleToggleHomeSection = (id: string) => {
+    setHomeSections(
+      homeSections.map((item) =>
+        item.id === id ? { ...item, enabled: !item.enabled } : item
+      )
+    );
+  };
+
+  const handleRemoveHomeSection = (id: string) => {
+    setHomeSections(homeSections.filter((item) => item.id !== id));
+  };
+
+  const handleUpdateHomeSection = (
+    id: string,
+    patch: Partial<HomeSectionItem>
+  ) => {
+    setHomeSections(
+      homeSections.map((item) =>
+        item.id === id ? { ...item, ...patch } : item
+      )
+    );
+  };
+
+  const handleAddHomeSection = (type: HomeSectionType) => {
+    const meta = HOME_SECTION_CATALOG.find((entry) => entry.type === type);
+    if (!meta) return;
+    if (!meta.repeatable && homeSections.some((s) => s.type === type)) {
+      return;
+    }
+    const id =
+      type === "editorial_banner"
+        ? `editorial-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+        : `home-${type.replace(/_/g, "-")}`;
+    const newItem: HomeSectionItem = {
+      id,
+      type,
+      label: meta.defaultLabel,
+      enabled: true,
+      order: homeSections.length,
+      ...(type === "editorial_banner"
+        ? {
+            customTitle: "NEW EDITORIAL CHAPTER",
+            customSubtitle:
+              "Cut to order in small batches from custom-milled cotton.",
+            customCtaLabel: "EXPLORE CORE",
+            customCtaHref: "/core",
+          }
+        : {}),
+    };
+    setHomeSections([...homeSections, newItem]);
+  };
+
+  const handleResetHomeSections = () => {
+    setHomeSections(
+      DEFAULT_HOME_SECTIONS.map((item, idx) => ({ ...item, order: idx }))
+    );
+  };
+
+  const missingBuiltinCatalog = HOME_SECTION_CATALOG.filter(
+    (entry) =>
+      !entry.repeatable && !homeSections.some((s) => s.type === entry.type)
+  );
+
+  return (
+    <div id="kx-admin-pages-tab" className="space-y-6">
+      {/* 1. Visual Drop Product Card Design Picker */}
+      <section
+        id="kx-admin-card-design-picker"
+        className="space-y-5 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-4">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="h-4 w-4 text-[#000000]" />
+            <div>
+              <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
+                DROP PRODUCT CARD DESIGN (5 GALLERY ARCHITECTURES)
+              </h2>
+              <p className="text-[12px] text-[#666666]">
+                Controls Drops card framing on both the Homepage (/) and /drops.
+              </p>
+            </div>
+          </div>
+          <span className="rounded-[2px] bg-[#0A0A0A] px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-white">
+            ACTIVE: {currentCardDesign}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {PRODUCT_CARD_DESIGNS.map((card) => {
+            const active = currentCardDesign === card.id;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                suppressHydrationWarning
+                data-card-design={card.id}
+                onClick={() =>
+                  updateSiteAccess({ productCardDesign: card.id })
+                }
+                className={`flex cursor-pointer flex-col justify-between rounded-[2px] border p-3 text-left transition-all ${
+                  active
+                    ? "border-[#000000] bg-[#0A0A0A] text-white"
+                    : "border-[#E5E5E7] bg-[#F8F8F9] text-[#000000] hover:border-[#000000]"
+                }`}
+              >
+                <div>
+                  <div className="mb-3 overflow-hidden border border-black/10 bg-white p-1.5">
+                    {renderCardDesignPreview(card.id)}
+                  </div>
+                  <div className="font-mono text-[11px] font-bold uppercase tracking-[0.1em]">
+                    {card.name}
+                  </div>
+                  <p
+                    className={`mt-1 text-[11px] leading-snug ${
+                      active ? "text-white/80" : "text-[#666666]"
+                    }`}
+                  >
+                    {card.tagline}
+                  </p>
+                </div>
+                <div
+                  className={`mt-2.5 border-t pt-2 font-mono text-[9px] uppercase tracking-[0.12em] ${
+                    active
+                      ? "border-white/15 text-white/70"
+                      : "border-[#E5E5E7] text-[#666666]"
+                  }`}
+                >
+                  {card.bestFor}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 2. Homepage Section Builder (Add, Subtract, Reorder, Show/Hide) */}
+      <section
+        id="kx-admin-home-builder"
+        className="space-y-5 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-4">
+          <div className="flex items-center gap-2.5">
+            <LayoutTemplate className="h-4 w-4 text-[#000000]" />
+            <div>
+              <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
+                HOMEPAGE SECTION BUILDER ({homeSections.length} SECTIONS)
+              </h2>
+              <p className="text-[12px] text-[#666666]">
+                Reorder, show/hide, subtract, or add editorial banners on /.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            suppressHydrationWarning
+            onClick={handleResetHomeSections}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#000000] hover:border-[#000000]"
+          >
+            <RotateCcw className="h-3 w-3" />
+            <span>Reset Default Layout</span>
+          </button>
+        </div>
+
+        {homeSections.length === 0 ? (
+          <div className="rounded-[2px] border border-dashed border-[#D4D4D8] bg-[#F8F8F9] p-6 text-center font-mono text-[11px] uppercase tracking-[0.14em] text-[#666666]">
+            No homepage sections active. Add components below or click Reset
+            Default Layout.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {homeSections.map((section, idx) => (
+              <div
+                key={section.id}
+                data-section-id={section.id}
+                className="space-y-3 rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] p-3.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center bg-[#0A0A0A] font-mono text-[10px] font-bold text-white">
+                      {String(idx + 1).padStart(2, "0")}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-syne text-[13px] font-extrabold uppercase">
+                          {section.label}
+                        </span>
+                        <span className="rounded-[2px] border border-[#E5E5E7] bg-white px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#666666]">
+                          {section.type}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      disabled={idx === 0}
+                      onClick={() => handleMoveHomeSection(section.id, -1)}
+                      aria-label={`Move ${section.label} up`}
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[2px] border border-[#E5E5E7] bg-white text-[#000000] hover:border-[#000000] disabled:opacity-30"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      disabled={idx === homeSections.length - 1}
+                      onClick={() => handleMoveHomeSection(section.id, 1)}
+                      aria-label={`Move ${section.label} down`}
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[2px] border border-[#E5E5E7] bg-white text-[#000000] hover:border-[#000000] disabled:opacity-30"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() => handleToggleHomeSection(section.id)}
+                      className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 font-mono text-[10px] font-semibold uppercase ${
+                        section.enabled
+                          ? "border-[#0A0A0A] bg-[#0A0A0A] text-white"
+                          : "border-[#E5E5E7] bg-white text-[#666666]"
+                      }`}
+                    >
+                      {section.enabled ? (
+                        <Eye className="h-3 w-3" />
+                      ) : (
+                        <EyeOff className="h-3 w-3" />
+                      )}
+                      <span>{section.enabled ? "SHOWN" : "HIDDEN"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() => handleRemoveHomeSection(section.id)}
+                      aria-label={`Remove ${section.label}`}
+                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-mono text-[10px] font-semibold uppercase text-[#666666] hover:border-[#000000] hover:text-[#000000]"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                </div>
+
+                {section.type === "offer_game" &&
+                !draft.engagement.gameEnabled ? (
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#666666]">
+                    Note: Enable the Offer Mini-Game in the Offers &amp; Games
+                    tab for this slot to render live on /.
+                  </p>
+                ) : null}
+
+                {section.type === "editorial_banner" ? (
+                  <div className="grid grid-cols-1 gap-2.5 border-t border-[#E5E5E7] pt-3 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={section.customTitle || ""}
+                      onChange={(e) =>
+                        handleUpdateHomeSection(section.id, {
+                          customTitle: e.target.value,
+                        })
+                      }
+                      placeholder="Banner Headline"
+                      className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-syne text-[12px] font-bold uppercase"
+                    />
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={section.customSubtitle || ""}
+                      onChange={(e) =>
+                        handleUpdateHomeSection(section.id, {
+                          customSubtitle: e.target.value,
+                        })
+                      }
+                      placeholder="Banner Subtitle"
+                      className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-3 text-[12px]"
+                    />
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={section.customCtaLabel || ""}
+                      onChange={(e) =>
+                        handleUpdateHomeSection(section.id, {
+                          customCtaLabel: e.target.value,
+                        })
+                      }
+                      placeholder="CTA Label (e.g. EXPLORE CORE)"
+                      className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-mono text-[11px] uppercase"
+                    />
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={section.customCtaHref || ""}
+                      onChange={(e) =>
+                        handleUpdateHomeSection(section.id, {
+                          customCtaHref: e.target.value,
+                        })
+                      }
+                      placeholder="CTA Route (e.g. /core)"
+                      className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-mono text-[11px]"
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* + ADD COMPONENT Bar */}
+        <div className="border-t border-[#E5E5E7] pt-4">
+          <div className="mb-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#666666]">
+            + ADD COMPONENT TO HOMEPAGE
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {missingBuiltinCatalog.map((entry) => (
+              <button
+                key={entry.type}
+                type="button"
+                suppressHydrationWarning
+                onClick={() => handleAddHomeSection(entry.type)}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#000000] hover:border-[#000000]"
+              >
+                <Plus className="h-3 w-3" />
+                <span>{entry.defaultLabel}</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              suppressHydrationWarning
+              onClick={() => handleAddHomeSection("editorial_banner")}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#0A0A0A] bg-[#0A0A0A] px-3 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-white hover:opacity-85"
+            >
+              <Plus className="h-3 w-3" />
+              <span>Editorial Banner</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Site-Wide Coming Soon Gate */}
+      <section className="space-y-5 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E5E7] pb-4">
+          <div className="flex items-center gap-2.5">
+            <Lock className="h-4 w-4 text-[#000000]" />
+            <div>
+              <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
+                SITE-WIDE COMING SOON GATE
+              </h2>
+              <p className="text-[12px] text-[#666666]">
+                Locks all storefront routes behind the gate (/admin &amp; /studio
+                always bypass).
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            suppressHydrationWarning
+            onClick={() =>
+              updateSiteAccess({
+                siteWideComingSoon: !siteAccess.siteWideComingSoon,
+              })
+            }
+            className={`h-9 cursor-pointer rounded-[2px] border px-4 font-mono text-[10px] font-bold uppercase tracking-[0.16em] ${
+              siteAccess.siteWideComingSoon
+                ? "border-[#E11D2E] bg-[#E11D2E] text-white"
+                : "border-[#E5E5E7] bg-[#F8F8F9] text-[#666666]"
+            }`}
+          >
+            {siteAccess.siteWideComingSoon ? "SITE GATE ACTIVE" : "SITE OPEN"}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              GATE MODE
+            </label>
+            <select
+              suppressHydrationWarning
+              value={siteAccess.siteGate.status}
+              onChange={(e) =>
+                updateSiteGate({ status: e.target.value as GateStatus })
+              }
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[12px]"
+            >
+              {GATE_STATUS_OPTIONS.filter((o) => o.value !== "hidden").map(
+                (o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                )
+              )}
+            </select>
+          </div>
+
+          {siteAccess.siteGate.status === "coming_soon_dated" ? (
+            <div>
+              <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+                OPENING DATE (ISO / DATETIME)
+              </label>
+              <input
+                type="text"
+                suppressHydrationWarning
+                value={siteAccess.siteGate.launchDate || ""}
+                onChange={(e) =>
+                  updateSiteGate({ launchDate: e.target.value })
+                }
+                placeholder="2026-12-25T14:30:00.000Z"
+                className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[12px]"
+              />
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() => updateSiteGate({ launchDate: "" })}
+                  className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
+                >
+                  Clear Date
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() =>
+                    updateSiteGate({ launchDate: futureIsoDays(3) })
+                  }
+                  className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
+                >
+                  +3 Days
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() =>
+                    updateSiteGate({ launchDate: futureIsoDays(7) })
+                  }
+                  className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
+                >
+                  +7 Days
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          <div>
+            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              HEADLINE
+            </label>
+            <input
+              type="text"
+              suppressHydrationWarning
+              value={siteAccess.siteGate.headline}
+              onChange={(e) => updateSiteGate({ headline: e.target.value })}
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-syne text-[12px] font-bold uppercase"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              SUBLINE
+            </label>
+            <input
+              type="text"
+              suppressHydrationWarning
+              value={siteAccess.siteGate.subline}
+              onChange={(e) => updateSiteGate({ subline: e.target.value })}
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 text-[12px]"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Homepage Focus & Nav Order */}
+      <section className="space-y-5 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
+        <div className="flex items-center gap-2 border-b border-[#E5E5E7] pb-3">
+          <Globe className="h-4 w-4 text-[#000000]" />
+          <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
+            HOMEPAGE FOCUS &amp; NAVBAR ORDER
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              HOMEPAGE HERO FOCUS
+            </label>
+            <select
+              suppressHydrationWarning
+              value={siteAccess.homeFocus}
+              onChange={(e) =>
+                updateSiteAccess({
+                  homeFocus: e.target.value as SiteAccessConfig["homeFocus"],
+                })
+              }
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[12px]"
+            >
+              <option value="core_first">Core First (Standalone)</option>
+              <option value="split">Split (Core + Drops)</option>
+              <option value="drops_first">Drops First</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              HOMEPAGE DROPS DISPLAY
+            </label>
+            <select
+              suppressHydrationWarning
+              value={siteAccess.homeDropsDisplay}
+              onChange={(e) =>
+                updateSiteAccess({
+                  homeDropsDisplay: e.target
+                    .value as SiteAccessConfig["homeDropsDisplay"],
+                })
+              }
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[12px]"
+            >
+              <option value="coming_soon_banner">Coming Soon Banner</option>
+              <option value="teaser_strip">Redacted Teaser Strip</option>
+              <option value="full_hero">Full Drop Grid</option>
+              <option value="hidden">Hidden on Home</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-2 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+            NAVBAR LINK ORDER (#KX-NAV)
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {siteAccess.navOrder.map((key, idx) => (
+              <div
+                key={key}
+                className="inline-flex items-center gap-2 rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 py-1.5"
+              >
+                <span className="font-mono text-[11px] font-bold uppercase">
+                  {idx + 1}. {key}
+                </span>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  disabled={idx === 0}
+                  onClick={() => moveNavKey(key, -1)}
+                  aria-label={`Move ${key} left`}
+                  className="cursor-pointer p-0.5 text-[#666666] hover:text-black disabled:opacity-30"
+                >
+                  <ArrowUp className="h-3 w-3 -rotate-90" />
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  disabled={idx === siteAccess.navOrder.length - 1}
+                  onClick={() => moveNavKey(key, 1)}
+                  aria-label={`Move ${key} right`}
+                  className="cursor-pointer p-0.5 text-[#666666] hover:text-black disabled:opacity-30"
+                >
+                  <ArrowDown className="h-3 w-3 -rotate-90" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Per-Page Gates */}
+      <section className="space-y-4 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
+        <div className="border-b border-[#E5E5E7] pb-3">
+          <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
+            PER-PAGE GATE CONTROLS
+          </h2>
+          <p className="text-[12px] text-[#666666]">
+            Toggle any route between Live, Undated Coming Soon, Dated Countdown,
+            or Hidden.
+          </p>
+        </div>
+
+        <div className="space-y-4">
+          {MANAGED_PAGE_KEYS.map((key) => {
+            const gate = siteAccess.pages[key];
+            return (
+              <div
+                key={key}
+                className="space-y-3 rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-syne text-[13px] font-extrabold uppercase">
+                      /{key === "home" ? "" : key}
+                    </span>
+                    <span
+                      className={`rounded-[2px] px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                        gate.status === "live"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-amber-100 text-amber-900"
+                      }`}
+                    >
+                      {gate.status}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      suppressHydrationWarning
+                      value={gate.status}
+                      onChange={(e) =>
+                        updatePageGate(key, {
+                          status: e.target.value as GateStatus,
+                        })
+                      }
+                      className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-mono text-[11px]"
+                    >
+                      {GATE_STATUS_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={gate.navBadge || ""}
+                      onChange={(e) =>
+                        updatePageGate(key, { navBadge: e.target.value })
+                      }
+                      placeholder="Nav badge (SOON/LIVE)"
+                      className="h-9 w-36 rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-mono text-[11px] uppercase"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={gate.headline}
+                    onChange={(e) =>
+                      updatePageGate(key, { headline: e.target.value })
+                    }
+                    placeholder="Gate headline"
+                    className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-syne text-[12px] font-bold uppercase"
+                  />
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={gate.subline}
+                    onChange={(e) =>
+                      updatePageGate(key, { subline: e.target.value })
+                    }
+                    placeholder="Gate subline"
+                    className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-3 text-[12px]"
+                  />
+                </div>
+
+                {gate.status === "coming_soon_dated" ? (
+                  <div className="space-y-2">
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={gate.launchDate || ""}
+                      onChange={(e) =>
+                        updatePageGate(key, { launchDate: e.target.value })
+                      }
+                      placeholder="ISO Launch Date (e.g. 2026-12-25T14:30:00.000Z)"
+                      className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-mono text-[11px]"
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        suppressHydrationWarning
+                        onClick={() => updatePageGate(key, { launchDate: "" })}
+                        className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-white px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
+                      >
+                        Clear Date
+                      </button>
+                      <button
+                        type="button"
+                        suppressHydrationWarning
+                        onClick={() =>
+                          updatePageGate(key, { launchDate: futureIsoDays(3) })
+                        }
+                        className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-white px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
+                      >
+                        +3 Days
+                      </button>
+                      <button
+                        type="button"
+                        suppressHydrationWarning
+                        onClick={() =>
+                          updatePageGate(key, { launchDate: futureIsoDays(7) })
+                        }
+                        className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-white px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
+                      >
+                        +7 Days
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() =>
+                      updatePageGate(key, {
+                        showEmailSignup: !gate.showEmailSignup,
+                      })
+                    }
+                    className={`h-8 cursor-pointer rounded-[2px] border px-3 font-mono text-[10px] uppercase ${
+                      gate.showEmailSignup
+                        ? "border-black bg-black text-white"
+                        : "border-[#E5E5E7] bg-white text-[#666666]"
+                    }`}
+                  >
+                    Email Capture: {gate.showEmailSignup ? "ON" : "OFF"}
+                  </button>
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() =>
+                      updatePageGate(key, {
+                        showOfferWidget: !gate.showOfferWidget,
+                      })
+                    }
+                    className={`h-8 cursor-pointer rounded-[2px] border px-3 font-mono text-[10px] uppercase ${
+                      gate.showOfferWidget
+                        ? "border-black bg-black text-white"
+                        : "border-[#E5E5E7] bg-white text-[#666666]"
+                    }`}
+                  >
+                    Offer Game Slot: {gate.showOfferWidget ? "ON" : "OFF"}
+                  </button>
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() =>
+                      updatePageGate(key, {
+                        allowWaitlistAccessCode: !gate.allowWaitlistAccessCode,
+                      })
+                    }
+                    className={`h-8 cursor-pointer rounded-[2px] border px-3 font-mono text-[10px] uppercase ${
+                      gate.allowWaitlistAccessCode
+                        ? "border-black bg-black text-white"
+                        : "border-[#E5E5E7] bg-white text-[#666666]"
+                    }`}
+                  >
+                    Passcode Bypass: {gate.allowWaitlistAccessCode ? "ON" : "OFF"}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}

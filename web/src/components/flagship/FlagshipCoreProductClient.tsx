@@ -17,8 +17,8 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import { useVault } from "@/context/VaultContext";
+import OfferGameWidget from "@/components/OfferGameWidget";
 import {
-  computeCoreLaunchDate,
   coreGarmentToProduct,
   type CoreGarment,
   type CoreSwatch,
@@ -26,7 +26,6 @@ import {
 import {
   FLAGSHIP_MEDIA,
   cleanFlagshipText,
-  formatDropEditionLabel,
 } from "@/lib/flagship-media";
 import type { DropCampaign } from "@/lib/types";
 import { cn, formatInr } from "@/lib/utils";
@@ -77,37 +76,14 @@ function resolveInitialSwatchId(
   return garment.defaultSwatchId;
 }
 
-function formatUtcReleaseDate(iso: string): string {
-  const parsed = Date.parse(iso);
-  if (!Number.isFinite(parsed)) return "SCHEDULED RELEASE";
-  const d = new Date(parsed);
-  const months = [
-    "JAN",
-    "FEB",
-    "MAR",
-    "APR",
-    "MAY",
-    "JUN",
-    "JUL",
-    "AUG",
-    "SEP",
-    "OCT",
-    "NOV",
-    "DEC",
-  ];
-  const day = String(d.getUTCDate()).padStart(2, "0");
-  const month = months[d.getUTCMonth()] ?? "DEC";
-  const year = d.getUTCFullYear();
-  return `${day} ${month} ${year}`;
-}
-
 export default function FlagshipCoreProductClient({
   garment,
-  drop,
+  drop: _drop,
   initialColor,
   relatedGarments,
 }: FlagshipCoreProductClientProps) {
-  const { config } = useStorefrontConfig();
+  void _drop;
+  const { config, resolvedPalette } = useStorefrontConfig();
   const { user, setAuthModalOpen } = useAuth();
   const { isVaultUnlocked, waitlistPass, addToCart } = useVault();
 
@@ -119,9 +95,7 @@ export default function FlagshipCoreProductClient({
     garment.sizes.includes("L") ? "L" : garment.sizes[0] || "M"
   );
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
-  const [openSpec, setOpenSpec] = useState<CoreSpecSectionId | null>(
-    "craftsmanship"
-  );
+  const [openSpec, setOpenSpec] = useState<CoreSpecSectionId | null>(null);
   const [activeMobileSlide, setActiveMobileSlide] = useState(0);
   const [bagNotice, setBagNotice] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState(false);
@@ -140,32 +114,20 @@ export default function FlagshipCoreProductClient({
     setJustAdded(false);
   }, [garment, initialColor]);
 
-  const accentColor = mounted ? config.accentColor || "#E11D2E" : "#E11D2E";
-  const effectiveAccessMode = mounted ? config.coreAccessMode : "community";
+  const accentColor = mounted
+    ? resolvedPalette.accent || config.accentColor || "#111113"
+    : "#111113";
+  const effectiveAccessMode = mounted
+    ? config.coreStore?.accessMode || config.coreAccessMode || "open"
+    : "open";
+  const bundleDiscountInr = config.coreStore?.bundleDiscountInr ?? 500;
   const safeUser = mounted ? user : null;
   const safeWaitlistPass = mounted ? waitlistPass : null;
   const safeDropAdmitted = mounted && isVaultUnlocked;
 
-  const editionLabel = formatDropEditionLabel(
-    (mounted && config.activeDropNumber) || drop.dropNumber
-  );
-  const offsetDays = mounted ? config.coreLaunchOffsetDays : 14;
-  const effectiveDropLaunchIso =
-    (mounted && config.dropLaunchDate) || drop.launchDate;
-  const effectiveCoreOverride = mounted ? config.coreLaunchDateOverride : "";
-
-  const coreLaunchLabel = useMemo(() => {
-    const iso = computeCoreLaunchDate(
-      effectiveDropLaunchIso,
-      offsetDays,
-      effectiveCoreOverride
-    );
-    return formatUtcReleaseDate(iso);
-  }, [effectiveDropLaunchIso, offsetDays, effectiveCoreOverride]);
-
   const hasCoreAccess = useMemo(() => {
-    if (!mounted) return false;
     if (effectiveAccessMode === "open") return true;
+    if (!mounted) return false;
     if (effectiveAccessMode === "locked") return safeDropAdmitted;
     return safeDropAdmitted || Boolean(safeWaitlistPass) || Boolean(safeUser);
   }, [
@@ -196,19 +158,19 @@ export default function FlagshipCoreProductClient({
     const secondaryCandidates: CoreGalleryPlate[] = [
       {
         id: "core-stack",
-        src: FLAGSHIP_MEDIA.coreColorwaysStack,
+        src: FLAGSHIP_MEDIA.core8ColorMacro,
         alt: "KNITX CORE mineral-dyed heavyweight cotton palette stack",
         caption: "02 · CURATED MINERAL DYE PALETTE",
       },
       {
         id: "core-duo",
-        src: FLAGSHIP_MEDIA.coreCampaignDuo,
+        src: FLAGSHIP_MEDIA.coreNavyRustDuo,
         alt: "KNITX CORE campaign editorial silhouette study",
         caption: "03 · CORE CAMPAIGN PROPORTION STUDY",
       },
       {
         id: "core-hoodie-detail",
-        src: FLAGSHIP_MEDIA.coreHoodieSlate,
+        src: FLAGSHIP_MEDIA.coreJoggerSet,
         alt: "KNITX CORE heavyweight knit structure in daylight",
         caption: "04 · HEAVYWEIGHT KNIT ARCHITECTURE",
       },
@@ -273,7 +235,8 @@ export default function FlagshipCoreProductClient({
     safeUser,
   ]);
 
-  const isTrouser = garment.category === "Trouser";
+  const isTrouser =
+    garment.category === "Trouser" || garment.category === "Jogger";
 
   // =========================================================================
   // HARD CORE PRODUCT LOCK: BLOCK CORE PDP UNTIL COMMUNITY ACCESS OR OPEN
@@ -297,16 +260,12 @@ export default function FlagshipCoreProductClient({
 
           <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-[#666666]">
             Explore all KNITX CORE silhouettes and mineral colorways on the Core
-            studio grid. Individual product pages open exclusively to Drop 1
-            admitted accounts and community waitlist members — no access code
-            required.
+            studio grid. Sign in or join the community list to purchase.
           </p>
 
           <div className="mx-auto mt-5 inline-flex items-center gap-2 border border-black/15 bg-[#F4F4F5] px-3.5 py-2 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#000000] uppercase">
             <Lock className="h-3 w-3" />
-            <span>
-              OPENS {offsetDays} DAYS POST-{editionLabel} · {coreLaunchLabel}
-            </span>
+            <span>COMMUNITY ACCESS REQUIRED</span>
           </div>
 
           <div className="mx-auto mt-7 flex max-w-md flex-col gap-3 sm:flex-row">
@@ -716,7 +675,7 @@ export default function FlagshipCoreProductClient({
             {/* ============================================================= */}
             <div className="pb-6">
               {bagNotice ? (
-                <div className="mb-3 flex items-center gap-2 border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                <div className="mb-3 flex items-center gap-2 border border-black/20 bg-black/5 px-3.5 py-2.5 text-xs text-black">
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                   <span>{bagNotice}</span>
                 </div>
@@ -766,8 +725,7 @@ export default function FlagshipCoreProductClient({
                   </div>
 
                   <p className="mt-2.5 text-xs leading-relaxed text-[#666666]">
-                    Drop 1 admitted accounts &amp; community waitlist members
-                    unlock Core automatically, no code required.
+                    Sign in or join the community list to unlock Core checkout.
                   </p>
 
                   <div className="mt-4 space-y-2.5">
@@ -954,10 +912,8 @@ export default function FlagshipCoreProductClient({
                           dispatch.
                         </p>
                         <p>
-                          KNITX CORE releases {offsetDays} days after{" "}
-                          {editionLabel} ({coreLaunchLabel}) for admitted Drop 1
-                          &amp; community waitlist accounts, produced in small
-                          mineral dye lots with zero overproduction.
+                          KNITX CORE is produced in small mineral dye lots with
+                          zero overproduction.
                         </p>
                       </div>
                     </motion.div>
@@ -965,6 +921,28 @@ export default function FlagshipCoreProductClient({
                 </AnimatePresence>
               </div>
             </div>
+            {/* ============================================================= */}
+            {/* COMPLETE THE SET CALLOUT & OPTIONAL OFFER WIDGET              */}
+            {/* ============================================================= */}
+            {bundleDiscountInr > 0 ? (
+              <div className="mt-6 border border-black/15 bg-[#F4F4F5] p-4">
+                <div className="flex items-center justify-between gap-2 font-mono text-[10px] font-bold tracking-[0.16em] uppercase">
+                  <span>COMPLETE THE SET · SAVE ₹{bundleDiscountInr}</span>
+                  <span style={{ color: accentColor }}>AUTO IN BAG</span>
+                </div>
+                <p className="mt-1.5 text-xs text-[#666666]">
+                  Pair any Hoodie or Sweatshirt with a Jogger in your bag for ₹
+                  {bundleDiscountInr} off.
+                </p>
+              </div>
+            ) : null}
+
+            {config.engagement?.gameEnabled &&
+            config.engagement?.gameType !== "none" ? (
+              <div className="mt-6">
+                <OfferGameWidget pageKey="core" source="core_pdp_game" />
+              </div>
+            ) : null}
           </div>
         </div>
       </section>

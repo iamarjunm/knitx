@@ -8,12 +8,68 @@ import { Menu, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useVault } from "@/context/VaultContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
+import AmbientThemeOverlay from "@/components/AmbientThemeOverlay";
+import ComingSoonGateView from "@/components/ComingSoonGateView";
+import type { ManagedPageKey } from "@/lib/core-catalog";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
+  key: Exclude<ManagedPageKey, "home">;
   href: string;
   label: string;
   num: string;
+  badge?: string;
+}
+
+const PAGE_META: Record<
+  Exclude<ManagedPageKey, "home">,
+  { href: string; label: string }
+> = {
+  core: { href: "/core", label: "CORE" },
+  drops: { href: "/drops", label: "DROPS" },
+  archive: { href: "/archive", label: "ARCHIVE" },
+  vote: { href: "/vote", label: "VOTE" },
+  submit: { href: "/submit", label: "SUBMIT" },
+  atelier: { href: "/atelier", label: "ATELIER" },
+};
+
+function resolvePageKeyFromPath(normalizedPath: string): ManagedPageKey | null {
+  if (
+    normalizedPath === "/" ||
+    normalizedPath === "/index" ||
+    normalizedPath === "/index.html"
+  ) {
+    return "home";
+  }
+  if (normalizedPath === "/core" || normalizedPath.startsWith("/core/")) {
+    return "core";
+  }
+  if (
+    normalizedPath === "/drops" ||
+    normalizedPath.startsWith("/drops/") ||
+    normalizedPath.startsWith("/product/")
+  ) {
+    return "drops";
+  }
+  if (
+    normalizedPath === "/archive" ||
+    normalizedPath.startsWith("/archive/")
+  ) {
+    return "archive";
+  }
+  if (normalizedPath === "/vote" || normalizedPath.startsWith("/vote/")) {
+    return "vote";
+  }
+  if (normalizedPath === "/submit" || normalizedPath.startsWith("/submit/")) {
+    return "submit";
+  }
+  if (
+    normalizedPath === "/atelier" ||
+    normalizedPath.startsWith("/atelier/")
+  ) {
+    return "atelier";
+  }
+  return null;
 }
 
 function isChromeBypassPath(pathname: string): boolean {
@@ -37,11 +93,12 @@ export default function FlagshipShell({
   const pathname = usePathname();
   const { user, setAuthModalOpen, logout } = useAuth();
   const { cartCount, setCartOpen } = useVault();
-  const { config } = useStorefrontConfig();
+  const { config, resolvedPalette, resolvedVisuals } = useStorefrontConfig();
 
   const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [gateBypassed, setGateBypassed] = useState(false);
 
   const bypassChrome = isChromeBypassPath(pathname);
   const normalizedPath =
@@ -50,9 +107,16 @@ export default function FlagshipShell({
     normalizedPath === "/" ||
     normalizedPath === "/index" ||
     normalizedPath === "/index.html";
+  const currentPageKey = resolvePageKeyFromPath(normalizedPath);
 
   useEffect(() => {
     setMounted(true);
+    if (
+      typeof window !== "undefined" &&
+      window.sessionStorage.getItem("knitx_gate_bypass_v2") === "1"
+    ) {
+      setGateBypassed(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -107,44 +171,92 @@ export default function FlagshipShell({
   }, [drawerOpen]);
 
   const navItems = useMemo<NavItem[]>(() => {
-    const list: Array<{ href: string; label: string }> = [
-      { href: "/drops", label: "DROPS" },
+    const order = config.siteAccess?.navOrder || [
+      "core",
+      "drops",
+      "archive",
+      "vote",
+      "submit",
+      "atelier",
     ];
-    if (config.coreEnabled) {
-      list.push({ href: "/core", label: "CORE" });
+    const items: NavItem[] = [];
+    for (let i = 0; i < order.length; i += 1) {
+      const key = order[i];
+      if (key === "home") continue;
+      const meta = PAGE_META[key];
+      if (!meta) continue;
+      const pageGate = config.siteAccess?.pages?.[key];
+      if (pageGate?.status === "hidden") continue;
+      const badge = pageGate?.navBadge?.trim() || undefined;
+      items.push({
+        key,
+        href: meta.href,
+        label: meta.label,
+        num: String(items.length + 1).padStart(2, "0"),
+        badge,
+      });
     }
-    list.push({ href: "/archive", label: "ARCHIVE" });
-    if (config.showVoteSection) {
-      list.push({ href: "/vote", label: "VOTE" });
+    return items;
+  }, [config.siteAccess]);
+
+  const activeGate = useMemo(() => {
+    if (bypassChrome) return null;
+    if (mounted && gateBypassed) return null;
+    if (config.siteAccess?.siteWideComingSoon) {
+      return {
+        gate: config.siteAccess.siteGate,
+        pageKey: currentPageKey || ("home" as ManagedPageKey),
+      };
     }
-    if (config.showSubmitSection) {
-      list.push({ href: "/submit", label: "SUBMIT" });
+    if (currentPageKey) {
+      const pageGate = config.siteAccess?.pages?.[currentPageKey];
+      if (pageGate && pageGate.status !== "live") {
+        return { gate: pageGate, pageKey: currentPageKey };
+      }
     }
-    if (config.showAtelierSection) {
-      list.push({ href: "/atelier", label: "ATELIER" });
-    }
-    return list.map((item, idx) => ({
-      ...item,
-      num: String(idx + 1).padStart(2, "0"),
-    }));
-  }, [
-    config.coreEnabled,
-    config.showVoteSection,
-    config.showSubmitSection,
-    config.showAtelierSection,
-  ]);
+    return null;
+  }, [bypassChrome, mounted, gateBypassed, config.siteAccess, currentPageKey]);
 
   if (bypassChrome) {
     return <>{children}</>;
   }
 
   const brandName = (config.brandName || "KNITX").trim() || "KNITX";
-  const accentColor = config.accentColor || "#E11D2E";
+  const accentColor = resolvedPalette.accent || config.accentColor || "#E11D2E";
+  const navbarStyle = resolvedVisuals.navbarStyle || "glass_float";
+  const announcementBg = resolvedVisuals.announcementBg || resolvedPalette.ink;
+  const announcementInk = resolvedVisuals.announcementInk || resolvedPalette.bg;
+  const seasonalBadge = (
+    resolvedVisuals.seasonalBadgeText ||
+    config.theme?.seasonalBadgeText ||
+    ""
+  ).trim();
+  const promoEnabled = Boolean(
+    config.engagement?.promoBannerEnabled &&
+      config.engagement?.promoBannerText?.trim()
+  );
+  const announcementText = promoEnabled
+    ? config.engagement.promoBannerText.trim()
+    : config.announcementEnabled
+      ? config.announcementText.trim()
+      : "";
+  const promoCode =
+    promoEnabled && config.engagement?.promoCode?.trim()
+      ? config.engagement.promoCode.trim()
+      : "";
+
   const showAnnouncement =
     mounted &&
-    config.announcementEnabled &&
-    config.announcementText.trim().length > 0;
-  const isTransparent = isHome && !(mounted && scrolled);
+    (announcementText.length > 0 || seasonalBadge.length > 0);
+  const isGateActive = Boolean(activeGate);
+  const isTransparent =
+    isHome &&
+    !isGateActive &&
+    !(mounted && scrolled) &&
+    navbarStyle !== "inverted_bar" &&
+    navbarStyle !== "floating_pill";
+  const isInvertedNav = !isTransparent && navbarStyle === "inverted_bar";
+  const isFloatingPillNav = navbarStyle === "floating_pill";
   const showUser = mounted ? user : null;
   const showCartCount = mounted ? cartCount : 0;
   const memberFirstName = showUser
@@ -152,13 +264,34 @@ export default function FlagshipShell({
     : null;
 
   return (
-    <div className="min-h-screen bg-white text-black selection:bg-black selection:text-white">
-      {/* Optional Live 32px Jet-Black Top Announcement Strip */}
+    <div
+      style={{
+        backgroundColor: resolvedPalette.bg,
+        color: resolvedPalette.ink,
+      }}
+      className="kx-surface-texture min-h-screen selection:bg-[var(--kx-ink,#0A0A0A)] selection:text-[var(--kx-bg,#FFFFFF)]"
+    >
+      {mounted ? (
+        <AmbientThemeOverlay
+          effect={resolvedVisuals.ambientEffect || "none"}
+          intensity={resolvedVisuals.ambientIntensity || "subtle"}
+          accentColor={accentColor}
+          particleSpeed={resolvedVisuals.particleSpeed}
+          particleOpacity={resolvedVisuals.particleOpacity}
+        />
+      ) : null}
+
+      {/* Optional Live 32px Top Announcement & Seasonal Strip */}
       {showAnnouncement ? (
         <div
+          id="kx-announcement-bar"
           role="region"
           aria-label="Storefront announcement"
-          className="fixed inset-x-0 top-0 z-50 flex h-8 items-center justify-center bg-black px-4 text-white"
+          style={{
+            backgroundColor: announcementBg,
+            color: announcementInk,
+          }}
+          className="fixed inset-x-0 top-0 z-50 flex h-8 items-center justify-center px-4"
         >
           <div className="flex max-w-[1600px] items-center gap-2.5 overflow-hidden">
             <span
@@ -166,35 +299,113 @@ export default function FlagshipShell({
               style={{ backgroundColor: accentColor }}
               className="h-1.5 w-1.5 shrink-0"
             />
-            <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-white/95">
-              {config.announcementText}
-            </p>
+            {seasonalBadge ? (
+              <span
+                style={{
+                  backgroundColor: accentColor,
+                  color: resolvedPalette.accentForeground,
+                }}
+                className="shrink-0 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.18em]"
+              >
+                {seasonalBadge}
+              </span>
+            ) : null}
+            {announcementText ? (
+              <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.2em]">
+                {announcementText}
+              </p>
+            ) : null}
+            {promoCode ? (
+              <span className="hidden shrink-0 border border-current/25 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.16em] sm:inline-block">
+                {promoCode}
+              </span>
+            ) : null}
           </div>
         </div>
       ) : null}
 
-      {/* Ultra-Crisp 60px Fixed Gallery Flagship Header */}
+      {/* Ultra-Crisp Flagship Header — Adapts to Theme DNA navbarStyle */}
       <header
+        style={
+          isFloatingPillNav
+            ? undefined
+            : isInvertedNav
+              ? {
+                  backgroundColor: resolvedPalette.ink,
+                  color: resolvedPalette.bg,
+                  borderColor: resolvedPalette.border,
+                }
+              : !isTransparent
+                ? {
+                    backgroundColor:
+                      navbarStyle === "glass_float"
+                        ? `color-mix(in srgb, ${resolvedPalette.bg} 82%, transparent)`
+                        : resolvedPalette.bg,
+                    color: resolvedPalette.ink,
+                    borderColor: resolvedPalette.border,
+                  }
+                : undefined
+        }
         className={cn(
-          "fixed inset-x-0 z-40 h-[60px] transition-[background-color,border-color,color,backdrop-filter] duration-300",
+          "fixed inset-x-0 z-40 transition-[background-color,border-color,color,backdrop-filter,padding] duration-300",
           showAnnouncement ? "top-8" : "top-0",
-          isTransparent
-            ? "border-b border-transparent bg-gradient-to-b from-black/45 via-black/15 to-transparent text-white"
-            : "border-b border-black/10 bg-white/95 text-black backdrop-blur-md"
+          isFloatingPillNav
+            ? "pointer-events-none px-3 pt-2.5 sm:px-6"
+            : isTransparent
+              ? "h-[60px] border-b border-transparent bg-gradient-to-b from-black/45 via-black/15 to-transparent text-white"
+              : navbarStyle === "solid_minimal"
+                ? "h-[60px] border-b"
+                : "h-[60px] border-b backdrop-blur-md"
         )}
       >
-        <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between px-4 sm:px-8">
+        <div
+          style={
+            isFloatingPillNav
+              ? {
+                  backgroundColor:
+                    isHome && !isGateActive && !(mounted && scrolled)
+                      ? "rgba(12, 12, 14, 0.72)"
+                      : `color-mix(in srgb, ${resolvedPalette.bg} 88%, transparent)`,
+                  color:
+                    isHome && !isGateActive && !(mounted && scrolled)
+                      ? "#FFFFFF"
+                      : resolvedPalette.ink,
+                  borderColor:
+                    isHome && !isGateActive && !(mounted && scrolled)
+                      ? "rgba(255, 255, 255, 0.18)"
+                      : resolvedPalette.border,
+                }
+              : undefined
+          }
+          className={cn(
+            "mx-auto flex items-center justify-between",
+            isFloatingPillNav
+              ? "pointer-events-auto h-[52px] max-w-[1440px] rounded-full border px-5 shadow-[0_12px_36px_rgba(0,0,0,0.14)] backdrop-blur-md sm:px-7"
+              : "h-full max-w-[1600px] px-4 sm:px-8"
+          )}
+        >
           {/* Left: Bold Geometric Wordmark */}
           <Link
             href="/"
+            style={
+              isInvertedNav
+                ? { color: resolvedPalette.bg }
+                : !isTransparent && !isFloatingPillNav
+                  ? { color: resolvedPalette.ink }
+                  : undefined
+            }
             className={cn(
               "group inline-flex items-center gap-2.5 transition-colors",
-              isTransparent ? "text-white" : "text-black"
+              isTransparent ? "text-white" : ""
             )}
           >
             <span
               aria-hidden="true"
-              style={{ backgroundColor: accentColor }}
+              style={{
+                backgroundColor: isInvertedNav
+                  ? resolvedPalette.bg
+                  : accentColor,
+              }}
               className="h-1.5 w-1.5 transition-transform duration-300 group-hover:scale-125"
             />
             <span className="font-syne text-[16px] font-extrabold uppercase tracking-[0.26em]">
@@ -204,35 +415,87 @@ export default function FlagshipShell({
 
           {/* Center: Desktop Primary Navigation */}
           <nav
+            id="kx-nav"
             aria-label="Primary navigation"
             className="hidden h-full items-center gap-7 md:flex lg:gap-9"
           >
             {navItems.map((item) => {
               const isActive =
                 pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const pillDarkHero =
+                isFloatingPillNav &&
+                isHome &&
+                !isGateActive &&
+                !(mounted && scrolled);
               return (
                 <Link
-                  key={item.href}
+                  key={item.key}
                   href={item.href}
+                  data-page-key={item.key}
+                  style={
+                    isInvertedNav
+                      ? {
+                          color: isActive
+                            ? resolvedPalette.bg
+                            : `color-mix(in srgb, ${resolvedPalette.bg} 68%, transparent)`,
+                        }
+                      : !isTransparent && !pillDarkHero
+                        ? {
+                            color: isActive
+                              ? resolvedPalette.ink
+                              : resolvedPalette.muted,
+                          }
+                        : undefined
+                  }
                   className={cn(
-                    "relative flex h-full items-center font-sans text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors duration-200",
-                    isTransparent
+                    "relative flex h-full items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors duration-200",
+                    isTransparent || pillDarkHero
                       ? isActive
                         ? "text-white"
                         : "text-white/75 hover:text-white"
-                      : isActive
-                        ? "text-black"
-                        : "text-[#666666] hover:text-black"
+                      : "hover:opacity-80"
                   )}
                 >
                   <span>{item.label}</span>
+                  {item.badge ? (
+                    <span
+                      style={{
+                        backgroundColor:
+                          isTransparent || pillDarkHero
+                            ? "rgba(255,255,255,0.16)"
+                            : isInvertedNav
+                              ? "rgba(255,255,255,0.12)"
+                              : resolvedPalette.surface,
+                        color:
+                          isTransparent || pillDarkHero
+                            ? "#FFFFFF"
+                            : isInvertedNav
+                              ? resolvedPalette.bg
+                              : resolvedPalette.ink,
+                        borderColor:
+                          isTransparent || pillDarkHero
+                            ? "rgba(255,255,255,0.25)"
+                            : resolvedPalette.border,
+                      }}
+                      className="border px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.14em]"
+                    >
+                      {item.badge}
+                    </span>
+                  ) : null}
                   {isActive ? (
                     <motion.span
                       layoutId="flagship-nav-line"
                       transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                      style={
+                        isInvertedNav
+                          ? { backgroundColor: resolvedPalette.bg }
+                          : !isTransparent && !pillDarkHero
+                            ? { backgroundColor: resolvedPalette.ink }
+                            : undefined
+                      }
                       className={cn(
                         "absolute inset-x-0 bottom-0 h-[2px]",
-                        isTransparent ? "bg-white" : "bg-black"
+                        isTransparent || pillDarkHero ? "bg-white" : ""
                       )}
                     />
                   ) : null}
@@ -256,7 +519,7 @@ export default function FlagshipShell({
                 </Link>
                 <span
                   aria-hidden="true"
-                  className={isTransparent ? "text-white/35" : "text-black/25"}
+                  className={isTransparent ? "text-white/35" : "opacity-30"}
                 >
                   ·
                 </span>
@@ -268,7 +531,7 @@ export default function FlagshipShell({
                     "cursor-pointer font-sans text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors",
                     isTransparent
                       ? "text-white/75 hover:text-white"
-                      : "text-[#666666] hover:text-black"
+                      : "opacity-70 hover:opacity-100"
                   )}
                 >
                   SIGN OUT
@@ -283,7 +546,7 @@ export default function FlagshipShell({
                   "hidden cursor-pointer font-sans text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors sm:inline-flex",
                   isTransparent
                     ? "text-white hover:text-white/75"
-                    : "text-black hover:text-[#666666]"
+                    : "hover:opacity-70"
                 )}
               >
                 ACCOUNT
@@ -299,14 +562,14 @@ export default function FlagshipShell({
                 "inline-flex min-h-[40px] cursor-pointer items-center gap-1 px-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors sm:px-0",
                 isTransparent
                   ? "text-white hover:text-white/75"
-                  : "text-black hover:text-[#666666]"
+                  : "hover:opacity-70"
               )}
             >
               <span>BAG</span>
               <span
                 className={cn(
                   "font-mono text-[11px] tabular-nums",
-                  isTransparent ? "text-white/80" : "text-[#666666]"
+                  isTransparent ? "text-white/80" : "opacity-65"
                 )}
               >
                 ({showCartCount})
@@ -325,7 +588,7 @@ export default function FlagshipShell({
                 "-mr-2 inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center transition-colors md:hidden",
                 isTransparent
                   ? "text-white hover:text-white/75"
-                  : "text-black hover:text-[#666666]"
+                  : "hover:opacity-70"
               )}
             >
               {drawerOpen ? (
@@ -393,8 +656,9 @@ export default function FlagshipShell({
                       pathname.startsWith(`${item.href}/`);
                     return (
                       <Link
-                        key={item.href}
+                        key={item.key}
                         href={item.href}
+                        data-page-key={item.key}
                         onClick={() => setDrawerOpen(false)}
                         className="flex min-h-[52px] items-center justify-between py-3.5 transition-colors hover:opacity-75 sm:py-4"
                       >
@@ -408,6 +672,11 @@ export default function FlagshipShell({
                           >
                             {item.label}
                           </span>
+                          {item.badge ? (
+                            <span className="border border-black/15 bg-[#F4F4F5] px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-black">
+                              {item.badge}
+                            </span>
+                          ) : null}
                         </div>
                         <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#666666]">
                           {isActive ? "ACTIVE" : "→"}
@@ -474,8 +743,8 @@ export default function FlagshipShell({
         ) : null}
       </AnimatePresence>
 
-      {/* Top Offset Spacer for Non-Home Routes Only (Prevents React 19 Stale pt-[60px] Hydration Bug) */}
-      {!isHome ? (
+      {/* Top Offset Spacer for Non-Home Routes or Gated Home (Prevents React 19 Stale pt-[60px] Hydration Bug) */}
+      {!isHome || isGateActive ? (
         <div
           aria-hidden="true"
           className={showAnnouncement ? "h-[92px]" : "h-[60px]"}
@@ -484,14 +753,32 @@ export default function FlagshipShell({
 
       {/* Main Content Canvas */}
       <main className="overflow-x-clip pt-0" style={{ paddingTop: 0 }}>
-        {children}
+        {activeGate ? (
+          <ComingSoonGateView
+            gate={activeGate.gate}
+            pageKey={activeGate.pageKey}
+            onBypassGranted={() => setGateBypassed(true)}
+          />
+        ) : (
+          children
+        )}
       </main>
 
       {/* Minimalist Gallery Flagship Footer */}
-      <footer className="overflow-x-clip border-t border-black/10 bg-white text-black">
+      <footer
+        style={{
+          backgroundColor: resolvedPalette.bg,
+          color: resolvedPalette.ink,
+          borderColor: resolvedPalette.border,
+        }}
+        className="overflow-x-clip border-t"
+      >
         <div className="mx-auto max-w-[1600px] px-4 pt-12 pb-16 sm:px-8 sm:pt-16 sm:pb-20">
           {/* Clean 4-Column SSENSE / Acne-Style Grid */}
-          <div className="grid grid-cols-2 gap-x-6 gap-y-9 border-b border-black/10 pb-12 sm:gap-10 sm:pb-14 lg:grid-cols-4">
+          <div
+            style={{ borderColor: resolvedPalette.border }}
+            className="grid grid-cols-2 gap-x-6 gap-y-9 border-b pb-12 sm:gap-10 sm:pb-14 lg:grid-cols-4"
+          >
             <div className="col-span-2 lg:col-span-1">
               <div className="inline-flex items-center gap-2">
                 <span
@@ -503,7 +790,10 @@ export default function FlagshipShell({
                   {brandName}
                 </span>
               </div>
-              <p className="mt-4 max-w-xs text-[13px] leading-relaxed text-[#666666]">
+              <p
+                style={{ color: resolvedPalette.muted }}
+                className="mt-4 max-w-xs text-[13px] leading-relaxed"
+              >
                 Limited-run Indian streetwear. Curated limited-edition runs,
                 cut to order with zero deadstock alongside the heavyweight
                 Core wardrobe.
@@ -511,7 +801,10 @@ export default function FlagshipShell({
             </div>
 
             <div>
-              <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#666666]">
+              <h2
+                style={{ color: resolvedPalette.muted }}
+                className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
+              >
                 COLLECTIONS
               </h2>
               <ul className="mt-4 space-y-2.5 text-[13px] font-medium">
@@ -561,7 +854,10 @@ export default function FlagshipShell({
             </div>
 
             <div>
-              <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#666666]">
+              <h2
+                style={{ color: resolvedPalette.muted }}
+                className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
+              >
                 COMMUNITY
               </h2>
               <ul className="mt-4 space-y-2.5 text-[13px] font-medium">
@@ -607,10 +903,16 @@ export default function FlagshipShell({
             </div>
 
             <div className="col-span-2 lg:col-span-1">
-              <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#666666]">
+              <h2
+                style={{ color: resolvedPalette.muted }}
+                className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
+              >
                 CLIENT CARE
               </h2>
-              <ul className="mt-4 space-y-2 text-[13px] text-[#666666]">
+              <ul
+                style={{ color: resolvedPalette.muted }}
+                className="mt-4 space-y-2 text-[13px]"
+              >
                 <li>Cut-to-order atelier lead time: 5–14 business days</li>
                 <li>Complimentary insured pan-India dispatch</li>
                 <li>Zero deadstock · Strictly zero restocks</li>
@@ -618,28 +920,37 @@ export default function FlagshipShell({
             </div>
           </div>
 
-          {/* Monumental V11-Style Solid Black Edge-to-Edge Wordmark */}
+          {/* Monumental V11-Style Solid Edge-to-Edge Wordmark */}
           <div className="pt-8 sm:pt-10">
             <Link
               href="/"
               aria-label={`${brandName} Flagship Home`}
               className="block overflow-hidden"
             >
-              <span className="block w-full select-none font-syne text-[clamp(3.6rem,18vw,15rem)] font-extrabold uppercase leading-[0.82] tracking-[-0.04em] text-black">
+              <span
+                style={{ color: resolvedPalette.ink }}
+                className="block w-full select-none font-syne text-[clamp(3.6rem,18vw,15rem)] font-extrabold uppercase leading-[0.82] tracking-[-0.04em]"
+              >
                 {brandName}
               </span>
             </Link>
 
-            <div className="mt-7 flex flex-col gap-3 border-t border-black/10 pt-6 font-mono text-[10px] leading-relaxed uppercase tracking-[0.18em] text-[#666666] sm:mt-8 sm:flex-row sm:items-center sm:justify-between sm:tracking-[0.2em]">
+            <div
+              style={{
+                borderColor: resolvedPalette.border,
+                color: resolvedPalette.muted,
+              }}
+              className="mt-7 flex flex-col gap-3 border-t pt-6 font-mono text-[10px] leading-relaxed uppercase tracking-[0.18em] sm:mt-8 sm:flex-row sm:items-center sm:justify-between sm:tracking-[0.2em]"
+            >
               <span>{config.footerTagline}</span>
               <div className="flex flex-wrap items-center gap-4 sm:gap-5">
                 <span>© 2026 {brandName}</span>
-                <span aria-hidden="true" className="text-black/20">
+                <span aria-hidden="true" className="opacity-30">
                   ·
                 </span>
                 <Link
                   href="/admin"
-                  className="text-neutral-400 transition-colors hover:text-black"
+                  className="opacity-70 transition-opacity hover:opacity-100"
                 >
                   ADMIN
                 </Link>

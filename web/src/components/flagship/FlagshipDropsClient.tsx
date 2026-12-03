@@ -6,6 +6,7 @@ import { ArrowRight, Lock, Unlock } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useVault } from "@/context/VaultContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
+import DropProductCard from "@/components/flagship/DropProductCard";
 import {
   cleanFlagshipText,
   formatDropEditionLabel,
@@ -24,7 +25,7 @@ export default function FlagshipDropsClient({
   products: Product[];
 }) {
   const { user, setAuthModalOpen } = useAuth();
-  const { config } = useStorefrontConfig();
+  const { config, resolvedPalette } = useStorefrontConfig();
   const {
     isVaultUnlocked,
     waitlistPass,
@@ -45,7 +46,8 @@ export default function FlagshipDropsClient({
   const canOpenDropProducts = showUnlocked || isDropLive;
   const showUser = mounted ? user : null;
   const showPass = mounted ? waitlistPass : null;
-  const accentColor = config.accentColor || "#E11D2E";
+  const accentColor = resolvedPalette.accent || config.accentColor || "#E11D2E";
+  const cardDesign = config.siteAccess?.productCardDesign || "gallery_frameless";
   const gridColsClass =
     config.gridColumns === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4";
   const showAnnouncement =
@@ -401,71 +403,18 @@ export default function FlagshipDropsClient({
             gridColsClass
           )}
         >
-          {filteredProducts.map(({ product, index }) => {
-            const imgSrc = getFlagshipProductImage(product, index, true);
-            const title = cleanFlagshipText(product.title);
-
-            return (
-              <article key={product._id} className="group flex flex-col">
-                <Link
-                  href={`/product/${product.slug}`}
-                  className="flex flex-col text-left focus:outline-none"
-                >
-                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F4F4F5]">
-                    <img
-                      src={imgSrc}
-                      alt={title}
-                      className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                    />
-
-                    <div className="absolute top-2 left-2 flex flex-wrap gap-1 sm:top-3 sm:left-3 sm:gap-1.5">
-                      {product.tier === "one-of-one" ? (
-                        <span
-                          style={{ backgroundColor: accentColor }}
-                          className="px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-white sm:px-2 sm:tracking-[0.16em]"
-                        >
-                          1 OF 1
-                        </span>
-                      ) : null}
-                      {product.isMystery ? (
-                        <span className="bg-black px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-white sm:px-2 sm:tracking-[0.16em]">
-                          UNVEILED
-                        </span>
-                      ) : null}
-                    </div>
-
-                    {/* Desktop Hover Bar */}
-                    <div className="absolute inset-x-0 bottom-0 hidden translate-y-full bg-black/90 px-3 py-2.5 text-center font-sans text-[10px] font-bold uppercase tracking-[0.18em] text-white transition-transform duration-200 group-hover:translate-y-0 sm:block">
-                      VIEW PRODUCT · SELECT SIZE
-                    </div>
-                  </div>
-
-                  <div className="mt-2.5 space-y-1 sm:mt-3">
-                    <h2 className="truncate font-sans text-[11px] font-semibold uppercase tracking-[0.03em] text-black sm:text-xs sm:tracking-[0.04em]">
-                      {title}
-                    </h2>
-                    <div className="flex items-center justify-between gap-1.5 font-mono text-[10px] text-[#666666] sm:gap-2 sm:text-[11px]">
-                      <span className="shrink-0 font-medium text-black tabular-nums">
-                        {formatInr(product.priceInr)}
-                      </span>
-                      {product.tier === "one-of-one" ? (
-                        <span
-                          style={{ color: accentColor }}
-                          className="shrink-0 whitespace-nowrap font-semibold"
-                        >
-                          {product.remainingUnits > 0 ? "1 OF 1" : "CLAIMED"}
-                        </span>
-                      ) : (
-                        <span className="shrink-0 whitespace-nowrap">
-                          {product.remainingUnits}/{product.totalUnits} LEFT
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </Link>
-              </article>
-            );
-          })}
+          {filteredProducts.map(({ product, index }) => (
+            <DropProductCard
+              key={product._id}
+              product={product}
+              index={index}
+              design={cardDesign}
+              showClear={true}
+              resolvedPalette={resolvedPalette}
+              accentColor={accentColor}
+              hoverBarLabel="VIEW PRODUCT · SELECT SIZE"
+            />
+          ))}
         </div>
       </section>
     </div>

@@ -5,9 +5,9 @@ import FlagshipTrailerClient from "@/components/flagship/FlagshipTrailerClient";
 export const revalidate = 30;
 
 export const metadata: Metadata = {
-  title: "Campaign Film & Press Kit · KNITX",
+  title: "Campaign Studio & Press Kit · KNITX",
   description:
-    "Watch the interactive 60fps KNITX Edition 01 campaign film, export 16:9 Cinema or 9:16 Reels masters, and download official KNITX wordmark logos and monogram icons.",
+    "Interactive 60fps KNITX Campaign Studio with 5 live cuts across 16:9 Cinema, 9:16 Reels, and 1:1 Square exports plus official KNITX brand assets.",
 };
 
 export default async function TrailerPage() {

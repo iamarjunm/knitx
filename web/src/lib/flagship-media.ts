@@ -7,7 +7,14 @@ import type { Product } from "@/lib/types";
  */
 export const FLAGSHIP_MEDIA = {
   heroCampaign: "/images/v12-hero-flagship.jpg",
+  heroEditorialLight: "/images/hero-editorial-light.jpg",
   coreHoodieSlate: "/images/v12-core-hoodie-slate.jpg",
+  coreHoodieObsidian: "/images/v13-core-hoodie-obsidian.jpg",
+  coreSweatshirtSand: "/images/v13-core-sweatshirt-sand.jpg",
+  coreJoggerSet: "/images/v13-core-jogger-set.jpg",
+  core8ColorMacro: "/images/v13-core-8color-macro.jpg",
+  coreNavyRustDuo: "/images/v13-core-navy-rust-duo.jpg",
+  dropsShadowRunway: "/images/v13-drops-shadow-runway.jpg",
   coreColorwaysStack: "/images/v12-core-colorways-stack.jpg",
   coreCampaignDuo: "/images/v12-core-campaign-duo.jpg",
   dropBomberStudio: "/images/v12-drop-bomber-studio.jpg",
@@ -92,8 +99,9 @@ export function buildFlagshipTimeline(
   activeDropNumber: string,
   activeTitle: string,
   candidateCount: number,
-  coreOffsetDays = 14
+  _coreOffsetDays = 0
 ): EditionTimelineItem[] {
+  void _coreOffsetDays;
   const numMatch = activeDropNumber.match(/\d+/);
   const currentNum = numMatch ? Number.parseInt(numMatch[0], 10) : 1;
   const nextNum = String(currentNum + 1).padStart(2, "0");
@@ -104,11 +112,11 @@ export function buildFlagshipTimeline(
       id: "active-drop",
       editionLabel: formatDropEditionLabel(activeDropNumber),
       title: cleanFlagshipText(activeTitle),
-      timingLabel: "ACTIVE DROP",
+      timingLabel: "INDEPENDENT RELEASE",
       status: "active",
       summary: "Curated Limited-Edition Drop · Small-Batch & One-of-One",
-      note: "Selected silhouettes are previewed publicly while remaining pieces unlock automatically once your account receives access.",
-      image: FLAGSHIP_MEDIA.dropBomberStudio,
+      note: "Selected silhouettes are previewed publicly while remaining pieces unlock on the schedule configured in Studio Admin.",
+      image: FLAGSHIP_MEDIA.dropsShadowRunway,
       href: "/drops",
       cta: "Enter Current Drop",
     },
@@ -116,11 +124,11 @@ export function buildFlagshipTimeline(
       id: "core-wardrobe",
       editionLabel: "KNITX CORE",
       title: "ESSENTIAL WARDROBE",
-      timingLabel: `+${coreOffsetDays} DAYS POST-DROP`,
+      timingLabel: "CORE LIVE",
       status: "core",
-      summary: "Heavyweight Minimalist Essentials · Curated Mineral Colorways",
-      note: "Signature 320–480 GSM branded essentials opening two weeks after Drop 1 for admitted Drop 1 & community waitlist accounts.",
-      image: FLAGSHIP_MEDIA.coreCampaignDuo,
+      summary: "400–460 GSM Hoodies, Sweatshirts & Joggers · 8 Mineral Colors",
+      note: "Signature 400–460 GSM branded essentials crafted independently across 8 curated mineral colorways.",
+      image: FLAGSHIP_MEDIA.coreHoodieObsidian,
       href: "/core",
       cta: "Explore Core Wardrobe",
     },

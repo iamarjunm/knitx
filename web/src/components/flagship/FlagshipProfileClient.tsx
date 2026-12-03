@@ -22,7 +22,6 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import { useVault } from "@/context/VaultContext";
-import { computeCoreLaunchDate } from "@/lib/core-catalog";
 import {
   cleanFlagshipText,
   formatDropEditionLabel,
@@ -232,10 +231,14 @@ export default function FlagshipProfileClient({
   const effectiveJoinedAt =
     remoteWaitlist?.joinedAt || safePass?.joinedAt || "";
 
-  const effectiveCoreMode = mounted ? config.coreAccessMode : "community";
+  const effectiveCoreMode = mounted
+    ? config.coreStore?.accessMode || config.coreAccessMode || "open"
+    : "open";
+  const activeColorCount =
+    (config.coreStore?.palette || []).filter((c) => c.active).length || 8;
   const hasCoreAccess = useMemo(() => {
-    if (!mounted) return false;
     if (effectiveCoreMode === "open") return true;
+    if (!mounted) return false;
     if (effectiveCoreMode === "locked") return isDropAdmitted;
     return (
       isDropAdmitted ||
@@ -250,22 +253,6 @@ export default function FlagshipProfileClient({
     remoteWaitlist,
     safePass,
     safeUser,
-  ]);
-
-  const coreLaunchDateLabel = useMemo(() => {
-    if (!mounted) return "";
-    const iso = computeCoreLaunchDate(
-      config.dropLaunchDate || drop.launchDate,
-      config.coreLaunchOffsetDays,
-      config.coreLaunchDateOverride
-    );
-    return formatDateLabel(iso);
-  }, [
-    mounted,
-    config.dropLaunchDate,
-    drop.launchDate,
-    config.coreLaunchOffsetDays,
-    config.coreLaunchDateOverride,
   ]);
 
   const mergedVotes = useMemo<ProfileVoteRecord[]>(() => {
@@ -502,8 +489,8 @@ export default function FlagshipProfileClient({
                 </span>
               </div>
               <p className="mt-1 font-mono text-[10px] tracking-[0.12em] text-[#666666] uppercase">
-                {coreLaunchDateLabel
-                  ? `WINDOW · ${coreLaunchDateLabel}`
+                {effectiveCoreMode === "open"
+                  ? "LIVE STANDALONE"
                   : "COMMUNITY PRIORITY"}
               </p>
             </div>
@@ -724,10 +711,9 @@ export default function FlagshipProfileClient({
                 </h2>
 
                 <p className="mt-2.5 text-sm leading-relaxed text-[#666666]">
-                  KNITX CORE opens {config.coreLaunchOffsetDays} days after{" "}
-                  {editionLabel} exclusively for admitted drop accounts and
-                  community waitlist members. Your account status carries over
-                  automatically.
+                  Heavyweight hoodies, sweatshirts, and joggers in{" "}
+                  {activeColorCount} mineral tones — available independently of
+                  Drop schedules.
                 </p>
 
                 <dl className="mt-6 divide-y divide-black/10 border-y border-black/10 font-mono text-[11px] uppercase">
@@ -735,21 +721,20 @@ export default function FlagshipProfileClient({
                     <dt className="text-[#666666]">ELIGIBILITY</dt>
                     <dd className="font-semibold text-[#000000]">
                       {hasCoreAccess
-                        ? "ACTIVE · PRODUCT PAGES OPEN"
+                        ? "ACTIVE · READY TO SHOP"
                         : "JOIN CORE WAITLIST"}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-3">
-                    <dt className="text-[#666666]">RELEASE SCHEDULE</dt>
+                    <dt className="text-[#666666]">RELEASE STATUS</dt>
                     <dd className="font-semibold text-[#000000]">
-                      {coreLaunchDateLabel ||
-                        `+${config.coreLaunchOffsetDays} DAYS POST-DROP`}
+                      LIVE STANDALONE
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-3">
                     <dt className="text-[#666666]">SPECIFICATION</dt>
                     <dd className="font-semibold text-[#000000]">
-                      320–480 GSM · 6 MINERAL TONES
+                      400–460 GSM · {activeColorCount} MINERAL TONES
                     </dd>
                   </div>
                 </dl>

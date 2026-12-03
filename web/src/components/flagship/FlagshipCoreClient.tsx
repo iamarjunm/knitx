@@ -3,31 +3,37 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowRight,
   ArrowUp,
   Check,
-  Clock,
+  LayoutGrid,
   Layers,
   Loader2,
   Lock,
   LogIn,
+  Play,
+  Ruler,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import { useVault } from "@/context/VaultContext";
+import OfferGameWidget from "@/components/OfferGameWidget";
 import {
   CORE_COLLECTION_GARMENTS,
-  computeCoreLaunchDate,
+  coreGarmentToProduct,
+  type CoreCollection,
+  type CoreColor,
   type CoreGarment,
   type CoreSwatch,
 } from "@/lib/core-catalog";
-import { FLAGSHIP_MEDIA, formatDropEditionLabel } from "@/lib/flagship-media";
+import { FLAGSHIP_MEDIA, cleanFlagshipText } from "@/lib/flagship-media";
 import type { DropCampaign } from "@/lib/types";
 import { cn, formatInr } from "@/lib/utils";
 
@@ -35,92 +41,21 @@ interface FlagshipCoreClientProps {
   drop: DropCampaign;
 }
 
-interface CountdownParts {
-  days: string;
-  hours: string;
-  minutes: string;
-  seconds: string;
-  isLive: boolean;
-}
+type SortOption = "featured" | "price_asc" | "price_desc" | "gsm_desc";
 
-type CategoryFilter =
-  | "ALL"
-  | "Hoodie"
-  | "Tee"
-  | "Zip"
-  | "Crewneck"
-  | "Trouser"
-  | "Long Sleeve";
+const CORE_TOP_MEASUREMENTS = [
+  { size: "S", chest: '44"', length: '26.5"', shoulder: '21.0"', sleeve: '23.0"' },
+  { size: "M", chest: '46"', length: '27.5"', shoulder: '22.0"', sleeve: '23.5"' },
+  { size: "L", chest: '48"', length: '28.5"', shoulder: '23.0"', sleeve: '24.0"' },
+  { size: "XL", chest: '51"', length: '29.5"', shoulder: '24.0"', sleeve: '24.5"' },
+] as const;
 
-interface MineralToneOption {
-  id: string;
-  name: string;
-  hex: string;
-  borderHex?: string;
-}
-
-const MINERAL_PALETTE: MineralToneOption[] = [
-  { id: "chalk-bone", name: "Chalk Bone", hex: "#F2EFE9", borderHex: "#D4D0C8" },
-  { id: "warm-sand", name: "Warm Sand", hex: "#C8BFA8" },
-  { id: "mineral-slate", name: "Mineral Slate", hex: "#6E7378" },
-  { id: "deep-espresso", name: "Deep Espresso", hex: "#332924" },
-  { id: "washed-obsidian", name: "Washed Obsidian", hex: "#161618" },
-  { id: "sage-stone", name: "Sage Stone", hex: "#6D7469" },
-];
-
-const CATEGORY_TABS: Array<{ value: CategoryFilter; label: string }> = [
-  { value: "ALL", label: "ALL" },
-  { value: "Hoodie", label: "HOODIE" },
-  { value: "Tee", label: "TEE" },
-  { value: "Zip", label: "ZIP" },
-  { value: "Crewneck", label: "CREWNECK" },
-  { value: "Trouser", label: "TROUSER" },
-  { value: "Long Sleeve", label: "LONG SLEEVE" },
-];
-
-function computeCountdown(targetIso: string): CountdownParts {
-  const targetMs = Date.parse(targetIso);
-  const diff = Number.isFinite(targetMs) ? Math.max(0, targetMs - Date.now()) : 0;
-  const totalSec = Math.floor(diff / 1000);
-
-  const days = Math.floor(totalSec / 86400);
-  const hours = Math.floor((totalSec % 86400) / 3600);
-  const minutes = Math.floor((totalSec % 3600) / 60);
-  const seconds = totalSec % 60;
-
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return {
-    days: pad(days),
-    hours: pad(hours),
-    minutes: pad(minutes),
-    seconds: pad(seconds),
-    isLive: diff <= 0,
-  };
-}
-
-function formatUtcReleaseDate(iso: string): string {
-  const parsed = Date.parse(iso);
-  if (!Number.isFinite(parsed)) return "SCHEDULED RELEASE";
-  const d = new Date(parsed);
-  const months = [
-    "JAN",
-    "FEB",
-    "MAR",
-    "APR",
-    "MAY",
-    "JUN",
-    "JUL",
-    "AUG",
-    "SEP",
-    "OCT",
-    "NOV",
-    "DEC",
-  ];
-  const day = String(d.getUTCDate()).padStart(2, "0");
-  const month = months[d.getUTCMonth()] ?? "DEC";
-  const year = d.getUTCFullYear();
-  return `${day} ${month} ${year}`;
-}
+const CORE_JOGGER_MEASUREMENTS = [
+  { size: "S", waist: '28–30"', hip: '42"', rise: '13.0"', inseam: '30.5"' },
+  { size: "M", waist: '30–32"', hip: '44"', rise: '13.5"', inseam: '31.0"' },
+  { size: "L", waist: '32–34"', hip: '46"', rise: '14.0"', inseam: '31.5"' },
+  { size: "XL", waist: '34–36"', hip: '48"', rise: '14.5"', inseam: '32.0"' },
+] as const;
 
 function getActiveSwatchForGarment(
   garment: CoreGarment,
@@ -128,23 +63,43 @@ function getActiveSwatchForGarment(
 ): CoreSwatch {
   const targetId = swatchMap[garment._id] || garment.defaultSwatchId;
   return (
-    garment.swatches.find((s) => s.id === targetId) ||
-    garment.swatches[0]
+    garment.swatches.find((s) => s.id === targetId) || garment.swatches[0]
   );
 }
 
-export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
-  const { config } = useStorefrontConfig();
+function parseGsmValue(gsmWeight: string): number {
+  const match = gsmWeight.match(/\d+/);
+  return match ? Number.parseInt(match[0], 10) : 0;
+}
+
+export default function FlagshipCoreClient({
+  drop: _drop,
+}: FlagshipCoreClientProps) {
+  void _drop;
+  const { config, resolvedPalette } = useStorefrontConfig();
   const { user, setAuthModalOpen } = useAuth();
-  const { waitlistPass, isVaultUnlocked, joinWaitlist } = useVault();
+  const { waitlistPass, isVaultUnlocked, joinWaitlist, addToCart, setCartOpen } =
+    useVault();
 
-  // Client hydration guard
   const [mounted, setMounted] = useState(false);
-  const [countdown, setCountdown] = useState<CountdownParts | null>(null);
-
-  // Filter & Swatch Studio State
   const [activeToneFilter, setActiveToneFilter] = useState<string>("all");
-  const [activeCategory, setActiveCategory] = useState<CategoryFilter>("ALL");
+  const [activeCategory, setActiveCategory] = useState<string>("ALL");
+  const [activeCollectionId, setActiveCollectionId] = useState<string | null>(
+    null
+  );
+  const [sortBy, setSortBy] = useState<SortOption>("featured");
+  const [gridDensity, setGridDensity] = useState<3 | 4>(3);
+  const [fitGuideOpen, setFitGuideOpen] = useState(false);
+  const [quickAddedKey, setQuickAddedKey] = useState<string | null>(null);
+
+  // Admin-editable Core garments (falls back to starter catalog)
+  const coreGarments = useMemo<CoreGarment[]>(() => {
+    const custom = (config.coreStore as { garments?: CoreGarment[] })?.garments;
+    return Array.isArray(custom) && custom.length > 0
+      ? custom
+      : CORE_COLLECTION_GARMENTS;
+  }, [config.coreStore]);
+
   const [selectedSwatches, setSelectedSwatches] = useState<
     Record<string, string>
   >(() => {
@@ -154,6 +109,38 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
     }
     return initial;
   });
+
+  // Monochrome Set Builder state
+  const topGarments = useMemo(
+    () =>
+      coreGarments.filter(
+        (g) =>
+          g.category.toLowerCase().includes("hoodie") ||
+          g.category.toLowerCase().includes("sweatshirt") ||
+          g.category.toLowerCase().includes("crewneck")
+      ),
+    [coreGarments]
+  );
+  const bottomGarments = useMemo(
+    () =>
+      coreGarments.filter(
+        (g) =>
+          g.category.toLowerCase().includes("jogger") ||
+          g.category.toLowerCase().includes("trouser")
+      ),
+    [coreGarments]
+  );
+
+  const [setTopId, setSetTopId] = useState<string>(
+    topGarments[0]?._id || coreGarments[0]?._id || ""
+  );
+  const [setBottomId, setSetBottomId] = useState<string>(
+    bottomGarments[0]?._id || coreGarments[coreGarments.length - 1]?._id || ""
+  );
+  const [setToneId, setSetToneId] = useState<string>("washed-obsidian");
+  const [setTopSize, setSetTopSize] = useState<string>("L");
+  const [setBottomSize, setSetBottomSize] = useState<string>("L");
+  const [setNotice, setSetNotice] = useState<string | null>(null);
 
   // Community Waitlist & Account Access Gate State
   const [memberName, setMemberName] = useState("");
@@ -168,46 +155,47 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
     setMounted(true);
   }, []);
 
-  const accentColor = mounted ? config.accentColor || "#E11D2E" : "#E11D2E";
-  const coreTitle = mounted ? config.coreTitle || "KNITX CORE" : "KNITX CORE";
-  const coreSubtitle = mounted
-    ? config.coreSubtitle ||
-      "Minimalist everyday essentials in curated mineral colorways, finished with subtle signature KNITX branding (tonal embroidery & woven labels). Opens 2 weeks after Drop 1 exclusively for Drop 1 & community waitlist members."
-    : "Minimalist everyday essentials in curated mineral colorways, finished with subtle signature KNITX branding (tonal embroidery & woven labels). Opens 2 weeks after Drop 1 exclusively for Drop 1 & community waitlist members.";
-  const offsetDays = mounted ? config.coreLaunchOffsetDays : 14;
-  const effectiveDropLaunchIso =
-    (mounted && config.dropLaunchDate) || drop.launchDate;
-  const effectiveCoreOverride = mounted ? config.coreLaunchDateOverride : "";
-  const editionLabel = formatDropEditionLabel(
-    (mounted && config.activeDropNumber) || drop.dropNumber
-  );
+  const activePalette = useMemo<CoreColor[]>(() => {
+    const active = (config.coreStore?.palette || [])
+      .filter((c) => c.active)
+      .slice()
+      .sort((a, b) => a.order - b.order);
+    return active.length > 0 ? active : config.coreStore?.palette || [];
+  }, [config.coreStore?.palette]);
 
-  const coreLaunchIso = useMemo(
-    () =>
-      computeCoreLaunchDate(
-        effectiveDropLaunchIso,
-        offsetDays,
-        effectiveCoreOverride
-      ),
-    [effectiveDropLaunchIso, offsetDays, effectiveCoreOverride]
-  );
+  const heroCollections = useMemo<CoreCollection[]>(() => {
+    const cols = (config.coreStore?.collections || [])
+      .slice()
+      .sort((a, b) => a.order - b.order);
+    const featured = cols.filter((c) => c.featuredOnCoreHero);
+    return featured.length > 0 ? featured : cols;
+  }, [config.coreStore?.collections]);
 
-  const formattedCoreLaunchDate = useMemo(
-    () => formatUtcReleaseDate(coreLaunchIso),
-    [coreLaunchIso]
-  );
-
-  // Live countdown ticker (mounted-guarded)
+  // Honor ?collection=<slug> and ?color=<id> deep links
   useEffect(() => {
-    if (!mounted) return;
-    setCountdown(computeCountdown(coreLaunchIso));
-    const interval = window.setInterval(() => {
-      setCountdown(computeCountdown(coreLaunchIso));
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [mounted, coreLaunchIso]);
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const colSlug = params.get("collection");
+    const colorParam = params.get("color");
+    if (colSlug) {
+      const matched = heroCollections.find(
+        (c) => c.slug === colSlug || c.id === colSlug
+      );
+      if (matched) {
+        setActiveCollectionId(matched.id);
+      }
+    }
+    if (colorParam) {
+      const matchedColor = activePalette.find(
+        (c) => c.id.toLowerCase() === colorParam.toLowerCase()
+      );
+      if (matchedColor) {
+        setActiveToneFilter(matchedColor.id);
+        setSetToneId(matchedColor.id);
+      }
+    }
+  }, [heroCollections, activePalette]);
 
-  // Pre-fill member form from signed-in account when available
   useEffect(() => {
     if (mounted && user) {
       setMemberName((prev) => prev || user.displayName || "");
@@ -215,15 +203,25 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
     }
   }, [mounted, user]);
 
-  // Access computation (account & waitlist based, mounted-guarded)
-  const effectiveAccessMode = mounted ? config.coreAccessMode : "community";
+  const accentColor =
+    resolvedPalette.accent || config.accentColor || "#E11D2E";
+  const coreTitle = config.coreStore?.title || config.coreTitle || "KNITX CORE";
+  const coreSubtitle =
+    config.coreStore?.subtitle ||
+    config.coreSubtitle ||
+    "Heavyweight 400–460 GSM hoodies, sweatshirts, and joggers in 8 mineral tones with subtle signature KNITX branding.";
+  const bundleDiscountInr = config.coreStore?.bundleDiscountInr ?? 0;
+
+  const effectiveAccessMode = mounted
+    ? config.coreStore?.accessMode || config.coreAccessMode || "open"
+    : "open";
   const safeWaitlistPass = mounted ? waitlistPass : null;
   const safeUser = mounted ? user : null;
   const safeDropAdmitted = mounted && isVaultUnlocked;
 
   const hasCoreAccess = useMemo(() => {
-    if (!mounted) return false;
     if (effectiveAccessMode === "open") return true;
+    if (!mounted) return false;
     if (effectiveAccessMode === "locked") return safeDropAdmitted;
     return safeDropAdmitted || Boolean(safeWaitlistPass) || Boolean(safeUser);
   }, [
@@ -234,24 +232,73 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
     safeUser,
   ]);
 
-  // Filtered garments based on mineral palette & category tabs
+  const categoryTabs = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ value: string; label: string }> = [
+      { value: "ALL", label: "ALL" },
+    ];
+    for (const cat of config.coreStore?.categories || []) {
+      if (cat && !seen.has(cat)) {
+        seen.add(cat);
+        list.push({ value: cat, label: cat.toUpperCase() });
+      }
+    }
+    for (const garment of coreGarments) {
+      if (garment.category && !seen.has(garment.category)) {
+        seen.add(garment.category);
+        list.push({
+          value: garment.category,
+          label: garment.category.toUpperCase(),
+        });
+      }
+    }
+    return list;
+  }, [config.coreStore?.categories, coreGarments]);
+
+  const activeCollection = useMemo(
+    () => heroCollections.find((c) => c.id === activeCollectionId) || null,
+    [heroCollections, activeCollectionId]
+  );
+
   const filteredGarments = useMemo(() => {
-    return CORE_COLLECTION_GARMENTS.filter((garment) => {
+    const base = coreGarments.filter((garment) => {
       const matchesCategory =
-        activeCategory === "ALL" || garment.category === activeCategory;
+        activeCategory === "ALL" ||
+        garment.category.toLowerCase() === activeCategory.toLowerCase();
       const matchesTone =
         activeToneFilter === "all" ||
         garment.swatches.some((s) => s.id === activeToneFilter);
-      return matchesCategory && matchesTone;
+      const matchesCollection =
+        !activeCollection ||
+        (activeCollection.garmentIds && activeCollection.garmentIds.length > 0
+          ? activeCollection.garmentIds.includes(garment._id)
+          : activeCollection.categories.some(
+              (cat) => cat.toLowerCase() === garment.category.toLowerCase()
+            ));
+      return matchesCategory && matchesTone && matchesCollection;
     });
-  }, [activeCategory, activeToneFilter]);
+
+    if (sortBy === "price_asc") {
+      return [...base].sort((a, b) => a.priceInr - b.priceInr);
+    }
+    if (sortBy === "price_desc") {
+      return [...base].sort((a, b) => b.priceInr - a.priceInr);
+    }
+    if (sortBy === "gsm_desc") {
+      return [...base].sort(
+        (a, b) => parseGsmValue(b.gsmWeight) - parseGsmValue(a.gsmWeight)
+      );
+    }
+    return base;
+  }, [coreGarments, activeCategory, activeToneFilter, activeCollection, sortBy]);
 
   const handleSelectGlobalTone = (toneId: string) => {
     setActiveToneFilter(toneId);
     if (toneId !== "all") {
+      setSetToneId(toneId);
       setSelectedSwatches((prev) => {
         const next = { ...prev };
-        for (const garment of CORE_COLLECTION_GARMENTS) {
+        for (const garment of coreGarments) {
           if (garment.swatches.some((s) => s.id === toneId)) {
             next[garment._id] = toneId;
           }
@@ -273,11 +320,89 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
     }));
   };
 
+  const handleQuickAddSize = (
+    garment: CoreGarment,
+    swatch: CoreSwatch,
+    size: string
+  ) => {
+    const canOpenCorePage =
+      effectiveAccessMode === "open" || (mounted && hasCoreAccess);
+    if (!canOpenCorePage) {
+      scrollToElement("core-access");
+      return;
+    }
+    const payload = coreGarmentToProduct(garment, swatch);
+    const res = addToCart(payload, size);
+    if (res.ok) {
+      const key = `${garment._id}:${size}`;
+      setQuickAddedKey(key);
+      window.setTimeout(() => {
+        setQuickAddedKey((prev) => (prev === key ? null : prev));
+      }, 1500);
+    }
+  };
+
+  const selectedSetTop =
+    topGarments.find((g) => g._id === setTopId) ||
+    topGarments[0] ||
+    coreGarments[0];
+  const selectedSetBottom =
+    bottomGarments.find((g) => g._id === setBottomId) ||
+    bottomGarments[0] ||
+    coreGarments[coreGarments.length - 1];
+  const selectedSetColor =
+    activePalette.find((c) => c.id === setToneId) || activePalette[0];
+
+  const setGrossInr =
+    (selectedSetTop?.priceInr || 0) + (selectedSetBottom?.priceInr || 0);
+  const setNetInr = Math.max(0, setGrossInr - bundleDiscountInr);
+
+  const handleAddFullSetToBag = () => {
+    const canOpenCorePage =
+      effectiveAccessMode === "open" || (mounted && hasCoreAccess);
+    if (!canOpenCorePage) {
+      scrollToElement("core-access");
+      return;
+    }
+    if (!selectedSetTop || !selectedSetBottom) return;
+    const topSwatch =
+      selectedSetTop.swatches.find((s) => s.id === setToneId) ||
+      selectedSetTop.swatches[0];
+    const bottomSwatch =
+      selectedSetBottom.swatches.find((s) => s.id === setToneId) ||
+      selectedSetBottom.swatches[0];
+
+    const r1 = addToCart(
+      coreGarmentToProduct(selectedSetTop, topSwatch),
+      setTopSize
+    );
+    const r2 = addToCart(
+      coreGarmentToProduct(selectedSetBottom, bottomSwatch),
+      setBottomSize
+    );
+    if (r1.ok && r2.ok) {
+      setSetNotice(
+        `Added ${selectedSetTop.title} (${setTopSize}) + ${selectedSetBottom.title} (${setBottomSize}) to your bag.`
+      );
+      setCartOpen(true);
+    } else {
+      setSetNotice(
+        cleanFlagshipText(r1.message || r2.message || "Unable to add set.")
+      );
+    }
+  };
+
   const scrollToElement = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+  };
+
+  const handleSelectCollectionCard = (colId: string) => {
+    setActiveCollectionId((prev) => (prev === colId ? null : colId));
+    setActiveCategory("ALL");
+    scrollToElement("core-studio");
   };
 
   const handleJoinCommunityWaitlist = async (e: React.FormEvent) => {
@@ -286,22 +411,18 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
     setWaitlistSuccessNote(null);
 
     if (!memberName.trim() || !memberEmail.trim()) {
-      setWaitlistError("Enter your full name and email to unlock community access.");
+      setWaitlistError(
+        "Enter your full name and email to unlock community access."
+      );
       return;
     }
 
     setWaitlistSubmitting(true);
     try {
       const pass = await joinWaitlist(memberName.trim(), memberEmail.trim());
-      if (effectiveAccessMode === "locked") {
-        setWaitlistSuccessNote(
-          `Pass #${String(pass.position).padStart(4, "0")} issued. KNITX CORE unlocks automatically once your account is admitted.`
-        );
-      } else {
-        setWaitlistSuccessNote(
-          `Welcome to the KNITX community — pass #${String(pass.position).padStart(4, "0")} activated.`
-        );
-      }
+      setWaitlistSuccessNote(
+        `Pass #${String(pass.position).padStart(4, "0")} activated.`
+      );
     } catch (err) {
       setWaitlistError(
         err instanceof Error
@@ -313,229 +434,435 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
     }
   };
 
+  const activeStudioTone =
+    activeToneFilter === "all"
+      ? activePalette[0]
+      : activePalette.find((t) => t.id === activeToneFilter) || activePalette[0];
+
   const activeToneLabel =
     activeToneFilter === "all"
       ? "ALL TONES"
-      : MINERAL_PALETTE.find((t) => t.id === activeToneFilter)?.name.toUpperCase() ||
-        "ALL TONES";
+      : activePalette
+          .find((t) => t.id === activeToneFilter)
+          ?.name.toUpperCase() || "ALL TONES";
 
-  const accessMethodLabel = useMemo(() => {
-    if (!mounted) return "COMMUNITY MEMBER";
-    if (effectiveAccessMode === "open") return "OPEN COMMUNITY RELEASE";
-    if (safeWaitlistPass) {
-      return `PASS #${String(safeWaitlistPass.position).padStart(4, "0")}`;
-    }
-    if (safeDropAdmitted) return "DROP 01 ADMISSION VERIFIED";
-    if (safeUser) return "MEMBER ACCOUNT ACTIVE";
-    return "COMMUNITY ACCESS";
-  }, [
-    mounted,
-    effectiveAccessMode,
-    safeWaitlistPass,
-    safeDropAdmitted,
-    safeUser,
-  ]);
+  // Up-Down Mosaic explicit collection cards
+  const uniformCollection =
+    heroCollections.find((c) => c.id === "monochrome-sets") ||
+    heroCollections[3] ||
+    heroCollections[0];
+  const hoodiesCollection =
+    heroCollections.find((c) => c.id === "heavyweight-hoodies") ||
+    heroCollections[0];
+  const sweatshirtsCollection =
+    heroCollections.find((c) => c.id === "studio-sweatshirts") ||
+    heroCollections[1] ||
+    heroCollections[0];
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#000000]">
+    <div
+      style={{
+        backgroundColor: resolvedPalette.bg,
+        color: resolvedPalette.ink,
+      }}
+      className="kx-surface-texture min-h-screen overflow-x-clip"
+    >
       {/* ================================================================= */}
-      {/* SECTION 1 — BRIGHT GALLERY CAMPAIGN HERO                          */}
+      {/* SECTION 1 — 3-PART TOP BAR + UP-DOWN ASYMMETRIC EDITORIAL HERO    */}
       {/* ================================================================= */}
-      <section className="border-b border-zinc-200 bg-[#FFFFFF] pt-20 pb-12 sm:pt-28 sm:pb-24">
+      <section
+        style={{ borderColor: resolvedPalette.border }}
+        className="border-b pt-16 pb-12 sm:pt-20 sm:pb-16"
+      >
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-          {/* Top Architectural Schedule Strip */}
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-y border-zinc-200 py-2.5 font-mono text-[9px] tracking-[0.14em] text-[#666666] uppercase sm:mb-10 sm:gap-3 sm:py-3 sm:text-[11px] sm:tracking-[0.18em]">
-            <div className="flex items-center gap-2 text-[#000000] sm:gap-2.5">
+          {/* Crisp 3-Part Architectural Top Meta Bar */}
+          <div
+            style={{
+              borderColor: resolvedPalette.border,
+              color: resolvedPalette.muted,
+            }}
+            className="mb-7 grid grid-cols-1 items-center gap-2 border-y py-2.5 font-mono text-[9px] tracking-[0.14em] uppercase sm:mb-9 sm:grid-cols-3 sm:py-3 sm:text-[10px] sm:tracking-[0.18em]"
+          >
+            <div
+              style={{ color: resolvedPalette.ink }}
+              className="flex items-center gap-2"
+            >
               <span
+                aria-hidden="true"
                 className="inline-block h-2 w-2 shrink-0 rounded-full"
                 style={{ backgroundColor: accentColor }}
               />
-              <span className="font-semibold">
-                {mounted ? config.brandName : "KNITX"} CORE
-              </span>
-              <span className="text-zinc-300">·</span>
-              <span className="text-[#666666]">ESSENTIAL WARDROBE</span>
-            </div>
-
-            <div className="flex items-center gap-1.5 text-[#000000] sm:gap-2">
-              <Clock className="h-3 w-3 shrink-0 text-[#666666] sm:h-3.5 sm:w-3.5" />
-              <span className="font-semibold">
-                {effectiveCoreOverride
-                  ? `SCHEDULED · ${formattedCoreLaunchDate}`
-                  : `OPENS ${offsetDays} DAYS POST-${editionLabel}`}
+              <span className="font-bold">
+                {coreTitle} · ESSENTIAL WARDROBE
               </span>
             </div>
 
-            <div className="hidden items-center gap-2 md:flex">
-              <span>RELEASE WINDOW</span>
-              <span className="text-zinc-300">·</span>
-              <span className="font-semibold text-[#000000]">
-                {formattedCoreLaunchDate}
+            <div className="text-left sm:text-center">
+              <span>400–460 GSM · HOODIES · SWEATSHIRTS · JOGGERS</span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+              <span style={{ color: resolvedPalette.ink }} className="font-semibold">
+                {activePalette.length} MINERAL TONES
+                {bundleDiscountInr > 0
+                  ? ` · SETS SAVE ₹${bundleDiscountInr}`
+                  : ""}
               </span>
+              <button
+                type="button"
+                suppressHydrationWarning
+                onClick={() => setFitGuideOpen(true)}
+                style={{
+                  borderColor: resolvedPalette.border,
+                  color: resolvedPalette.ink,
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 border px-2 py-0.5 font-mono text-[9px] font-semibold uppercase hover:opacity-75"
+              >
+                <Ruler className="h-2.5 w-2.5" />
+                <span>FIT GUIDE</span>
+              </button>
             </div>
           </div>
 
-          {/* Editorial Split Hero */}
-          <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-12">
-            {/* Left Editorial Column */}
+          {/* Asymmetric "Up-Down" Split Editorial Hero (12 Columns) */}
+          <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
+            {/* LEFT (5 COLS): Stacked Monumental Display + Rich Sandstone 8-Mineral Swatch Studio */}
             <div className="flex flex-col justify-between lg:col-span-5">
               <div>
-                <p className="font-mono text-[9px] font-medium tracking-[0.18em] text-[#666666] uppercase sm:text-[11px] sm:tracking-[0.22em]">
-                  320–480 GSM MINERAL-DYED ESSENTIALS · SUBTLE SIGNATURE KNITX BRANDING
+                <p
+                  style={{ color: resolvedPalette.muted }}
+                  className="font-mono text-[10px] font-semibold tracking-[0.2em] uppercase"
+                >
+                  PERMANENT STUDIO COLLECTION · INDIA
                 </p>
 
-                <h1 className="mt-3 font-syne text-4xl leading-[0.94] font-extrabold tracking-[-0.04em] text-[#000000] uppercase sm:mt-4 sm:text-7xl">
-                  {coreTitle}
+                <h1 className="mt-3 font-syne text-5xl leading-[0.88] font-extrabold tracking-[-0.04em] uppercase sm:text-6xl xl:text-[68px]">
+                  <span className="block">KNITX</span>
+                  <span className="block">CORE</span>
                 </h1>
 
-                <p className="mt-2 font-poster text-xl tracking-[0.04em] text-[#666666] uppercase sm:text-3xl">
+                <p
+                  style={{ color: resolvedPalette.muted }}
+                  className="mt-3 font-poster text-xl leading-none tracking-[0.04em] uppercase sm:text-2xl"
+                >
                   COMMON SILHOUETTES · ELEVATED WEIGHT
                 </p>
 
-                <p className="mt-4 max-w-md text-sm leading-relaxed text-[#666666] sm:mt-6 sm:text-[15px]">
+                <p
+                  style={{ color: resolvedPalette.muted }}
+                  className="mt-3 max-w-md text-sm leading-relaxed"
+                >
                   {coreSubtitle}
                 </p>
 
-                {/* Launch Schedule & Live Countdown Card */}
-                <div className="mt-6 border border-zinc-200 bg-[#F4F4F5] p-4 sm:mt-8 sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/90 pb-3 sm:pb-3.5">
-                    <span className="font-mono text-[9px] font-semibold tracking-[0.16em] text-[#000000] uppercase sm:text-[10px] sm:tracking-[0.18em]">
-                      CORE RELEASE COUNTDOWN
-                    </span>
+                {/* Rich Warm Sandstone Interactive 8-Mineral Swatch Studio Panel */}
+                <div
+                  style={{
+                    backgroundColor: resolvedPalette.surface,
+                    borderColor: resolvedPalette.border,
+                  }}
+                  className="kx-card mt-6 border p-4 sm:p-5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
+                      <span
+                        className="h-3 w-3 rounded-full border border-black/15"
+                        style={{
+                          backgroundColor:
+                            activeStudioTone?.hex || "#161618",
+                        }}
+                      />
+                      <span>
+                        {activeStudioTone?.name.toUpperCase() || "MINERAL"} ·{" "}
+                        {activeStudioTone?.hex || "#161618"}
+                      </span>
+                    </div>
                     <span
-                      className="px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.12em] text-white uppercase sm:text-[10px] sm:tracking-[0.14em]"
-                      style={{ backgroundColor: accentColor }}
+                      style={{
+                        backgroundColor: resolvedPalette.ink,
+                        color: resolvedPalette.bg,
+                      }}
+                      className="px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.14em]"
                     >
-                      +{offsetDays}D POST-DROP 01
+                      {activeToneFilter === "all" ? "8 TONES" : "FILTER ACTIVE"}
                     </span>
                   </div>
 
-                  {/* Mounted-Guarded DD : HH : MM : SS Grid */}
-                  <div className="mt-3.5 grid grid-cols-4 gap-1.5 text-center sm:mt-4 sm:gap-2.5">
-                    {[
-                      {
-                        label: "DAYS",
-                        val: mounted && countdown ? countdown.days : "--",
-                      },
-                      {
-                        label: "HRS",
-                        val: mounted && countdown ? countdown.hours : "--",
-                      },
-                      {
-                        label: "MIN",
-                        val: mounted && countdown ? countdown.minutes : "--",
-                      },
-                      {
-                        label: "SEC",
-                        val: mounted && countdown ? countdown.seconds : "--",
-                      },
-                    ].map((unit) => (
-                      <div
-                        key={unit.label}
-                        className="border border-zinc-200 bg-[#FFFFFF] py-2.5 sm:py-3"
+                  <div className="mt-3.5 grid grid-cols-8 gap-1.5 sm:gap-2">
+                    {activePalette.map((tone) => {
+                      const isActive =
+                        activeToneFilter === tone.id ||
+                        (activeToneFilter === "all" &&
+                          activeStudioTone?.id === tone.id);
+                      return (
+                        <button
+                          key={tone.id}
+                          type="button"
+                          suppressHydrationWarning
+                          onClick={() =>
+                            handleSelectGlobalTone(
+                              activeToneFilter === tone.id ? "all" : tone.id
+                            )
+                          }
+                          title={`${tone.name} (${tone.hex})`}
+                          aria-label={`Filter Core by ${tone.name}`}
+                          className={cn(
+                            "group relative flex aspect-square w-full cursor-pointer items-center justify-center border transition-transform hover:scale-105",
+                            isActive
+                              ? "ring-2 ring-offset-1 ring-current"
+                              : "border-black/15"
+                          )}
+                          style={{
+                            backgroundColor: tone.hex,
+                            borderColor: tone.borderHex || "rgba(0,0,0,0.18)",
+                          }}
+                        >
+                          <span className="sr-only">{tone.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div
+                    style={{ color: resolvedPalette.muted }}
+                    className="mt-3 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em]"
+                  >
+                    <span>TAP SWATCH TO FILTER SILHOUETTES</span>
+                    {activeToneFilter !== "all" ? (
+                      <button
+                        type="button"
+                        suppressHydrationWarning
+                        onClick={() => handleSelectGlobalTone("all")}
+                        style={{ color: resolvedPalette.ink }}
+                        className="cursor-pointer font-bold underline underline-offset-2"
                       >
-                        <p className="font-poster text-2xl leading-none tracking-[0.04em] text-[#000000] tabular-nums sm:text-4xl">
-                          {unit.val}
-                        </p>
-                        <p className="mt-1 font-mono text-[8px] tracking-[0.16em] text-[#666666] uppercase sm:mt-1.5 sm:text-[9px] sm:tracking-[0.2em]">
-                          {unit.label}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Release Cadence Footnote */}
-                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[9px] tracking-[0.12em] text-[#666666] uppercase sm:mt-4 sm:gap-2 sm:text-[10px] sm:tracking-[0.14em]">
-                    <span>
-                      {mounted && countdown?.isLive
-                        ? "CORE ALLOCATION WINDOW IS LIVE"
-                        : `TARGET DATE · ${formattedCoreLaunchDate}`}
-                    </span>
-                    <span className="text-[#000000]">
-                      DROP 01 + COMMUNITY WAITLIST
-                    </span>
+                        RESET ×
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               </div>
 
-              {/* Hero CTAs */}
-              <div className="mt-6 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:gap-3">
+              {/* Dual Action Buttons */}
+              <div className="mt-6 flex flex-col gap-2.5 sm:mt-7 sm:flex-row sm:gap-3">
                 <button
                   type="button"
                   suppressHydrationWarning
                   onClick={() => scrollToElement("core-studio")}
-                  className="inline-flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2.5 bg-[#000000] px-5 py-3.5 font-mono text-[11px] font-semibold tracking-[0.16em] text-[#FFFFFF] uppercase transition-opacity hover:opacity-85 sm:px-6 sm:py-4"
+                  style={{
+                    backgroundColor: resolvedPalette.ink,
+                    color: resolvedPalette.bg,
+                  }}
+                  className="kx-btn-primary inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 px-5 py-3.5 font-mono text-[11px] font-bold tracking-[0.16em] uppercase transition-opacity hover:opacity-85"
                 >
-                  <span>EXPLORE {CORE_COLLECTION_GARMENTS.length} SILHOUETTES</span>
+                  <span>EXPLORE {coreGarments.length} SILHOUETTES</span>
                   <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                 </button>
 
                 <button
                   type="button"
                   suppressHydrationWarning
-                  onClick={() => scrollToElement("core-access")}
-                  className="inline-flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 border border-zinc-300 bg-[#FFFFFF] px-5 py-3.5 font-mono text-[11px] font-semibold tracking-[0.16em] text-[#000000] uppercase transition-colors hover:border-[#000000] sm:px-6 sm:py-4"
+                  onClick={() => scrollToElement("monochrome-set")}
+                  style={{
+                    borderColor: resolvedPalette.border,
+                    backgroundColor: resolvedPalette.surface,
+                    color: resolvedPalette.ink,
+                  }}
+                  className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 border px-5 py-3.5 font-mono text-[11px] font-bold tracking-[0.14em] uppercase transition-opacity hover:opacity-80"
                 >
-                  {mounted && hasCoreAccess ? (
-                    <>
-                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                      <span>ACCESS VERIFIED</span>
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="h-3.5 w-3.5 shrink-0" />
-                      <span>COMMUNITY ACCESS</span>
-                    </>
-                  )}
+                  <span>
+                    {bundleDiscountInr > 0
+                      ? `BUILD A SET · SAVE ₹${bundleDiscountInr}`
+                      : "BUILD MONOCHROME SET"}
+                  </span>
                 </button>
               </div>
             </div>
 
-            {/* Right Editorial Studio Photography Triptych */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:gap-4 lg:col-span-7">
-              {/* Primary Campaign Duo */}
-              <div className="group relative aspect-[4/5] overflow-hidden bg-[#F4F4F5] sm:col-span-7 sm:aspect-auto sm:min-h-[540px]">
-                <Image
-                  src={FLAGSHIP_MEDIA.coreCampaignDuo}
-                  alt="KNITX CORE heavyweight mineral-dyed essential silhouettes worn in studio daylight"
-                  fill
-                  priority
-                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 60vw, 40vw"
-                  className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
-                />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/55 via-black/15 to-transparent px-3.5 pt-8 pb-3 font-mono text-[9px] tracking-[0.14em] text-white uppercase sm:px-4 sm:pt-10 sm:pb-3.5 sm:text-[10px] sm:tracking-[0.16em]">
-                  <span className="shrink-0">01 · CORE UNIFORM</span>
-                  <span className="truncate">CHALK BONE &amp; DEEP ESPRESSO</span>
+            {/* RIGHT (7 COLS): EXACT "UP-DOWN" ASYMMETRIC EDITORIAL MOSAIC */}
+            <div className="flex flex-col gap-3 lg:col-span-7">
+              <div
+                id="kx-core-hero-collections"
+                className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:gap-3.5"
+              >
+                {/* Left Tall Full-Height Portrait Card (7 cols on sm+) */}
+                {uniformCollection ? (
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    data-collection-id={uniformCollection.id}
+                    onClick={() =>
+                      handleSelectCollectionCard(uniformCollection.id)
+                    }
+                    style={{
+                      borderColor:
+                        activeCollectionId === uniformCollection.id
+                          ? resolvedPalette.ink
+                          : resolvedPalette.border,
+                    }}
+                    className={cn(
+                      "kx-card group relative min-h-[340px] cursor-pointer overflow-hidden border bg-[#0A0A0A] text-left sm:col-span-7 sm:min-h-[490px]",
+                      activeCollectionId === uniformCollection.id
+                        ? "ring-2 ring-current"
+                        : ""
+                    )}
+                  >
+                    <Image
+                      src={FLAGSHIP_MEDIA.coreJoggerSet}
+                      alt="Core Uniform — Monochrome Heavyweight Set"
+                      fill
+                      sizes="(max-width: 640px) 100vw, 42vw"
+                      className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+                    <span className="absolute top-3 left-3 bg-[#0A0A0A]/90 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-white">
+                      {bundleDiscountInr > 0
+                        ? uniformCollection.badge || `SAVE ₹${bundleDiscountInr}`
+                        : uniformCollection.badge &&
+                            !/save/i.test(uniformCollection.badge)
+                          ? uniformCollection.badge
+                          : "04 · SETS"}
+                    </span>
+                    <div className="relative z-10 flex h-full flex-col justify-end p-5 text-white">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-white/75">
+                        01 · CORE UNIFORM · DEEP ESPRESSO &amp; MINERAL SLATE
+                      </span>
+                      <h2 className="kx-display mt-1.5 text-xl sm:text-2xl">
+                        {uniformCollection.title}
+                      </h2>
+                    </div>
+                  </button>
+                ) : null}
+
+                {/* Right Stacked "Up-Down" Column (5 cols on sm+, 2 stacked plates) */}
+                <div className="grid grid-cols-1 gap-3 sm:col-span-5 sm:grid-rows-2 sm:gap-3.5">
+                  {/* Top ("Up") Plate */}
+                  {hoodiesCollection ? (
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      data-collection-id={hoodiesCollection.id}
+                      onClick={() =>
+                        handleSelectCollectionCard(hoodiesCollection.id)
+                      }
+                      style={{
+                        borderColor:
+                          activeCollectionId === hoodiesCollection.id
+                            ? resolvedPalette.ink
+                            : resolvedPalette.border,
+                      }}
+                      className={cn(
+                        "kx-card group relative min-h-[210px] cursor-pointer overflow-hidden border bg-[#0A0A0A] text-left sm:min-h-[238px]",
+                        activeCollectionId === hoodiesCollection.id
+                          ? "ring-2 ring-current"
+                          : ""
+                      )}
+                    >
+                      <Image
+                        src={FLAGSHIP_MEDIA.coreHoodieObsidian}
+                        alt="460 GSM Heavyweight Hoodies"
+                        fill
+                        sizes="(max-width: 640px) 100vw, 28vw"
+                        className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.04]"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                      <div className="relative z-10 flex h-full flex-col justify-end p-4 text-white">
+                        <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-white/80">
+                          460 GSM · HOODIES
+                        </span>
+                        <h3 className="kx-display mt-1 text-base leading-tight">
+                          {hoodiesCollection.title}
+                        </h3>
+                      </div>
+                    </button>
+                  ) : null}
+
+                  {/* Bottom ("Down") Plate */}
+                  {sweatshirtsCollection ? (
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      data-collection-id={sweatshirtsCollection.id}
+                      onClick={() =>
+                        handleSelectCollectionCard(sweatshirtsCollection.id)
+                      }
+                      style={{
+                        borderColor:
+                          activeCollectionId === sweatshirtsCollection.id
+                            ? resolvedPalette.ink
+                            : resolvedPalette.border,
+                      }}
+                      className={cn(
+                        "kx-card group relative min-h-[210px] cursor-pointer overflow-hidden border bg-[#0A0A0A] text-left sm:min-h-[238px]",
+                        activeCollectionId === sweatshirtsCollection.id
+                          ? "ring-2 ring-current"
+                          : ""
+                      )}
+                    >
+                      <Image
+                        src={FLAGSHIP_MEDIA.core8ColorMacro}
+                        alt="8 Mineral Tones Sweatshirts"
+                        fill
+                        sizes="(max-width: 640px) 100vw, 28vw"
+                        className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.04]"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                      <div className="relative z-10 flex h-full flex-col justify-end p-4 text-white">
+                        <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-white/80">
+                          8 MINERAL TONES · SWEATSHIRTS
+                        </span>
+                        <h3 className="kx-display mt-1 text-base leading-tight">
+                          {sweatshirtsCollection.title}
+                        </h3>
+                      </div>
+                    </button>
+                  ) : null}
                 </div>
               </div>
 
-              {/* Right Stacked Detail Plates */}
-              <div className="grid grid-cols-2 gap-3 sm:col-span-5 sm:grid-cols-1 sm:gap-4">
-                <div className="group relative aspect-[4/5] overflow-hidden bg-[#F4F4F5] sm:aspect-auto sm:min-h-[262px]">
-                  <Image
-                    src={FLAGSHIP_MEDIA.coreHoodieSlate}
-                    alt="KNITX CORE 460 GSM boxy hoodie in Mineral Slate"
-                    fill
-                    sizes="(max-width: 640px) 50vw, 24vw"
-                    className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.04]"
-                  />
-                  <div className="pointer-events-none absolute top-2.5 left-2.5 bg-[#FFFFFF]/92 px-2 py-0.5 font-mono text-[8px] font-semibold tracking-[0.12em] text-[#000000] uppercase backdrop-blur-xs sm:top-3 sm:left-3 sm:px-2.5 sm:py-1 sm:text-[9px] sm:tracking-[0.16em]">
-                    460 GSM · SLATE
-                  </div>
-                </div>
-
-                <div className="group relative aspect-[4/5] overflow-hidden bg-[#F4F4F5] sm:aspect-auto sm:min-h-[262px]">
-                  <Image
-                    src={FLAGSHIP_MEDIA.coreColorwaysStack}
-                    alt="Folded stack of KNITX CORE minimalist heavyweight cotton essentials across six mineral tones"
-                    fill
-                    sizes="(max-width: 640px) 50vw, 24vw"
-                    className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.04]"
-                  />
-                  <div className="pointer-events-none absolute top-2.5 left-2.5 bg-[#FFFFFF]/92 px-2 py-0.5 font-mono text-[8px] font-semibold tracking-[0.12em] text-[#000000] uppercase backdrop-blur-xs sm:top-3 sm:left-3 sm:px-2.5 sm:py-1 sm:text-[9px] sm:tracking-[0.16em]">
-                    6 MINERAL TONES
-                  </div>
-                </div>
+              {/* Multi-Tone Clickable Collection Switcher Strip Directly Beneath Mosaic */}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {heroCollections.map((col, idx) => {
+                  const selected = activeCollectionId === col.id;
+                  const safeBadge =
+                    bundleDiscountInr > 0
+                      ? col.badge || `0${idx + 1}`
+                      : col.badge && !/save/i.test(col.badge)
+                        ? col.badge
+                        : `0${idx + 1}`;
+                  return (
+                    <button
+                      key={col.id}
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() => handleSelectCollectionCard(col.id)}
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: resolvedPalette.ink,
+                              color: resolvedPalette.bg,
+                              borderColor: resolvedPalette.ink,
+                            }
+                          : {
+                              backgroundColor: resolvedPalette.surface,
+                              color: resolvedPalette.ink,
+                              borderColor: resolvedPalette.border,
+                            }
+                      }
+                      className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 border px-3 py-2 text-left transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <span className="block truncate font-mono text-[9px] font-bold uppercase tracking-[0.12em]">
+                          {col.title}
+                        </span>
+                        <span className="block truncate font-mono text-[8px] opacity-70 uppercase">
+                          {safeBadge}
+                        </span>
+                      </div>
+                      <ArrowRight className="h-3 w-3 shrink-0" />
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -543,276 +870,262 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
       </section>
 
       {/* ================================================================= */}
-      {/* SECTION 2 — COMMUNITY ACCESS STATUS BANNER / PRIORITY GATE        */}
+      {/* OPTIONAL ADMIN-ENABLED OFFER MINI-GAME                            */}
       {/* ================================================================= */}
-      <section
-        id="core-access"
-        className="scroll-mt-24 border-b border-zinc-200 bg-[#FFFFFF] py-8 sm:py-12"
-      >
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-          {mounted && hasCoreAccess ? (
-            /* ACTIVE COMMUNITY ACCESS STRIP */
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              className="flex flex-col justify-between gap-5 bg-[#000000] px-5 py-5 text-[#FFFFFF] sm:gap-6 sm:px-8 sm:py-7 lg:flex-row lg:items-center"
-            >
-              <div className="flex items-start gap-3.5 sm:gap-4">
-                <div
-                  className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white"
-                  style={{ backgroundColor: accentColor }}
-                >
-                  <Check className="h-4 w-4 stroke-[2.5]" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[#FFFFFF] uppercase sm:tracking-[0.2em]">
-                      COMMUNITY ACCESS ACTIVE
-                    </span>
-                    <span className="bg-[#F4F4F5] px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-[#000000] uppercase">
-                      {accessMethodLabel}
-                    </span>
-                  </div>
-                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-300">
-                    Unlocked via your Drop 1 admission / KNITX community
-                    membership. Reserve heavyweight essentials across all tonal
-                    colorways.
-                  </p>
-                </div>
-              </div>
+      {config.engagement?.gameEnabled &&
+      config.engagement?.gameType !== "none" ? (
+        <section
+          style={{
+            backgroundColor: resolvedPalette.surface,
+            borderColor: resolvedPalette.border,
+          }}
+          className="border-b py-8 sm:py-10"
+        >
+          <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+            <OfferGameWidget pageKey="core" source="core_game" />
+          </div>
+        </section>
+      ) : null}
 
-              <div className="flex flex-wrap items-center gap-3 border-t border-white/15 pt-4 lg:border-t-0 lg:pt-0">
-                {safeWaitlistPass && (
-                  <div className="border border-white/20 bg-white/5 px-3.5 py-2 font-mono text-[10px] tracking-[0.14em] text-zinc-200 uppercase sm:px-4 sm:tracking-[0.16em]">
-                    MEMBER · {safeWaitlistPass.name}
+      {/* ================================================================= */}
+      {/* OPTIONAL ACCESS GATE                                              */}
+      {/* ================================================================= */}
+      {effectiveAccessMode !== "open" ? (
+        <section
+          id="core-access"
+          style={{ borderColor: resolvedPalette.border }}
+          className="scroll-mt-24 border-b py-8 sm:py-10"
+        >
+          <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+            {mounted && hasCoreAccess ? (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3 }}
+                className="flex flex-col justify-between gap-4 bg-[#0A0A0A] px-5 py-5 text-[#FFFFFF] sm:px-8 lg:flex-row lg:items-center"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#0A0A0A]">
+                    <Check className="h-4 w-4 stroke-[2.5]" />
                   </div>
-                )}
+                  <span className="font-mono text-[11px] font-semibold tracking-[0.18em] uppercase">
+                    CORE MEMBER ACCESS ACTIVE
+                  </span>
+                </div>
                 <button
                   type="button"
                   suppressHydrationWarning
                   onClick={() => scrollToElement("core-studio")}
-                  className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 bg-[#FFFFFF] px-5 py-2.5 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#000000] uppercase transition-colors hover:bg-[#F4F4F5]"
+                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 bg-[#FFFFFF] px-5 py-2 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#0A0A0A] uppercase"
                 >
                   <span>SHOP CORE STUDIO</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
-              </div>
-            </motion.div>
-          ) : (
-            /* COMMUNITY WAITLIST & DROP 1 MEMBER GATE */
-            <div className="border border-zinc-200 bg-[#F4F4F5] p-4 sm:p-8 lg:p-10">
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start lg:gap-10">
-                {/* Left Eligibility Explanation */}
-                <div className="lg:col-span-5">
-                  <div className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.18em] text-[#000000] uppercase sm:tracking-[0.2em]">
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: accentColor }}
-                    />
-                    <span>COMMUNITY &amp; DROP 01 PRIORITY GATE</span>
-                  </div>
-
-                  <h2 className="mt-3 font-syne text-xl leading-tight font-extrabold tracking-[-0.02em] text-[#000000] uppercase sm:text-3xl">
-                    Drop 1 members &amp; community waitlist members receive
-                    priority access to KNITX CORE.
-                  </h2>
-
-                  <p className="mt-3 text-sm leading-relaxed text-[#666666] sm:mt-3.5">
-                    Already admitted for Drop 1 or holding a KNITX account? Sign
-                    in to unlock KNITX CORE automatically with zero access code.
-                    New here? Join the community waitlist below for instant
-                    access to all heavyweight tonal silhouettes.
-                  </p>
-
-                  <div className="mt-4 flex flex-wrap gap-2 sm:mt-5">
-                    <span className="border border-zinc-300 bg-[#FFFFFF] px-2.5 py-1.5 font-mono text-[9px] tracking-[0.12em] text-[#000000] uppercase sm:px-3 sm:text-[10px] sm:tracking-[0.14em]">
-                      01 · DROP 01 PASS HOLDERS
+              </motion.div>
+            ) : (
+              <div
+                style={{
+                  backgroundColor: resolvedPalette.surface,
+                  borderColor: resolvedPalette.border,
+                }}
+                className="border p-5 sm:p-8"
+              >
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
+                  <div className="lg:col-span-5">
+                    <span className="font-mono text-[10px] font-semibold tracking-[0.18em] uppercase">
+                      COMMUNITY PRIORITY ACCESS
                     </span>
-                    <span className="border border-zinc-300 bg-[#FFFFFF] px-2.5 py-1.5 font-mono text-[9px] tracking-[0.12em] text-[#000000] uppercase sm:px-3 sm:text-[10px] sm:tracking-[0.14em]">
-                      02 · COMMUNITY WAITLIST MEMBERS
-                    </span>
+                    <h2 className="mt-2 font-syne text-2xl font-extrabold uppercase">
+                      Join the waitlist or sign in for Core access.
+                    </h2>
                   </div>
-                </div>
-
-                {/* Right Inline Waitlist Join + Account Sign-In */}
-                <div className="space-y-4 sm:space-y-5 lg:col-span-7">
-                  {/* Community Waitlist Form */}
-                  <form
-                    onSubmit={handleJoinCommunityWaitlist}
-                    className="border border-zinc-200 bg-[#FFFFFF] p-4 sm:p-6"
-                  >
-                    <p className="font-mono text-[10px] font-semibold tracking-[0.18em] text-[#000000] uppercase">
-                      JOIN THE KNITX COMMUNITY WAITLIST
-                    </p>
-                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="core-member-name"
-                          className="mb-1.5 block font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase"
-                        >
-                          FULL NAME
-                        </label>
-                        <input
-                          id="core-member-name"
-                          type="text"
-                          suppressHydrationWarning
-                          value={memberName}
-                          onChange={(e) => setMemberName(e.target.value)}
-                          placeholder="Aarav Mehta"
-                          required
-                          className="w-full border border-zinc-300 bg-[#FFFFFF] px-3.5 py-3 text-base text-[#000000] placeholder:text-zinc-400 focus:border-[#000000] focus:outline-none sm:text-sm"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="core-member-email"
-                          className="mb-1.5 block font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase"
-                        >
-                          EMAIL
-                        </label>
-                        <input
-                          id="core-member-email"
-                          type="email"
-                          suppressHydrationWarning
-                          value={memberEmail}
-                          onChange={(e) => setMemberEmail(e.target.value)}
-                          placeholder="you@domain.com"
-                          required
-                          className="w-full border border-zinc-300 bg-[#FFFFFF] px-3.5 py-3 text-base text-[#000000] placeholder:text-zinc-400 focus:border-[#000000] focus:outline-none sm:text-sm"
-                        />
-                      </div>
-                    </div>
-
-                    {waitlistError && (
-                      <div className="mt-3 flex items-center gap-2 border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                        <span>{waitlistError}</span>
-                      </div>
-                    )}
-
-                    {waitlistSuccessNote && (
-                      <div className="mt-3 flex items-center gap-2 border border-zinc-200 bg-[#F4F4F5] px-3 py-2 font-mono text-[11px] text-[#000000]">
-                        <Check className="h-3.5 w-3.5 shrink-0" />
-                        <span>{waitlistSuccessNote}</span>
-                      </div>
-                    )}
-
-                    <button
-                      type="submit"
-                      suppressHydrationWarning
-                      disabled={waitlistSubmitting}
-                      className="mt-4 flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 bg-[#000000] px-6 py-3.5 font-mono text-[11px] font-semibold tracking-[0.18em] text-[#FFFFFF] uppercase transition-opacity hover:opacity-85 disabled:opacity-50"
+                  <div className="space-y-3 lg:col-span-7">
+                    <form
+                      onSubmit={handleJoinCommunityWaitlist}
+                      className="flex flex-col gap-2.5 sm:flex-row"
                     >
-                      {waitlistSubmitting ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          <span>ISSUING COMMUNITY PASS…</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>JOIN COMMUNITY WAITLIST</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </>
-                      )}
-                    </button>
-                  </form>
-
-                  {/* Existing Account Sign-In Strip */}
-                  <div className="flex flex-col gap-3 border border-zinc-200 bg-[#FFFFFF] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                    <div className="flex items-center gap-2.5">
-                      <LogIn className="h-3.5 w-3.5 shrink-0 text-[#666666]" />
-                      <span className="font-mono text-[10px] tracking-[0.14em] text-[#666666] uppercase">
-                        Already admitted to Drop 1 or have a KNITX account? No
-                        code required.
-                      </span>
-                    </div>
-
+                      <input
+                        type="text"
+                        suppressHydrationWarning
+                        value={memberName}
+                        onChange={(e) => setMemberName(e.target.value)}
+                        placeholder="Full Name"
+                        required
+                        className="min-h-[42px] flex-1 border border-zinc-300 bg-white px-3.5 text-sm text-black"
+                      />
+                      <input
+                        type="email"
+                        suppressHydrationWarning
+                        value={memberEmail}
+                        onChange={(e) => setMemberEmail(e.target.value)}
+                        placeholder="you@domain.com"
+                        required
+                        className="min-h-[42px] flex-1 border border-zinc-300 bg-white px-3.5 text-sm text-black"
+                      />
+                      <button
+                        type="submit"
+                        suppressHydrationWarning
+                        disabled={waitlistSubmitting}
+                        className="min-h-[42px] cursor-pointer bg-[#0A0A0A] px-5 font-mono text-[10px] font-bold tracking-[0.16em] text-[#FFFFFF] uppercase"
+                      >
+                        {waitlistSubmitting ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          "UNLOCK"
+                        )}
+                      </button>
+                    </form>
+                    {waitlistError ? (
+                      <p className="flex items-center gap-1.5 text-xs">
+                        <AlertCircle className="h-3.5 w-3.5" />
+                        <span>{waitlistError}</span>
+                      </p>
+                    ) : null}
+                    {waitlistSuccessNote ? (
+                      <p className="font-mono text-xs text-emerald-700">
+                        {waitlistSuccessNote}
+                      </p>
+                    ) : null}
                     <button
                       type="button"
                       suppressHydrationWarning
                       onClick={() => setAuthModalOpen(true)}
-                      className="inline-flex min-h-[42px] shrink-0 cursor-pointer items-center justify-center gap-2 border border-[#000000] bg-[#FFFFFF] px-4 py-2.5 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#000000] uppercase transition-colors hover:bg-[#000000] hover:text-[#FFFFFF]"
+                      className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] uppercase underline"
                     >
-                      <span>SIGN IN WITH EXISTING ACCOUNT</span>
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                      <LogIn className="h-3 w-3" />
+                      <span>Sign in with existing account</span>
                     </button>
                   </div>
                 </div>
               </div>
-            </div>
-          )}
-        </div>
-      </section>
+            )}
+          </div>
+        </section>
+      ) : null}
 
       {/* ================================================================= */}
-      {/* SECTION 3 — INTERACTIVE TONAL COLORWAY STUDIO & LOOKBOOK GRID     */}
+      {/* SECTION 2 — STICKY FILTER / SORT / DENSITY BAR & CATALOG GRID     */}
       {/* ================================================================= */}
-      <section
-        id="core-studio"
-        className="scroll-mt-20 bg-[#FFFFFF] py-10 sm:py-20"
-      >
+      <section id="core-studio" className="scroll-mt-20 py-10 sm:py-16">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-          {/* Studio Section Header */}
-          <div className="flex flex-col justify-between gap-3 pb-6 sm:gap-4 sm:pb-8 md:flex-row md:items-end">
+          <div className="flex flex-col justify-between gap-3 pb-6 sm:pb-8 md:flex-row md:items-end">
             <div>
-              <p className="font-mono text-[10px] tracking-[0.2em] text-[#666666] uppercase">
-                TONAL COLORWAY STUDIO · GARMENT-DYED COTTON
+              <p
+                style={{ color: resolvedPalette.muted }}
+                className="font-mono text-[10px] font-bold tracking-[0.2em] uppercase"
+              >
+                {activePalette.length}-COLOR MINERAL PALETTE · GARMENT-DYED
               </p>
-              <h2 className="mt-1.5 font-syne text-2xl font-extrabold tracking-[-0.03em] text-[#000000] uppercase sm:mt-2 sm:text-4xl">
-                ESSENTIAL SILHOUETTES
-              </h2>
+              <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                <h2 className="kx-display text-2xl sm:text-4xl">
+                  {activeCollection
+                    ? activeCollection.title
+                    : "CORE SILHOUETTES"}
+                </h2>
+                {activeCollection ? (
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() => setActiveCollectionId(null)}
+                    style={{
+                      borderColor: resolvedPalette.border,
+                      color: resolvedPalette.muted,
+                    }}
+                    className="cursor-pointer border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.14em] hover:opacity-75"
+                  >
+                    CLEAR COLLECTION ×
+                  </button>
+                ) : null}
+              </div>
             </div>
-            <p className="font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase sm:text-[11px]">
+            <p
+              style={{ color: resolvedPalette.muted }}
+              className="font-mono text-[10px] tracking-[0.16em] uppercase sm:text-[11px]"
+            >
               SHOWING{" "}
-              <span className="font-semibold text-[#000000]">
+              <span
+                style={{ color: resolvedPalette.ink }}
+                className="font-semibold"
+              >
                 {filteredGarments.length}
               </span>{" "}
-              OF {CORE_COLLECTION_GARMENTS.length} PIECES · {activeToneLabel}
+              OF {coreGarments.length} PIECES · {activeToneLabel}
             </p>
           </div>
 
-          {/* Interactive Palette Swatch Bar & Category Filter Strip */}
-          <div className="mb-8 space-y-4 border-y border-zinc-200 py-4 sm:mb-12 sm:space-y-5 sm:py-5">
-            {/* Row 1: Mineral Colorway Palette Filter (Edge-to-Edge Swipeable on Mobile) */}
+          {/* Sticky Interactive Filter, Sort & Grid Density Strip */}
+          <div
+            style={{
+              backgroundColor: resolvedPalette.bg,
+              borderColor: resolvedPalette.border,
+            }}
+            className="sticky top-[60px] z-20 mb-8 space-y-4 border-y py-4 sm:mb-10 sm:py-5"
+          >
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.18em] text-[#666666] uppercase">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-[#000000]" />
-                <span>PALETTE FILTER</span>
-                <span className="text-zinc-300">·</span>
-                <span className="text-[#000000]">{activeToneLabel}</span>
+              <div
+                style={{ color: resolvedPalette.muted }}
+                className="flex items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase"
+              >
+                <SlidersHorizontal
+                  style={{ color: resolvedPalette.ink }}
+                  className="h-3.5 w-3.5"
+                />
+                <span>PALETTE ({activePalette.length})</span>
+                <span className="opacity-30">·</span>
+                <span style={{ color: resolvedPalette.ink }}>
+                  {activeToneLabel}
+                </span>
               </div>
 
-              <div className="-mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto px-4 no-scrollbar sm:mx-0 sm:px-0 lg:flex-wrap lg:overflow-visible">
+              <div
+                id="kx-core-palette-bar"
+                className="no-scrollbar -mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:flex-wrap lg:overflow-visible"
+              >
                 <button
                   type="button"
                   suppressHydrationWarning
                   onClick={() => handleSelectGlobalTone("all")}
-                  className={cn(
-                    "inline-flex min-h-[38px] shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border px-4 py-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] uppercase transition-colors",
+                  style={
                     activeToneFilter === "all"
-                      ? "border-[#000000] bg-[#000000] text-[#FFFFFF]"
-                      : "border-zinc-200 bg-[#FFFFFF] text-[#666666] hover:border-[#000000] hover:text-[#000000]"
-                  )}
+                      ? {
+                          backgroundColor: resolvedPalette.ink,
+                          borderColor: resolvedPalette.ink,
+                          color: resolvedPalette.bg,
+                        }
+                      : {
+                          backgroundColor: resolvedPalette.surface,
+                          borderColor: resolvedPalette.border,
+                          color: resolvedPalette.muted,
+                        }
+                  }
+                  className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border px-4 py-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] uppercase transition-colors"
                 >
                   ALL TONES
                 </button>
 
-                {MINERAL_PALETTE.map((tone) => {
+                {activePalette.map((tone) => {
                   const isActive = activeToneFilter === tone.id;
                   return (
                     <button
                       key={tone.id}
                       type="button"
                       suppressHydrationWarning
+                      data-color-id={tone.id}
                       onClick={() => handleSelectGlobalTone(tone.id)}
-                      className={cn(
-                        "inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-1.5 font-mono text-[10px] tracking-[0.12em] uppercase transition-all",
+                      style={
                         isActive
-                          ? "border-[#000000] bg-[#F4F4F5] font-semibold text-[#000000]"
-                          : "border-zinc-200 bg-[#FFFFFF] text-[#666666] hover:border-zinc-400 hover:text-[#000000]"
-                      )}
+                          ? {
+                              backgroundColor: resolvedPalette.surface,
+                              borderColor: resolvedPalette.ink,
+                              color: resolvedPalette.ink,
+                            }
+                          : {
+                              backgroundColor: resolvedPalette.bg,
+                              borderColor: resolvedPalette.border,
+                              color: resolvedPalette.muted,
+                            }
+                      }
+                      className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-1.5 font-mono text-[10px] tracking-[0.12em] uppercase transition-all"
                     >
                       <span
                         className="h-3.5 w-3.5 shrink-0 rounded-full"
@@ -830,34 +1143,112 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
               </div>
             </div>
 
-            {/* Row 2: Category Tabs (Edge-to-Edge Swipeable on Mobile) */}
-            <div className="-mx-4 flex flex-nowrap items-center gap-1.5 overflow-x-auto border-t border-zinc-100 px-4 pt-4 no-scrollbar sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-              {CATEGORY_TABS.map((tab) => {
-                const isSelected = activeCategory === tab.value;
-                return (
+            <div
+              style={{ borderColor: resolvedPalette.border }}
+              className="flex flex-col gap-3 border-t pt-4 md:flex-row md:items-center md:justify-between"
+            >
+              <div className="no-scrollbar -mx-4 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+                {categoryTabs.map((tab) => {
+                  const isSelected = activeCategory === tab.value;
+                  return (
+                    <button
+                      key={tab.value}
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() => setActiveCategory(tab.value)}
+                      style={
+                        isSelected
+                          ? {
+                              backgroundColor: resolvedPalette.ink,
+                              color: resolvedPalette.bg,
+                            }
+                          : {
+                              color: resolvedPalette.muted,
+                            }
+                      }
+                      className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center whitespace-nowrap px-3.5 py-2 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase transition-colors sm:text-[11px]"
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <select
+                  suppressHydrationWarning
+                  aria-label="Sort Core silhouettes"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  style={{
+                    backgroundColor: resolvedPalette.surface,
+                    borderColor: resolvedPalette.border,
+                    color: resolvedPalette.ink,
+                  }}
+                  className="h-9 border px-3 font-mono text-[10px] uppercase tracking-[0.12em]"
+                >
+                  <option value="featured">SORT: FEATURED</option>
+                  <option value="price_asc">PRICE: LOW → HIGH</option>
+                  <option value="price_desc">PRICE: HIGH → LOW</option>
+                  <option value="gsm_desc">HEAVIEST GSM</option>
+                </select>
+
+                <div
+                  style={{ borderColor: resolvedPalette.border }}
+                  className="hidden items-center border lg:inline-flex"
+                >
                   <button
-                    key={tab.value}
                     type="button"
                     suppressHydrationWarning
-                    onClick={() => setActiveCategory(tab.value)}
-                    className={cn(
-                      "inline-flex min-h-[38px] shrink-0 cursor-pointer items-center whitespace-nowrap px-3.5 py-2 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase transition-colors sm:text-[11px]",
-                      isSelected
-                        ? "bg-[#000000] text-[#FFFFFF]"
-                        : "bg-transparent text-[#666666] hover:bg-[#F4F4F5] hover:text-[#000000]"
-                    )}
+                    onClick={() => setGridDensity(3)}
+                    style={
+                      gridDensity === 3
+                        ? {
+                            backgroundColor: resolvedPalette.ink,
+                            color: resolvedPalette.bg,
+                          }
+                        : { color: resolvedPalette.muted }
+                    }
+                    className="inline-flex h-9 cursor-pointer items-center gap-1 px-2.5 font-mono text-[10px] uppercase"
                   >
-                    {tab.label}
+                    <LayoutGrid className="h-3 w-3" />
+                    <span>3-COL</span>
                   </button>
-                );
-              })}
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() => setGridDensity(4)}
+                    style={
+                      gridDensity === 4
+                        ? {
+                            backgroundColor: resolvedPalette.ink,
+                            color: resolvedPalette.bg,
+                          }
+                        : { color: resolvedPalette.muted }
+                    }
+                    className="inline-flex h-9 cursor-pointer items-center gap-1 px-2.5 font-mono text-[10px] uppercase"
+                  >
+                    <LayoutGrid className="h-3 w-3" />
+                    <span>4-COL</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Product Grid */}
+          {/* Elevated Product Grid */}
           {filteredGarments.length === 0 ? (
-            <div className="border border-zinc-200 bg-[#F4F4F5] px-6 py-16 text-center">
-              <p className="font-mono text-[11px] tracking-[0.18em] text-[#666666] uppercase">
+            <div
+              style={{
+                backgroundColor: resolvedPalette.surface,
+                borderColor: resolvedPalette.border,
+              }}
+              className="border px-6 py-16 text-center"
+            >
+              <p
+                style={{ color: resolvedPalette.muted }}
+                className="font-mono text-[11px] tracking-[0.18em] uppercase"
+              >
                 NO SILHOUETTES MATCH THIS FILTER COMBINATION
               </p>
               <button
@@ -866,22 +1257,36 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
                 onClick={() => {
                   setActiveCategory("ALL");
                   setActiveToneFilter("all");
+                  setActiveCollectionId(null);
                 }}
-                className="mt-5 min-h-[42px] cursor-pointer bg-[#000000] px-6 py-3 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#FFFFFF] uppercase"
+                style={{
+                  backgroundColor: resolvedPalette.ink,
+                  color: resolvedPalette.bg,
+                }}
+                className="mt-5 min-h-[42px] cursor-pointer px-6 py-3 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase"
               >
-                RESET STUDIO FILTERS
+                RESET FILTERS
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-x-3 gap-y-9 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-14 lg:grid-cols-3">
+            <div
+              id="kx-core-catalog-grid"
+              className={cn(
+                "grid grid-cols-1 gap-x-4 gap-y-10 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-12",
+                gridDensity === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"
+              )}
+            >
               {filteredGarments.map((garment) => {
                 const activeSwatch = getActiveSwatchForGarment(
                   garment,
                   selectedSwatches
                 );
-
+                const hoverSwatch =
+                  garment.swatches.find((s) => s.id !== activeSwatch.id) ||
+                  activeSwatch;
                 const productHref = `/core/${garment._id}?color=${activeSwatch.id}`;
-                const canOpenCorePage = mounted && hasCoreAccess;
+                const canOpenCorePage =
+                  effectiveAccessMode === "open" || (mounted && hasCoreAccess);
 
                 const imageFrameContent = (
                   <>
@@ -889,75 +1294,55 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
                       src={activeSwatch.imageUrl}
                       alt={`${garment.title} — ${activeSwatch.name}`}
                       fill
-                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 33vw"
-                      className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      className="object-cover object-center transition-all duration-700 group-hover:scale-[1.03] group-hover:opacity-0"
+                    />
+                    <Image
+                      src={
+                        hoverSwatch.imageUrl !== activeSwatch.imageUrl
+                          ? hoverSwatch.imageUrl
+                          : FLAGSHIP_MEDIA.core8ColorMacro
+                      }
+                      alt={`${garment.title} alternate detail`}
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      className="object-cover object-center opacity-0 transition-all duration-700 group-hover:scale-[1.03] group-hover:opacity-100"
                     />
 
-                    {/* Subtle Top Spec Badges */}
-                    {canOpenCorePage ? (
-                      <div className="pointer-events-none absolute top-2 left-2 hidden bg-[#FFFFFF]/92 px-2 py-0.5 font-mono text-[9px] font-medium tracking-[0.12em] text-[#000000] uppercase backdrop-blur-xs sm:top-3.5 sm:left-3.5 sm:block sm:px-2.5 sm:py-1 sm:text-[10px] sm:tracking-[0.14em]">
-                        {garment.serialCode}
-                      </div>
-                    ) : (
-                      <div className="pointer-events-none absolute top-2 left-2 inline-flex items-center gap-1 bg-[#FFFFFF]/92 px-1.5 py-0.5 font-mono text-[8px] font-semibold tracking-[0.12em] text-[#000000] uppercase backdrop-blur-xs sm:top-3.5 sm:left-3.5 sm:px-2.5 sm:py-1 sm:text-[9px] sm:tracking-[0.14em]">
-                        <Lock className="h-2.5 w-2.5" />
-                        <span>PREVIEW</span>
-                      </div>
-                    )}
-
-                    <div className="pointer-events-none absolute top-2 right-2 bg-[#FFFFFF]/92 px-1.5 py-0.5 font-mono text-[8px] font-semibold tracking-[0.1em] text-[#000000] uppercase backdrop-blur-xs sm:top-3.5 sm:right-3.5 sm:px-2.5 sm:py-1 sm:text-[10px] sm:tracking-[0.12em]">
+                    <div
+                      style={{
+                        backgroundColor: resolvedPalette.bg,
+                        color: resolvedPalette.ink,
+                      }}
+                      className="pointer-events-none absolute top-3 right-3 px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.12em] uppercase"
+                    >
                       {garment.gsmWeight}
                     </div>
 
-                    {/* Subtle Hover Product Page Bar (Desktop) */}
-                    <div className="pointer-events-none absolute inset-x-3.5 bottom-3.5 hidden translate-y-2 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 sm:block">
-                      <div className="flex items-center justify-between bg-[#FFFFFF]/96 px-4 py-3 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#000000] uppercase shadow-sm backdrop-blur-xs">
-                        <span>
-                          {canOpenCorePage
-                            ? "VIEW PRODUCT · SELECT SIZE"
-                            : "COMMUNITY ACCESS REQUIRED"}
-                        </span>
-                        {canOpenCorePage ? (
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        ) : (
-                          <Lock className="h-3.5 w-3.5" />
-                        )}
+                    {!canOpenCorePage ? (
+                      <div className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1 bg-white/95 px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.12em] text-[#0A0A0A] uppercase">
+                        <Lock className="h-2.5 w-2.5" />
+                        <span>PREVIEW</span>
                       </div>
-                    </div>
-                  </>
-                );
-
-                const captionContent = (
-                  <>
-                    <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                      <h3 className="line-clamp-2 font-syne text-xs leading-snug font-bold tracking-[-0.01em] text-[#000000] uppercase group-hover:underline group-hover:underline-offset-4 sm:text-[15px]">
-                        {garment.title}
-                      </h3>
-                      <span className="shrink-0 font-mono text-xs font-semibold text-[#000000] tabular-nums sm:text-sm">
-                        {formatInr(garment.priceInr)}
-                      </span>
-                    </div>
-
-                    <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[9px] tracking-[0.12em] text-[#666666] uppercase sm:mt-1.5 sm:text-[10px] sm:tracking-[0.14em]">
-                      <span className="truncate">{activeSwatch.name}</span>
-                      <span className="hidden shrink-0 sm:inline">
-                        {garment.gsmWeight} · {garment.category}
-                      </span>
-                    </div>
+                    ) : null}
                   </>
                 );
 
                 return (
                   <article
                     key={garment._id}
-                    className="group flex flex-col"
+                    style={{
+                      backgroundColor: resolvedPalette.surface,
+                      borderColor: resolvedPalette.border,
+                    }}
+                    className="kx-card group flex flex-col border p-3"
                   >
-                    {/* Tall Gallery Image Frame */}
                     {canOpenCorePage ? (
                       <Link
                         href={productHref}
                         aria-label={`View ${garment.title} in ${activeSwatch.name}`}
-                        className="relative block aspect-[3/4] w-full overflow-hidden bg-[#F4F4F5] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]"
+                        style={{ backgroundColor: resolvedPalette.bg }}
+                        className="kx-card-media relative block w-full overflow-hidden focus:outline-none focus-visible:ring-2"
                       >
                         {imageFrameContent}
                       </Link>
@@ -966,18 +1351,54 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
                         type="button"
                         suppressHydrationWarning
                         onClick={() => scrollToElement("core-access")}
-                        aria-label={`${garment.title} — community access required`}
-                        className="relative block aspect-[3/4] w-full cursor-pointer overflow-hidden bg-[#F4F4F5] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]"
+                        aria-label={`${garment.title} — access required`}
+                        style={{ backgroundColor: resolvedPalette.bg }}
+                        className="kx-card-media relative block w-full cursor-pointer overflow-hidden text-left focus:outline-none"
                       >
                         {imageFrameContent}
                       </button>
                     )}
 
-                    {/* Below-Image Tactile Swatch Row & Details */}
-                    <div className="mt-2.5 flex flex-1 flex-col justify-between sm:mt-4">
-                      {/* Interactive Color Swatch Circles */}
+                    {/* Quick-Add Size Strip (1-tap direct add to bag) */}
+                    <div
+                      style={{ borderColor: resolvedPalette.border }}
+                      className="mt-3 grid grid-cols-4 gap-1.5 border-b pb-3"
+                    >
+                      {garment.sizes.slice(0, 4).map((size) => {
+                        const isJustAdded =
+                          quickAddedKey === `${garment._id}:${size}`;
+                        return (
+                          <button
+                            key={size}
+                            type="button"
+                            suppressHydrationWarning
+                            onClick={() =>
+                              handleQuickAddSize(garment, activeSwatch, size)
+                            }
+                            style={
+                              isJustAdded
+                                ? {
+                                    backgroundColor: resolvedPalette.ink,
+                                    color: resolvedPalette.bg,
+                                    borderColor: resolvedPalette.ink,
+                                  }
+                                : {
+                                    backgroundColor: resolvedPalette.bg,
+                                    color: resolvedPalette.ink,
+                                    borderColor: resolvedPalette.border,
+                                  }
+                            }
+                            className="h-8 cursor-pointer border font-mono text-[10px] font-semibold uppercase tracking-[0.1em] transition-colors hover:opacity-80"
+                          >
+                            {isJustAdded ? "ADDED" : size}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mt-3 flex flex-1 flex-col justify-between">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {garment.swatches.map((swatch) => {
                             const isSelected = swatch.id === activeSwatch.id;
                             return (
@@ -996,9 +1417,9 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
                                 aria-label={`Select ${swatch.name} colorway for ${garment.title}`}
                                 aria-pressed={isSelected}
                                 className={cn(
-                                  "h-3.5 w-3.5 cursor-pointer rounded-full transition-transform hover:scale-110 sm:h-4 sm:w-4",
+                                  "h-4 w-4 cursor-pointer rounded-full transition-transform hover:scale-110",
                                   isSelected
-                                    ? "ring-1 ring-[#000000] ring-offset-1 ring-offset-[#FFFFFF] sm:ring-offset-2"
+                                    ? "ring-1 ring-current ring-offset-2"
                                     : "opacity-85 hover:opacity-100"
                                 )}
                                 style={{
@@ -1011,30 +1432,34 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
                             );
                           })}
                         </div>
-
-                        <span className="hidden shrink-0 font-mono text-[10px] tracking-[0.14em] text-[#666666] uppercase sm:inline">
+                        <span
+                          style={{ color: resolvedPalette.muted }}
+                          className="shrink-0 font-mono text-[9px] tracking-[0.14em] uppercase"
+                        >
                           {garment.swatches.length} TONES
                         </span>
                       </div>
 
-                      {/* Title & Price */}
-                      {canOpenCorePage ? (
-                        <Link
-                          href={productHref}
-                          className="mt-2 block w-full text-left sm:mt-3"
+                      <Link
+                        href={productHref}
+                        className="mt-3 block w-full text-left"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <h3 className="kx-display line-clamp-2 text-sm leading-snug group-hover:underline group-hover:underline-offset-4 sm:text-[15px]">
+                            {garment.title}
+                          </h3>
+                          <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">
+                            {formatInr(garment.priceInr)}
+                          </span>
+                        </div>
+                        <div
+                          style={{ color: resolvedPalette.muted }}
+                          className="mt-1 flex items-center justify-between font-mono text-[10px] tracking-[0.12em] uppercase"
                         >
-                          {captionContent}
-                        </Link>
-                      ) : (
-                        <button
-                          type="button"
-                          suppressHydrationWarning
-                          onClick={() => scrollToElement("core-access")}
-                          className="mt-2 block w-full cursor-pointer text-left sm:mt-3"
-                        >
-                          {captionContent}
-                        </button>
-                      )}
+                          <span className="truncate">{activeSwatch.name}</span>
+                          <span>{garment.category}</span>
+                        </div>
+                      </Link>
                     </div>
                   </article>
                 );
@@ -1045,151 +1470,574 @@ export default function FlagshipCoreClient({ drop }: FlagshipCoreClientProps) {
       </section>
 
       {/* ================================================================= */}
-      {/* SECTION 4 — PURE-WHITE EDITORIAL COMPARISON STRIP                 */}
+      {/* SECTION 3 — MONOCHROME SET BUILDER (OBSIDIAN STUDIO)              */}
       {/* ================================================================= */}
-      <section className="border-t border-zinc-200 bg-[#FFFFFF] py-12 sm:py-24">
+      {selectedSetTop && selectedSetBottom ? (
+        <section
+          id="monochrome-set"
+          className="scroll-mt-24 border-t border-white/15 bg-[#0A0A0A] py-14 text-[#FFFFFF] sm:py-20"
+        >
+          <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+            <div className="grid grid-cols-1 overflow-hidden border border-white/15 bg-[#121215] lg:grid-cols-12">
+              <div className="relative aspect-[4/3] bg-black/20 lg:col-span-5 lg:aspect-auto">
+                <img
+                  src={FLAGSHIP_MEDIA.coreJoggerSet}
+                  alt="Build your KNITX Core monochrome set"
+                  className="h-full w-full object-cover object-center"
+                />
+                {bundleDiscountInr > 0 ? (
+                  <div className="absolute bottom-4 left-4 bg-white px-3 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#0A0A0A]">
+                    SAVE {formatInr(bundleDiscountInr)} ON FULL SET
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="space-y-5 p-6 sm:p-8 lg:col-span-7 lg:p-10">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/60">
+                      COMPLETE-THE-SET STUDIO · CORE PAIRING
+                    </span>
+                    <h2 className="kx-display mt-1.5 text-2xl text-white sm:text-4xl">
+                      BUILD YOUR MONOCHROME SET
+                    </h2>
+                  </div>
+                  <div className="text-right font-mono">
+                    {bundleDiscountInr > 0 ? (
+                      <span className="block text-[10px] text-white/55 line-through">
+                        {formatInr(setGrossInr)}
+                      </span>
+                    ) : null}
+                    <span className="text-2xl font-bold text-white">
+                      {formatInr(setNetInr)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-white/65">
+                      01 · SELECT TOP
+                    </label>
+                    <select
+                      suppressHydrationWarning
+                      value={selectedSetTop._id}
+                      onChange={(e) => setSetTopId(e.target.value)}
+                      className="h-10 w-full border border-white/20 bg-[#0A0A0A] px-3 font-mono text-xs text-white"
+                    >
+                      {topGarments.map((g) => (
+                        <option key={g._id} value={g._id}>
+                          {g.title} ({g.gsmWeight}) — {formatInr(g.priceInr)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-white/65">
+                      02 · SELECT BOTTOM
+                    </label>
+                    <select
+                      suppressHydrationWarning
+                      value={selectedSetBottom._id}
+                      onChange={(e) => setSetBottomId(e.target.value)}
+                      className="h-10 w-full border border-white/20 bg-[#0A0A0A] px-3 font-mono text-xs text-white"
+                    >
+                      {bottomGarments.map((g) => (
+                        <option key={g._id} value={g._id}>
+                          {g.title} ({g.gsmWeight}) — {formatInr(g.priceInr)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-white/65">
+                      03 · MINERAL TONE ({selectedSetColor?.name})
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      {activePalette.map((tone) => {
+                        const active = tone.id === selectedSetColor?.id;
+                        return (
+                          <button
+                            key={tone.id}
+                            type="button"
+                            suppressHydrationWarning
+                            onClick={() => setSetToneId(tone.id)}
+                            aria-label={`Set tone ${tone.name}`}
+                            title={tone.name}
+                            style={{ backgroundColor: tone.hex }}
+                            className={cn(
+                              "h-6 w-6 cursor-pointer rounded-full border border-white/25 transition-transform",
+                              active ? "scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#121215]" : ""
+                            )}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-white/65">
+                      TOP SIZE
+                    </label>
+                    <select
+                      suppressHydrationWarning
+                      value={setTopSize}
+                      onChange={(e) => setSetTopSize(e.target.value)}
+                      className="h-10 w-full border border-white/20 bg-[#0A0A0A] px-3 font-mono text-xs text-white"
+                    >
+                      {selectedSetTop.sizes.map((sz) => (
+                        <option key={sz} value={sz}>
+                          {sz}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-white/65">
+                      BOTTOM SIZE
+                    </label>
+                    <select
+                      suppressHydrationWarning
+                      value={setBottomSize}
+                      onChange={(e) => setSetBottomSize(e.target.value)}
+                      className="h-10 w-full border border-white/20 bg-[#0A0A0A] px-3 font-mono text-xs text-white"
+                    >
+                      {selectedSetBottom.sizes.map((sz) => (
+                        <option key={sz} value={sz}>
+                          {sz}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={handleAddFullSetToBag}
+                    className="kx-btn-primary inline-flex min-h-[48px] cursor-pointer items-center gap-2.5 bg-white px-7 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0A0A0A] transition-opacity hover:opacity-90"
+                  >
+                    <span>
+                      ADD FULL SET TO BAG — {formatInr(setNetInr)}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                  {setNotice ? (
+                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/80">
+                      {setNotice}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* ================================================================= */}
+      {/* SECTION 4 — HOUSE ARCHITECTURE COMPARISON (CORE VS DROPS)         */}
+      {/* ================================================================= */}
+      <section
+        style={{
+          backgroundColor: resolvedPalette.surface,
+          borderColor: resolvedPalette.border,
+          color: resolvedPalette.ink,
+        }}
+        className="border-t py-12 sm:py-20"
+      >
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
           <div className="mb-8 flex flex-col justify-between gap-3 sm:mb-10 sm:flex-row sm:items-end">
             <div>
-              <p className="font-mono text-[10px] tracking-[0.22em] text-[#666666] uppercase">
-                HOUSE ARCHITECTURE · TWO DISTINCT LINES
+              <p
+                style={{ color: resolvedPalette.muted }}
+                className="font-mono text-[10px] font-bold tracking-[0.22em] uppercase"
+              >
+                HOUSE ARCHITECTURE
               </p>
-              <h2 className="mt-2 font-syne text-2xl font-extrabold tracking-[-0.03em] text-[#000000] uppercase sm:text-3xl">
-                KNITX DROPS VS. KNITX CORE
+              <h2 className="kx-display mt-2 text-2xl sm:text-3xl">
+                KNITX CORE VS. KNITX DROPS
               </h2>
             </div>
-            <p className="max-w-md text-xs leading-relaxed text-[#666666] sm:text-right">
-              Designed to live in the same wardrobe — numbered collector
-              statements layered over minimalist mineral staples finished with
-              subtle signature KNITX branding.
-            </p>
           </div>
 
           <div className="grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-2">
-            {/* KNITX DROPS Card */}
-            <div className="flex flex-col justify-between border border-zinc-200 bg-[#FFFFFF] p-5 sm:p-8">
+            <div
+              style={{
+                backgroundColor: resolvedPalette.bg,
+                borderColor: resolvedPalette.border,
+              }}
+              className="kx-card flex flex-col justify-between border p-5 sm:p-8"
+            >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-[#666666] uppercase sm:tracking-[0.18em]">
-                    01 · COLLECTOR ARCHIVE
+                  <span
+                    style={{ color: resolvedPalette.muted }}
+                    className="font-mono text-[10px] font-semibold tracking-[0.16em] uppercase"
+                  >
+                    01 · ESSENTIAL WARDROBE
                   </span>
                   <span
-                    className="px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.12em] text-white uppercase sm:px-2.5 sm:text-[10px] sm:tracking-[0.14em]"
-                    style={{ backgroundColor: accentColor }}
+                    style={{
+                      backgroundColor: resolvedPalette.ink,
+                      color: resolvedPalette.bg,
+                    }}
+                    className="px-2.5 py-0.5 font-mono text-[9px] font-semibold tracking-[0.12em] uppercase"
                   >
-                    CURATED LIMITED RUNS
+                    400–460 GSM
                   </span>
                 </div>
 
-                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-12 sm:items-center sm:gap-5">
-                  <div className="relative aspect-[4/5] overflow-hidden bg-[#F4F4F5] sm:col-span-4">
-                    <Image
-                      src={FLAGSHIP_MEDIA.dropBomberStudio}
-                      alt="KNITX Drops numbered collector garment"
-                      fill
-                      sizes="(max-width: 640px) 100vw, 200px"
-                      className="object-cover"
-                    />
-                  </div>
-                  <div className="sm:col-span-8">
-                    <h3 className="font-syne text-xl font-extrabold tracking-[-0.02em] text-[#000000] uppercase sm:text-2xl">
-                      KNITX DROPS
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-[#666666]">
-                      Bespoke art direction, hand-finished embroidery, and
-                      collector works issued in curated small-batch &amp;
-                      one-of-one quantities with zero restocks.
-                    </p>
-                    <ul className="mt-4 space-y-1.5 font-mono text-[10px] tracking-[0.14em] text-[#000000] uppercase">
-                      <li className="flex items-center gap-2">
-                        <Sparkles className="h-3 w-3 shrink-0 text-[#666666]" />
-                        <span>CURATED SMALL-BATCH &amp; ONE-OF-ONE QUANTITIES</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <Sparkles className="h-3 w-3 shrink-0 text-[#666666]" />
-                        <span>SELECT PUBLIC PREVIEW · ACCOUNT-UNLOCKED PIECES</span>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 border-t border-zinc-200 pt-4 sm:mt-7 sm:pt-5">
-                <Link
-                  href="/drops"
-                  className="inline-flex min-h-[38px] items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-[#000000] uppercase transition-opacity hover:opacity-70"
+                <h3 className="kx-display mt-4 text-xl sm:text-2xl">
+                  KNITX CORE
+                </h3>
+                <p
+                  style={{ color: resolvedPalette.muted }}
+                  className="mt-2 text-sm leading-relaxed"
                 >
-                  <span>ENTER CURRENT DROP</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </div>
-
-            {/* KNITX CORE Card */}
-            <div className="flex flex-col justify-between border border-zinc-200 bg-[#F4F4F5] p-5 sm:p-8">
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-[#666666] uppercase sm:tracking-[0.18em]">
-                    02 · ESSENTIAL WARDROBE
-                  </span>
-                  <span className="bg-[#000000] px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.12em] text-[#FFFFFF] uppercase sm:px-2.5 sm:text-[10px] sm:tracking-[0.14em]">
-                    320–480 GSM ESSENTIALS
-                  </span>
-                </div>
-
-                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-12 sm:items-center sm:gap-5">
-                  <div className="relative aspect-[4/5] overflow-hidden bg-[#FFFFFF] sm:col-span-4">
-                    <Image
-                      src={FLAGSHIP_MEDIA.coreColorwaysStack}
-                      alt="KNITX CORE mineral-dyed heavyweight cotton stack"
-                      fill
-                      sizes="(max-width: 640px) 100vw, 200px"
-                      className="object-cover"
-                    />
-                  </div>
-                  <div className="sm:col-span-8">
-                    <h3 className="font-syne text-xl font-extrabold tracking-[-0.02em] text-[#000000] uppercase sm:text-2xl">
-                      KNITX CORE
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-[#666666]">
-                      Minimalist everyday essentials in curated mineral
-                      colorways, finished with subtle signature KNITX branding
-                      (tonal embroidery &amp; woven labels). Released{" "}
-                      {offsetDays} days after Drop 1 exclusively for our
-                      community.
-                    </p>
-                    <ul className="mt-4 space-y-1.5 font-mono text-[10px] tracking-[0.14em] text-[#000000] uppercase">
-                      <li className="flex items-center gap-2">
-                        <Layers className="h-3 w-3 shrink-0 text-[#666666]" />
-                        <span>
-                          {CORE_COLLECTION_GARMENTS.length} SILHOUETTES ·{" "}
-                          {MINERAL_PALETTE.length} MINERAL COLORWAYS
-                        </span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <Layers className="h-3 w-3 shrink-0 text-[#666666]" />
-                        <span>DROP 01 &amp; COMMUNITY WAITLIST ACCESS</span>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
+                  Heavyweight hoodies, sweatshirts, and joggers across{" "}
+                  {activePalette.length} mineral colors with subtle tonal KNITX
+                  branding.
+                </p>
+                <ul className="mt-4 space-y-1.5 font-mono text-[10px] tracking-[0.14em] uppercase">
+                  <li className="flex items-center gap-2">
+                    <Layers className="h-3 w-3 shrink-0 opacity-60" />
+                    <span>
+                      {coreGarments.length} SILHOUETTES · {activePalette.length}{" "}
+                      COLORWAYS
+                    </span>
+                  </li>
+                  {bundleDiscountInr > 0 ? (
+                    <li className="flex items-center gap-2">
+                      <ShieldCheck className="h-3 w-3 shrink-0 opacity-60" />
+                      <span>
+                        ₹{bundleDiscountInr} COMPLETE-THE-SET BUNDLE SAVINGS
+                      </span>
+                    </li>
+                  ) : null}
+                </ul>
               </div>
 
-              <div className="mt-6 border-t border-zinc-200 pt-4 sm:mt-7 sm:pt-5">
+              <div
+                style={{ borderColor: resolvedPalette.border }}
+                className="mt-6 border-t pt-4"
+              >
                 <button
                   type="button"
                   suppressHydrationWarning
                   onClick={() => scrollToElement("core-studio")}
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-[#000000] uppercase transition-opacity hover:opacity-70"
+                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] uppercase transition-opacity hover:opacity-70"
                 >
                   <span>RETURN TO CORE STUDIO</span>
                   <ArrowUp className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
+
+            <div
+              style={{
+                backgroundColor: resolvedPalette.surface,
+                borderColor: resolvedPalette.border,
+              }}
+              className="kx-card flex flex-col justify-between border p-5 sm:p-8"
+            >
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    style={{ color: resolvedPalette.muted }}
+                    className="font-mono text-[10px] font-semibold tracking-[0.16em] uppercase"
+                  >
+                    02 · COLLECTOR EDITIONS
+                  </span>
+                  <span
+                    className="px-2.5 py-0.5 font-mono text-[9px] font-semibold tracking-[0.12em] uppercase"
+                    style={{
+                      backgroundColor: resolvedPalette.ink,
+                      color: resolvedPalette.bg,
+                    }}
+                  >
+                    INDEPENDENT SCHEDULE
+                  </span>
+                </div>
+
+                <h3 className="kx-display mt-4 text-xl sm:text-2xl">
+                  KNITX DROPS
+                </h3>
+                <p
+                  style={{ color: resolvedPalette.muted }}
+                  className="mt-2 text-sm leading-relaxed"
+                >
+                  Numbered small-batch and one-of-one collector works released on
+                  their own independent drop calendar with zero restocks.
+                </p>
+                <ul className="mt-4 space-y-1.5 font-mono text-[10px] tracking-[0.14em] uppercase">
+                  <li className="flex items-center gap-2">
+                    <Sparkles className="h-3 w-3 shrink-0 opacity-60" />
+                    <span>CURATED SMALL-BATCH &amp; ONE-OF-ONE RUNS</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Sparkles className="h-3 w-3 shrink-0 opacity-60" />
+                    <span>MANAGED INDEPENDENTLY FROM CORE</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div
+                style={{ borderColor: resolvedPalette.border }}
+                className="mt-6 border-t pt-4"
+              >
+                <Link
+                  href="/drops"
+                  className="inline-flex min-h-[38px] items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] uppercase transition-opacity hover:opacity-70"
+                >
+                  <span>EXPLORE DROPS</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </section>
+
+      {/* ================================================================= */}
+      {/* SECTION 5 — REFERENCE-1 FULL-BLEED 50/50 DIPTYCH + OBSIDIAN BAR   */}
+      {/* ================================================================= */}
+      <section className="overflow-x-clip bg-[#0A0A0A] text-[#FFFFFF]">
+        <div className="grid grid-cols-1 md:grid-cols-2">
+          <Link
+            href="/trailer"
+            className="group relative min-h-[340px] overflow-hidden border-b border-white/15 md:min-h-[420px] md:border-r md:border-b-0"
+          >
+            <img
+              src={FLAGSHIP_MEDIA.coreNavyRustDuo}
+              alt="KNITX House Campaign Film"
+              className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/25" />
+            <div className="relative z-10 flex h-full flex-col justify-end p-7 sm:p-10">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-white/75">
+                A24 / EDITORIAL HOUSE FILM
+              </span>
+              <h3 className="kx-display mt-2 text-3xl sm:text-4xl">
+                WATCH CAMPAIGN STUDIO
+              </h3>
+              <span className="mt-4 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white">
+                <Play className="h-3.5 w-3.5" />
+                <span>OPEN FILM STUDIO →</span>
+              </span>
+            </div>
+          </Link>
+
+          <Link
+            href="/drops"
+            className="group relative min-h-[340px] overflow-hidden md:min-h-[420px]"
+          >
+            <img
+              src={FLAGSHIP_MEDIA.coreSweatshirtSand}
+              alt="KNITX Warm Sand Crewneck Study"
+              className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/25" />
+            <div className="relative z-10 flex h-full flex-col justify-end p-7 sm:p-10">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-white/75">
+                SMALL-BATCH COLLECTOR RUNS
+              </span>
+              <h3 className="kx-display mt-2 text-3xl sm:text-4xl">
+                EXPLORE LIMITED DROPS
+              </h3>
+              <span className="mt-4 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white">
+                <span>VIEW DROPS SCHEDULE</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </div>
+          </Link>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/15 bg-[#0A0A0A] px-4 py-4 sm:px-8">
+          <div className="flex items-center gap-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.2em]">
+            <span
+              aria-hidden="true"
+              style={{ backgroundColor: accentColor }}
+              className="h-2 w-2"
+            />
+            <span>KNITX CORE &amp; EDITIONS ARCHIVE</span>
+          </div>
+          <Link
+            href="/archive"
+            className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white underline underline-offset-4 hover:opacity-75"
+          >
+            VIEW ARCHIVE →
+          </Link>
+        </div>
+      </section>
+
+      {/* ================================================================= */}
+      {/* SLIDE-OVER BOXY FIT & GSM SIZE GUIDE DRAWER                       */}
+      {/* ================================================================= */}
+      <AnimatePresence>
+        {fitGuideOpen ? (
+          <div className="fixed inset-0 z-50 flex justify-end">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setFitGuideOpen(false)}
+              className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
+            />
+            <motion.aside
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              style={{
+                backgroundColor: resolvedPalette.bg,
+                color: resolvedPalette.ink,
+                borderColor: resolvedPalette.border,
+              }}
+              className="relative z-10 flex h-full w-full max-w-lg flex-col overflow-y-auto border-l p-6 sm:p-8"
+            >
+              <div
+                style={{ borderColor: resolvedPalette.border }}
+                className="flex items-center justify-between border-b pb-4"
+              >
+                <div>
+                  <span
+                    style={{ color: resolvedPalette.muted }}
+                    className="font-mono text-[10px] uppercase tracking-[0.2em]"
+                  >
+                    GARMENT SPECIFICATIONS
+                  </span>
+                  <h2 className="kx-display mt-1 text-2xl">
+                    BOXY FIT &amp; GSM GUIDE
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() => setFitGuideOpen(false)}
+                  aria-label="Close fit guide"
+                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center border border-current/20"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-6 space-y-6">
+                <div
+                  style={{
+                    backgroundColor: resolvedPalette.surface,
+                    borderColor: resolvedPalette.border,
+                  }}
+                  className="border p-4 font-mono text-[11px] leading-relaxed"
+                >
+                  <p className="font-bold uppercase tracking-[0.14em]">
+                    GSM WEIGHT ARCHITECTURE
+                  </p>
+                  <p
+                    style={{ color: resolvedPalette.muted }}
+                    className="mt-1.5"
+                  >
+                    Hoodies: 460 GSM heavyweight loop-back terry · Sweatshirts:
+                    440 GSM structured fleece · Joggers: 400 GSM straight-leg
+                    french terry. Enzyme-washed &amp; pre-shrunk.
+                  </p>
+                </div>
+
+                <div>
+                  <h3 className="mb-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.16em]">
+                    HOODIES &amp; SWEATSHIRTS (BOXY DROP-SHOULDER)
+                  </h3>
+                  <div
+                    style={{ borderColor: resolvedPalette.border }}
+                    className="overflow-x-auto border"
+                  >
+                    <table className="w-full text-left font-mono text-[11px]">
+                      <thead>
+                        <tr
+                          style={{
+                            backgroundColor: resolvedPalette.surface,
+                            borderColor: resolvedPalette.border,
+                          }}
+                          className="border-b uppercase"
+                        >
+                          <th className="px-3 py-2">SIZE</th>
+                          <th className="px-3 py-2">CHEST</th>
+                          <th className="px-3 py-2">LENGTH</th>
+                          <th className="px-3 py-2">SHOULDER</th>
+                          <th className="px-3 py-2">SLEEVE</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {CORE_TOP_MEASUREMENTS.map((row) => (
+                          <tr
+                            key={row.size}
+                            style={{ borderColor: resolvedPalette.border }}
+                            className="border-b last:border-b-0"
+                          >
+                            <td className="px-3 py-2 font-bold">{row.size}</td>
+                            <td className="px-3 py-2">{row.chest}</td>
+                            <td className="px-3 py-2">{row.length}</td>
+                            <td className="px-3 py-2">{row.shoulder}</td>
+                            <td className="px-3 py-2">{row.sleeve}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="mb-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.16em]">
+                    JOGGERS (RELAXED STRAIGHT FIT)
+                  </h3>
+                  <div
+                    style={{ borderColor: resolvedPalette.border }}
+                    className="overflow-x-auto border"
+                  >
+                    <table className="w-full text-left font-mono text-[11px]">
+                      <thead>
+                        <tr
+                          style={{
+                            backgroundColor: resolvedPalette.surface,
+                            borderColor: resolvedPalette.border,
+                          }}
+                          className="border-b uppercase"
+                        >
+                          <th className="px-3 py-2">SIZE</th>
+                          <th className="px-3 py-2">WAIST</th>
+                          <th className="px-3 py-2">HIP</th>
+                          <th className="px-3 py-2">RISE</th>
+                          <th className="px-3 py-2">INSEAM</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {CORE_JOGGER_MEASUREMENTS.map((row) => (
+                          <tr
+                            key={row.size}
+                            style={{ borderColor: resolvedPalette.border }}
+                            className="border-b last:border-b-0"
+                          >
+                            <td className="px-3 py-2 font-bold">{row.size}</td>
+                            <td className="px-3 py-2">{row.waist}</td>
+                            <td className="px-3 py-2">{row.hip}</td>
+                            <td className="px-3 py-2">{row.rise}</td>
+                            <td className="px-3 py-2">{row.inseam}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </motion.aside>
+          </div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

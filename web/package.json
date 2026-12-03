@@ -32,5 +32,12 @@
     "eslint-config-next": "15.5.7",
     "tailwindcss": "^4.0.15",
     "typescript": "^5.8.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@firebase/util",
+      "esbuild",
+      "sharp"
+    ]
   }
 }

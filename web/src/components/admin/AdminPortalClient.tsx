@@ -10,6 +10,8 @@ import {
   Download,
   Eye,
   EyeOff,
+  Gift,
+  Globe,
   Layers,
   LayoutDashboard,
   Lock,
@@ -28,11 +30,17 @@ import {
   Vote,
   X,
 } from "lucide-react";
-import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import {
-  CORE_COLLECTION_GARMENTS,
+  applyThemeVisualsToDocument,
+  useStorefrontConfig,
+} from "@/context/StorefrontConfigContext";
+import ThemesTab from "@/components/admin/tabs/ThemesTab";
+import PagesComingSoonTab from "@/components/admin/tabs/PagesComingSoonTab";
+import CoreCatalogTab from "@/components/admin/tabs/CoreCatalogTab";
+import OffersGamesTab from "@/components/admin/tabs/OffersGamesTab";
+import {
   DEFAULT_STOREFRONT_CONFIG,
-  computeCoreLaunchDate,
+  resolveThemeVisuals,
   type CoreAccessMode,
   type StoreDropPhase,
   type StorefrontConfig,
@@ -57,9 +65,12 @@ const DEFAULT_PREVIEW_PASSCODE = "KNITX-ADMIN";
 
 type AdminTab =
   | "overview"
+  | "themes"
+  | "pages"
+  | "core"
+  | "offers"
   | "customizer"
   | "catalog"
-  | "core"
   | "waitlist"
   | "vote"
   | "orders";
@@ -166,20 +177,11 @@ interface ToastMessage {
 }
 
 const ACCENT_PRESETS = [
-  { name: "Signal Red", hex: "#E11D2E" },
+  { name: "Obsidian Ink", hex: "#111113" },
   { name: "Jet Black", hex: "#000000" },
   { name: "Electric Cobalt", hex: "#1A4BFF" },
   { name: "Hunter Green", hex: "#143628" },
   { name: "Couture Garnet", hex: "#8C1D18" },
-] as const;
-
-const MINERAL_COLORWAYS = [
-  { id: "chalk-bone", name: "Chalk Bone", hex: "#F2EFE9", borderHex: "#D4D0C8" },
-  { id: "warm-sand", name: "Warm Sand", hex: "#C8BFA8" },
-  { id: "mineral-slate", name: "Mineral Slate", hex: "#6E7378" },
-  { id: "deep-espresso", name: "Deep Espresso", hex: "#332924" },
-  { id: "washed-obsidian", name: "Washed Obsidian", hex: "#161618" },
-  { id: "sage-stone", name: "Sage Stone", hex: "#6D7469" },
 ] as const;
 
 const IMAGE_PRESETS = [
@@ -373,8 +375,9 @@ function formatShortDate(iso: string, mounted: boolean): string {
 }
 
 function isoToDatetimeLocal(iso: string): string {
+  if (!iso || !iso.trim()) return "";
   const parsed = Date.parse(iso);
-  if (!Number.isFinite(parsed)) return "2026-12-01T14:30";
+  if (!Number.isFinite(parsed)) return "";
   const d = new Date(parsed);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
@@ -383,7 +386,7 @@ function isoToDatetimeLocal(iso: string): string {
 }
 
 function datetimeLocalToIso(value: string, fallbackIso: string): string {
-  if (!value) return fallbackIso;
+  if (!value || !value.trim()) return "";
   const parsed = Date.parse(value);
   if (!Number.isFinite(parsed)) return fallbackIso;
   return new Date(parsed).toISOString();
@@ -456,8 +459,13 @@ const EMPTY_GARMENT_FORM: GarmentFormState = {
 };
 
 export default function AdminPortalClient() {
-  const { config, saving: configSaving, updateConfig, resetConfig } =
-    useStorefrontConfig();
+  const {
+    config,
+    resolvedVisuals,
+    saving: configSaving,
+    updateConfig,
+    resetConfig,
+  } = useStorefrontConfig();
 
   const [mounted, setMounted] = useState(false);
   const [adminCode, setAdminCode] = useState("");
@@ -508,18 +516,6 @@ export default function AdminPortalClient() {
   const [garmentForm, setGarmentForm] =
     useState<GarmentFormState>(EMPTY_GARMENT_FORM);
 
-  // Core Wardrobe interactive swatch selection per garment
-  const [selectedCoreSwatches, setSelectedCoreSwatches] = useState<
-    Record<string, string>
-  >(() => {
-    const initial: Record<string, string> = {};
-    for (const g of CORE_COLLECTION_GARMENTS) {
-      initial[g._id] = g.defaultSwatchId;
-    }
-    return initial;
-  });
-  const [activeMineralFilter, setActiveMineralFilter] = useState<string>("all");
-
   // Waitlist filters
   const [waitlistQuery, setWaitlistQuery] = useState("");
   const [waitlistFilter, setWaitlistFilter] = useState<
@@ -550,6 +546,25 @@ export default function AdminPortalClient() {
       setDraft(config);
     }
   }, [config, draftDirty]);
+
+  // Immediately sync live theme DNA CSS vars + data-kx-* attributes when editing presets/custom theme
+  useEffect(() => {
+    if (typeof document === "undefined" || !authenticated) return;
+    const previewVisuals = resolveThemeVisuals(
+      draft.theme,
+      draft.coreStore.collections
+    );
+    applyThemeVisualsToDocument(previewVisuals);
+
+    return () => {
+      applyThemeVisualsToDocument(resolvedVisuals);
+    };
+  }, [
+    authenticated,
+    draft.theme,
+    draft.coreStore.collections,
+    resolvedVisuals,
+  ]);
 
   const fetchOverview = useCallback(
     async (code: string, isSignIn = false): Promise<boolean> => {
@@ -1315,23 +1330,6 @@ export default function AdminPortalClient() {
     return orders.filter((o) => o.status === orderStageFilter);
   }, [orders, orderStageFilter]);
 
-  const filteredCoreGarments = useMemo(() => {
-    if (activeMineralFilter === "all") return CORE_COLLECTION_GARMENTS;
-    return CORE_COLLECTION_GARMENTS.filter((g) =>
-      g.swatches.some((s) => s.id === activeMineralFilter)
-    );
-  }, [activeMineralFilter]);
-
-  const computedCoreUnlockIso = useMemo(
-    () =>
-      computeCoreLaunchDate(
-        draft.dropLaunchDate,
-        draft.coreLaunchOffsetDays,
-        draft.coreLaunchDateOverride
-      ),
-    [draft.dropLaunchDate, draft.coreLaunchOffsetDays, draft.coreLaunchDateOverride]
-  );
-
   const navItems: Array<{
     id: AdminTab;
     label: string;
@@ -1346,9 +1344,34 @@ export default function AdminPortalClient() {
       icon: LayoutDashboard,
     },
     {
+      id: "themes",
+      label: "Themes & Studio",
+      subtitle: "Seasonal presets, custom CSS palette, ambient & Campaign Studio",
+      icon: Palette,
+    },
+    {
+      id: "pages",
+      label: "Pages & Gates",
+      subtitle: "Site-wide & per-page Coming Soon gates, nav order & home focus",
+      icon: Globe,
+    },
+    {
+      id: "core",
+      label: "Core Catalog",
+      subtitle: "8-color palette, Hero collection cards & Complete-the-Set bundle",
+      icon: Shirt,
+      badge: draft.coreStore.palette.filter((c) => c.active).length,
+    },
+    {
+      id: "offers",
+      label: "Offers & Leads",
+      subtitle: "Promo bar, optional offer mini-game, reward tiers & leads CSV",
+      icon: Gift,
+    },
+    {
       id: "customizer",
       label: "Customizer",
-      subtitle: "Live storefront studio, typography, accent & drop rules",
+      subtitle: "Brand wordmark, hero copy, grid columns & drop rules",
       icon: Sliders,
     },
     {
@@ -1357,14 +1380,6 @@ export default function AdminPortalClient() {
       subtitle: "Active drop campaign, inventory stock & mystery veils",
       icon: Package,
       badge: products.length,
-    },
-    {
-      id: "core",
-      label: "Core Wardrobe",
-      subtitle:
-        "Minimalist mineral-colorway essentials with subtle signature KNITX branding",
-      icon: Shirt,
-      badge: CORE_COLLECTION_GARMENTS.length,
     },
     {
       id: "waitlist",
@@ -1428,7 +1443,7 @@ export default function AdminPortalClient() {
                 <span
                   className="w-2 h-2 rounded-full"
                   style={{
-                    backgroundColor: mounted ? config.accentColor : "#E11D2E",
+                    backgroundColor: mounted ? config.accentColor : "#111113",
                   }}
                 />
               </div>
@@ -1673,6 +1688,18 @@ export default function AdminPortalClient() {
             </div>
 
             <button
+              id="kx-admin-save-btn"
+              type="button"
+              onClick={() => void handlePublishConfig()}
+              disabled={configSaving}
+              suppressHydrationWarning
+              className="h-8 px-3 bg-[#000000] text-[#FFFFFF] hover:bg-[#1E1E1E] rounded-[2px] inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>{configSaving ? "SAVING..." : "SAVE CONFIG"}</span>
+            </button>
+
+            <button
               type="button"
               onClick={() => void fetchOverview(adminCode, false)}
               disabled={refreshing}
@@ -1734,6 +1761,22 @@ export default function AdminPortalClient() {
 
         {/* Main Content Canvas */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1520px] w-full mx-auto">
+          {activeTab === "themes" && (
+            <ThemesTab draft={draft} patchDraft={patchDraft} />
+          )}
+
+          {activeTab === "pages" && (
+            <PagesComingSoonTab draft={draft} patchDraft={patchDraft} />
+          )}
+
+          {activeTab === "offers" && (
+            <OffersGamesTab
+              draft={draft}
+              adminCode={adminCode}
+              patchDraft={patchDraft}
+            />
+          )}
+
           {/* ================================================================ */}
           {/* TAB 1: OVERVIEW                                                  */}
           {/* ================================================================ */}
@@ -2071,10 +2114,11 @@ export default function AdminPortalClient() {
                       </div>
                       <div className="py-3 flex items-center justify-between">
                         <span className="text-[#666666]">
-                          Core Unlock Date
+                          Core Wardrobe Status
                         </span>
                         <span className="font-mono text-[12px] tabular-nums">
-                          {formatShortDate(computedCoreUnlockIso, mounted)}
+                          {draft.coreStore.enabled ? "LIVE STANDALONE" : "DISABLED"} ·{" "}
+                          {draft.coreStore.palette.filter((c) => c.active).length} COLORS
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between">
@@ -2323,7 +2367,7 @@ export default function AdminPortalClient() {
                           value={
                             /^#[0-9A-Fa-f]{6}$/.test(draft.accentColor)
                               ? draft.accentColor
-                              : "#E11D2E"
+                              : "#111113"
                           }
                           onChange={(e) =>
                             patchDraft("accentColor", e.target.value.toUpperCase())
@@ -2337,7 +2381,7 @@ export default function AdminPortalClient() {
                           onChange={(e) =>
                             patchDraft("accentColor", e.target.value)
                           }
-                          placeholder="#E11D2E"
+                          placeholder="#111113"
                           suppressHydrationWarning
                           className="w-40 h-10 px-3 bg-[#F8F8F9] border border-[#E5E5E7] rounded-[2px] font-mono text-[12px] uppercase focus:outline-none focus:border-[#000000] focus:bg-[#FFFFFF]"
                         />
@@ -2583,29 +2627,72 @@ export default function AdminPortalClient() {
                           suppressHydrationWarning
                           className="w-full h-10 px-3 bg-[#F8F8F9] border border-[#E5E5E7] rounded-[2px] font-mono text-[12px] focus:outline-none focus:border-[#000000] focus:bg-[#FFFFFF]"
                         />
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            suppressHydrationWarning
+                            onClick={() => patchDraft("dropLaunchDate", "")}
+                            className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2.5 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-[#000000] hover:border-[#000000]"
+                          >
+                            Clear Date
+                          </button>
+                          <button
+                            type="button"
+                            suppressHydrationWarning
+                            onClick={() =>
+                              patchDraft(
+                                "dropLaunchDate",
+                                new Date(
+                                  Date.now() + 3 * 86400 * 1000
+                                ).toISOString()
+                              )
+                            }
+                            className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2.5 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-[#000000] hover:border-[#000000]"
+                          >
+                            +3 Days
+                          </button>
+                          <button
+                            type="button"
+                            suppressHydrationWarning
+                            onClick={() =>
+                              patchDraft(
+                                "dropLaunchDate",
+                                new Date(
+                                  Date.now() + 7 * 86400 * 1000
+                                ).toISOString()
+                              )
+                            }
+                            className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2.5 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-[#000000] hover:border-[#000000]"
+                          >
+                            +7 Days
+                          </button>
+                        </div>
                       </div>
 
                       <div>
                         <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#666666] mb-1.5">
-                          CORE LAUNCH OFFSET (DAYS POST-DROP)
+                          CORE BUNDLE SAVINGS (INR)
                         </label>
                         <div className="flex items-center gap-2.5">
                           <input
                             type="number"
-                            min={1}
-                            max={90}
-                            value={draft.coreLaunchOffsetDays}
+                            min={0}
+                            max={25000}
+                            value={draft.coreStore.bundleDiscountInr}
                             onChange={(e) =>
-                              patchDraft(
-                                "coreLaunchOffsetDays",
-                                Math.max(1, Math.min(90, Number(e.target.value) || 14))
-                              )
+                              patchDraft("coreStore", {
+                                ...draft.coreStore,
+                                bundleDiscountInr: Math.max(
+                                  0,
+                                  Math.min(25000, Number(e.target.value) || 0)
+                                ),
+                              })
                             }
                             suppressHydrationWarning
-                            className="w-24 h-10 px-3 bg-[#F8F8F9] border border-[#E5E5E7] rounded-[2px] font-mono text-[13px] tabular-nums focus:outline-none focus:border-[#000000] focus:bg-[#FFFFFF]"
+                            className="w-28 h-10 px-3 bg-[#F8F8F9] border border-[#E5E5E7] rounded-[2px] font-mono text-[13px] tabular-nums focus:outline-none focus:border-[#000000] focus:bg-[#FFFFFF]"
                           />
                           <span className="font-mono text-[11px] text-[#666666]">
-                            Opens {formatShortDate(computedCoreUnlockIso, mounted)}
+                            Hoodie / Sweatshirt + Jogger set
                           </span>
                         </div>
                       </div>
@@ -2935,18 +3022,21 @@ export default function AdminPortalClient() {
                               {draft.coreTitle}
                             </div>
                             <div className="font-mono text-[9px] text-[#666666] truncate">
-                              Opens {formatShortDate(computedCoreUnlockIso, mounted)} ·{" "}
+                              Standalone ·{" "}
                               {formatCoreAccessModeLabel(draft.coreAccessMode)}
                             </div>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
-                            {MINERAL_COLORWAYS.map((c) => (
-                              <span
-                                key={c.id}
-                                className="w-3 h-3 rounded-full border border-black/15"
-                                style={{ backgroundColor: c.hex }}
-                              />
-                            ))}
+                            {draft.coreStore.palette
+                              .filter((c) => c.active)
+                              .slice(0, 8)
+                              .map((c) => (
+                                <span
+                                  key={c.id}
+                                  className="w-3 h-3 rounded-full border border-black/15"
+                                  style={{ backgroundColor: c.hex }}
+                                />
+                              ))}
                           </div>
                         </div>
                       )}
@@ -3261,284 +3351,10 @@ export default function AdminPortalClient() {
           )}
 
           {/* ================================================================ */}
-          {/* TAB 4: CORE WARDROBE                                             */}
+          {/* TAB 4: CORE CATALOG (MODULAR TAB)                                */}
           {/* ================================================================ */}
           {activeTab === "core" && (
-            <div className="space-y-6">
-              {/* Core Policy Controls */}
-              <div className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-5 space-y-5">
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2.5 mb-1">
-                      <h2 className="font-syne text-[16px] font-extrabold uppercase tracking-tight">
-                        {draft.coreTitle || "KNITX CORE"} · RELEASE POLICY
-                      </h2>
-                      <span className="font-mono text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 bg-[#F8F8F9] border border-[#E5E5E7] rounded-[2px]">
-                        6 SILHOUETTES · 6 MINERAL TONES
-                      </span>
-                    </div>
-                    <p className="text-[12px] text-[#666666]">
-                      Minimalist mineral-colorway essentials with subtle
-                      signature KNITX branding. Unlocks automatically{" "}
-                      {draft.coreLaunchOffsetDays} days after{" "}
-                      {draft.activeDropNumber} (
-                      {formatShortDate(computedCoreUnlockIso, mounted)}).
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => void handlePublishConfig()}
-                    disabled={configSaving}
-                    suppressHydrationWarning
-                    className="h-10 px-5 bg-[#000000] text-[#FFFFFF] hover:bg-[#1E1E1E] rounded-[2px] font-mono text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    {configSaving ? "SAVING..." : "SAVE CORE POLICY"}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-4 border-t border-[#E5E5E7]">
-                  <div className="lg:col-span-2">
-                    <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#666666] mb-2">
-                      CORE ACCESS MODE
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      {(
-                        [
-                          {
-                            id: "community",
-                            label: "DROP 1 & COMMUNITY ACCOUNTS",
-                            sub: "Waitlist & Drop 1 accounts",
-                          },
-                          {
-                            id: "open",
-                            label: "OPEN",
-                            sub: "Direct public checkout",
-                          },
-                          {
-                            id: "locked",
-                            label: "ADMITTED DROP ACCOUNTS ONLY",
-                            sub: "Auto-unlocked upon account sign-in",
-                          },
-                        ] as const
-                      ).map((mode) => {
-                        const active = draft.coreAccessMode === mode.id;
-                        return (
-                          <button
-                            key={mode.id}
-                            type="button"
-                            onClick={() => patchDraft("coreAccessMode", mode.id)}
-                            suppressHydrationWarning
-                            className={`p-3 border rounded-[2px] text-left transition-colors cursor-pointer ${
-                              active
-                                ? "bg-[#000000] text-[#FFFFFF] border-[#000000]"
-                                : "bg-[#F8F8F9] text-[#000000] border-[#E5E5E7] hover:border-[#000000]"
-                            }`}
-                          >
-                            <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em]">
-                              {mode.label}
-                            </div>
-                            <div
-                              className={`text-[11px] mt-0.5 ${
-                                active ? "text-white/75" : "text-[#666666]"
-                              }`}
-                            >
-                              {mode.sub}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#666666] mb-2">
-                      LAUNCH OFFSET (DAYS AFTER DROP 1)
-                    </label>
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="number"
-                        min={1}
-                        max={90}
-                        value={draft.coreLaunchOffsetDays}
-                        onChange={(e) =>
-                          patchDraft(
-                            "coreLaunchOffsetDays",
-                            Math.max(1, Math.min(90, Number(e.target.value) || 14))
-                          )
-                        }
-                        suppressHydrationWarning
-                        className="w-24 h-11 px-3 bg-[#F8F8F9] border border-[#E5E5E7] rounded-[2px] font-mono text-[14px] font-semibold tabular-nums focus:outline-none focus:border-[#000000] focus:bg-[#FFFFFF]"
-                      />
-                      <div className="text-[12px] text-[#666666] leading-snug">
-                        Default 14 days (2 weeks). Computed unlock:{" "}
-                        <span className="font-mono text-[#000000]">
-                          {formatShortDate(computedCoreUnlockIso, mounted)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Mineral Colorways Directory */}
-              <div className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                  <div>
-                    <h3 className="font-syne text-[13px] font-extrabold uppercase tracking-tight">
-                      CURATED MINERAL COLORWAYS
-                    </h3>
-                    <p className="text-[12px] text-[#666666]">
-                      Click any pigment bath to filter Core silhouettes
-                    </p>
-                  </div>
-                  {activeMineralFilter !== "all" && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveMineralFilter("all")}
-                      suppressHydrationWarning
-                      className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#000000] underline cursor-pointer"
-                    >
-                      SHOW ALL 6 SILHOUETTES
-                    </button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                  {MINERAL_COLORWAYS.map((tone) => {
-                    const active = activeMineralFilter === tone.id;
-                    const count = CORE_COLLECTION_GARMENTS.filter((g) =>
-                      g.swatches.some((s) => s.id === tone.id)
-                    ).length;
-                    return (
-                      <button
-                        key={tone.id}
-                        type="button"
-                        onClick={() =>
-                          setActiveMineralFilter(active ? "all" : tone.id)
-                        }
-                        suppressHydrationWarning
-                        className={`p-3 border rounded-[2px] text-left transition-all cursor-pointer ${
-                          active
-                            ? "border-[#000000] bg-[#F8F8F9]"
-                            : "border-[#E5E5E7] bg-[#FFFFFF] hover:border-[#000000]"
-                        }`}
-                      >
-                        <div
-                          className="w-full h-8 rounded-[2px] mb-2 border"
-                          style={{
-                            backgroundColor: tone.hex,
-                            borderColor:
-                              "borderHex" in tone ? tone.borderHex : "rgba(0,0,0,0.08)",
-                          }}
-                        />
-                        <div className="text-[12px] font-semibold text-[#000000] truncate">
-                          {tone.name}
-                        </div>
-                        <div className="flex items-center justify-between font-mono text-[10px] text-[#666666] mt-0.5">
-                          <span>{tone.hex}</span>
-                          <span>{count} pcs</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 6 Heavyweight Branded Core Silhouettes Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                {filteredCoreGarments.map((garment) => {
-                  const chosenId =
-                    selectedCoreSwatches[garment._id] || garment.defaultSwatchId;
-                  const activeSwatch =
-                    garment.swatches.find((s) => s.id === chosenId) ||
-                    garment.swatches[0];
-
-                  return (
-                    <div
-                      key={garment._id}
-                      className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] overflow-hidden flex flex-col"
-                    >
-                      <div className="relative aspect-[4/3] bg-[#F8F8F9] border-b border-[#E5E5E7] overflow-hidden">
-                        <img
-                          src={activeSwatch.imageUrl}
-                          alt={`${garment.title} in ${activeSwatch.name}`}
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                          <span className="px-2 py-0.5 bg-[#000000] text-[#FFFFFF] font-mono text-[10px] font-semibold uppercase tracking-[0.12em] rounded-[2px]">
-                            {garment.gsmWeight}
-                          </span>
-                          <span className="px-2 py-0.5 bg-[#FFFFFF]/95 text-[#000000] border border-[#E5E5E7] font-mono text-[10px] uppercase tracking-[0.12em] rounded-[2px]">
-                            {garment.category}
-                          </span>
-                        </div>
-                        <span className="absolute bottom-3 right-3 px-2 py-0.5 bg-[#FFFFFF]/95 border border-[#E5E5E7] font-mono text-[10px] uppercase tracking-[0.1em] text-[#000000] rounded-[2px]">
-                          {activeSwatch.name}
-                        </span>
-                      </div>
-
-                      <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                        <div>
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <span className="font-mono text-[11px] text-[#666666]">
-                              {garment.serialCode}
-                            </span>
-                            <span className="font-mono text-[14px] font-semibold tabular-nums text-[#000000]">
-                              {formatInr(garment.priceInr)}
-                            </span>
-                          </div>
-                          <h3 className="font-syne text-[14px] font-extrabold uppercase tracking-tight text-[#000000] mb-1">
-                            {garment.title}
-                          </h3>
-                          <p className="text-[12px] text-[#666666] mb-3">
-                            {garment.fit}
-                          </p>
-                          <div className="text-[11px] font-mono text-[#666666] bg-[#F8F8F9] border border-[#E5E5E7] px-2.5 py-1.5 rounded-[2px]">
-                            {garment.fabric}
-                          </div>
-                        </div>
-
-                        <div className="pt-3 border-t border-[#E5E5E7] flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-1.5">
-                            {garment.swatches.map((sw) => {
-                              const isSelected = sw.id === activeSwatch.id;
-                              return (
-                                <button
-                                  key={sw.id}
-                                  type="button"
-                                  onClick={() =>
-                                    setSelectedCoreSwatches((prev) => ({
-                                      ...prev,
-                                      [garment._id]: sw.id,
-                                    }))
-                                  }
-                                  title={sw.name}
-                                  suppressHydrationWarning
-                                  className={`w-5 h-5 rounded-full border transition-transform cursor-pointer ${
-                                    isSelected
-                                      ? "ring-2 ring-[#000000] ring-offset-1 scale-105"
-                                      : "hover:scale-105"
-                                  }`}
-                                  style={{
-                                    backgroundColor: sw.hex,
-                                    borderColor:
-                                      sw.borderHex || "rgba(0,0,0,0.18)",
-                                  }}
-                                />
-                              );
-                            })}
-                          </div>
-                          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#666666]">
-                            {garment.productionDays}D LEAD
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <CoreCatalogTab draft={draft} patchDraft={patchDraft} />
           )}
 
           {/* ================================================================ */}

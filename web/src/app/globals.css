@@ -40,26 +40,49 @@
 
 :root {
   color-scheme: light;
+  --kx-bg: #FFFFFF;
+  --kx-surface: #F4F4F5;
+  --kx-ink: #0A0A0A;
+  --kx-muted: #666666;
+  --kx-accent: #E11D2E;
+  --kx-accent-fg: #FFFFFF;
+  --kx-border: #E5E5E7;
+  --kx-badge-bg: #0A0A0A;
+  --kx-grad-from: #FFFFFF;
+  --kx-grad-to: #F4F4F5;
+  --kx-radius: 0px;
+  --kx-card-shadow: none;
+  --kx-btn-shadow: none;
+  --kx-font-display: var(--font-anton), "Anton", Impact, sans-serif;
+  --kx-font-body: var(--font-space-grotesk), "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --kx-tracking-display: -0.02em;
+  --kx-display-scale: 1;
+  --kx-card-aspect: 4 / 5;
+  --kx-border-width: 1px;
+  --kx-hero-scrim: 0.48;
+  --kx-texture-opacity: 0.35;
+  --kx-announcement-bg: #0A0A0A;
+  --kx-announcement-ink: #FFFFFF;
 }
 
 html {
   scroll-behavior: smooth;
-  background-color: #FFFFFF;
-  color: #0A0A0A;
+  background-color: var(--kx-bg, #FFFFFF);
+  color: var(--kx-ink, #0A0A0A);
   overflow-x: clip;
 }
 
 body {
-  background-color: #FFFFFF;
-  color: #0A0A0A;
-  font-family: var(--font-sans);
+  background-color: var(--kx-bg, #FFFFFF);
+  color: var(--kx-ink, #0A0A0A);
+  font-family: var(--kx-font-body, var(--font-sans));
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 ::selection {
-  background-color: #FF4500;
+  background-color: #0A0A0A;
   color: #FFFFFF;
 }
 
@@ -69,15 +92,15 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #F7F6F2;
+  background: var(--kx-surface, #F4F4F5);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #0A0A0A;
+  background: var(--kx-ink, #0A0A0A);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #FF4500;
+  background: var(--kx-accent, #E11D2E);
 }
 
 /* Kinetic Tape Marquee */
@@ -134,7 +157,7 @@ body {
 }
 
 .stamp-shadow-orange {
-  box-shadow: 4px 4px 0px #FF4500;
+  box-shadow: 4px 4px 0px #111113;
 }
 
 /* Thermal Ticket Zig-Zag Perforation */
@@ -158,4 +181,259 @@ body {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Seasonal & Festive Ambient Theme Animations */
+@keyframes kx-snow-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.8;
+  }
+  88% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate3d(24px, 108vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes kx-sparkle-pulse {
+  0%,
+  100% {
+    transform: scale(0.45) rotate(0deg);
+    opacity: 0.15;
+  }
+  50% {
+    transform: scale(1.15) rotate(45deg);
+    opacity: 0.85;
+  }
+}
+
+@keyframes kx-holi-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -22px, 0) scale(1.08);
+  }
+}
+
+.kx-ambient-snow {
+  animation: kx-snow-fall linear infinite;
+}
+
+.kx-ambient-sparkle {
+  animation: kx-sparkle-pulse ease-in-out infinite;
+}
+
+.kx-ambient-holi {
+  animation: kx-holi-float ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kx-ambient-snow,
+  .kx-ambient-sparkle,
+  .kx-ambient-holi {
+    animation: none !important;
+  }
+}
+
+/* ========================================================================= */
+/* SPRINT 3 — HYPER-CUSTOMIZABLE THEME DNA ENGINE (.kx-*)                    */
+/* ========================================================================= */
+
+.kx-display {
+  font-family: var(--kx-font-display, var(--font-anton), "Anton", Impact, sans-serif);
+  letter-spacing: var(--kx-tracking-display, -0.02em);
+}
+
+html[data-kx-heading-case="uppercase"] .kx-display {
+  text-transform: uppercase;
+}
+
+html[data-kx-heading-case="normal"] .kx-display {
+  text-transform: none;
+}
+
+html[data-kx-scale="compact"] .kx-display-hero {
+  font-size: clamp(2.15rem, 5.2vw, 4.35rem);
+}
+
+html[data-kx-scale="editorial"] .kx-display-hero {
+  font-size: clamp(2.55rem, 6.2vw, 5.5rem);
+}
+
+html[data-kx-scale="monumental"] .kx-display-hero {
+  font-size: clamp(3rem, 7.6vw, 6.85rem);
+}
+
+html[data-kx-typo="brutalist"] .kx-display {
+  font-weight: 800;
+}
+
+html[data-kx-typo="editorial"] .kx-display {
+  font-style: italic;
+  font-weight: 400;
+}
+
+html[data-kx-typo="cyber"] .kx-display {
+  font-weight: 700;
+}
+
+html[data-kx-typo="luxury_minimal"] .kx-display {
+  font-weight: 600;
+}
+
+.kx-surface-texture {
+  background-color: var(--kx-bg, #FFFFFF);
+}
+
+html[data-kx-texture="grain"] .kx-surface-texture {
+  background-image:
+    radial-gradient(color-mix(in srgb, var(--kx-ink, #0A0A0A) calc(var(--kx-texture-opacity, 0.35) * 14%), transparent) 1px, transparent 0),
+    radial-gradient(color-mix(in srgb, var(--kx-ink, #0A0A0A) calc(var(--kx-texture-opacity, 0.35) * 9%), transparent) 1px, transparent 0);
+  background-size: 16px 16px, 24px 24px;
+  background-position: 0 0, 8px 12px;
+}
+
+html[data-kx-texture="draft_grid"] .kx-surface-texture {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--kx-ink, #0A0A0A) calc(var(--kx-texture-opacity, 0.35) * 12%), transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--kx-ink, #0A0A0A) calc(var(--kx-texture-opacity, 0.35) * 12%), transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+html[data-kx-texture="dot_matrix"] .kx-surface-texture {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--kx-ink, #0A0A0A) calc(var(--kx-texture-opacity, 0.35) * 28%), transparent) 1.25px,
+    transparent 1.25px
+  );
+  background-size: 20px 20px;
+}
+
+html[data-kx-texture="radial_glow"] .kx-surface-texture {
+  background-image:
+    radial-gradient(circle at 18% 15%, color-mix(in srgb, var(--kx-accent, #111113) calc(var(--kx-texture-opacity, 0.35) * 32%), transparent), transparent 48%),
+    radial-gradient(circle at 84% 72%, color-mix(in srgb, var(--kx-grad-to, #E7E5E0) calc(var(--kx-texture-opacity, 0.35) * 70%), transparent), transparent 55%),
+    linear-gradient(160deg, var(--kx-grad-from, var(--kx-bg)), var(--kx-bg));
+}
+
+html[data-kx-texture="mesh_gradient"] .kx-surface-texture {
+  background-image:
+    radial-gradient(at 10% 10%, color-mix(in srgb, var(--kx-accent, #111113) calc(var(--kx-texture-opacity, 0.35) * 36%), transparent) 0px, transparent 50%),
+    radial-gradient(at 90% 18%, color-mix(in srgb, var(--kx-grad-from, #F5F4F0) calc(var(--kx-texture-opacity, 0.35) * 85%), transparent) 0px, transparent 52%),
+    radial-gradient(at 45% 88%, color-mix(in srgb, var(--kx-grad-to, #E7E5E0) calc(var(--kx-texture-opacity, 0.35) * 85%), transparent) 0px, transparent 55%);
+}
+
+.kx-card {
+  border-radius: var(--kx-radius, 0px);
+  border-width: var(--kx-border-width, 1px);
+  box-shadow: var(--kx-card-shadow, none);
+  border-color: var(--kx-border, #E5E5E7);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.kx-card-media {
+  aspect-ratio: var(--kx-card-aspect, 4 / 5);
+}
+
+html[data-kx-card="glass_frosted"] .kx-card {
+  background-color: color-mix(in srgb, var(--kx-surface, #F4F4F5) 72%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+html[data-kx-card="brutalist_stamp"] .kx-card {
+  border-width: max(var(--kx-border-width, 1px), 1.5px);
+  border-color: var(--kx-ink, #0A0A0A);
+}
+
+html[data-kx-card="elevated_editorial"] .kx-card:hover {
+  transform: translateY(-2px);
+}
+
+.kx-btn-primary {
+  border-radius: var(--kx-radius, 0px);
+  box-shadow: var(--kx-btn-shadow, none);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+html[data-kx-button="outline"] .kx-btn-primary {
+  background-color: transparent !important;
+  color: var(--kx-ink, #0A0A0A) !important;
+  border: var(--kx-border-width, 1.5px) solid var(--kx-ink, #0A0A0A) !important;
+}
+
+html[data-kx-button="glow"] .kx-btn-primary {
+  box-shadow: 0 0 22px color-mix(in srgb, var(--kx-accent, #111113) 45%, transparent);
+}
+
+html[data-kx-button="brutalist_shadow"] .kx-btn-primary {
+  border: 1.5px solid var(--kx-ink, #0A0A0A);
+  box-shadow: 4px 4px 0px var(--kx-accent, #111113);
+}
+
+.kx-hero-treatment {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+
+html[data-kx-hero="cinematic_vignette"] .kx-hero-treatment {
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, calc(0.45 + var(--kx-hero-scrim, 0.48) * 0.6)) 0%,
+    rgba(0, 0, 0, calc(var(--kx-hero-scrim, 0.48) * 0.48)) 48%,
+    rgba(0, 0, 0, calc(var(--kx-hero-scrim, 0.48) * 0.72)) 100%
+  );
+}
+
+html[data-kx-hero="accent_duotone"] .kx-hero-treatment {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--kx-accent, #111113) 34%, transparent), rgba(0, 0, 0, calc(var(--kx-hero-scrim, 0.48) * 0.95))),
+    linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent 60%);
+  mix-blend-mode: multiply;
+}
+
+html[data-kx-hero="spotlight_beam"] .kx-hero-treatment {
+  background:
+    radial-gradient(ellipse at 65% 25%, color-mix(in srgb, var(--kx-accent, #111113) 26%, transparent) 0%, rgba(0, 0, 0, calc(0.32 + var(--kx-hero-scrim, 0.48) * 0.65)) 68%),
+    linear-gradient(to top, rgba(0, 0, 0, 0.86), transparent 55%);
+}
+
+html[data-kx-hero="scanline_noir"] .kx-hero-treatment {
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.035) 0px,
+      rgba(255, 255, 255, 0.035) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(to top, rgba(0, 0, 0, calc(0.45 + var(--kx-hero-scrim, 0.48) * 0.7)), rgba(0, 0, 0, calc(var(--kx-hero-scrim, 0.48) * 0.55)));
+}
+
+html[data-kx-hero="festive_frame"] .kx-hero-treatment {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--kx-accent, #111113) 65%, transparent),
+    inset 0 0 0 12px rgba(0, 0, 0, 0.22);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.84), rgba(0, 0, 0, 0.16) 55%, rgba(0, 0, 0, calc(var(--kx-hero-scrim, 0.48) * 0.7)));
+}
+
+html[data-kx-motion="editorial_slow"] .kx-card,
+html[data-kx-motion="editorial_slow"] .kx-btn-primary {
+  transition-duration: 0.48s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-kx-motion="reduced"] *,
+html[data-kx-motion="reduced"] *::before,
+html[data-kx-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
 }

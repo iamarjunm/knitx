@@ -45,7 +45,8 @@ export default function FlagshipArchiveClient({
 
   const accent =
     mounted && config.accentColor ? config.accentColor : "#E11D2E";
-  const coreOffsetDays = mounted ? config.coreLaunchOffsetDays : 14;
+  const activeColorCount =
+    (config.coreStore?.palette || []).filter((c) => c.active).length || 8;
   const activeDropNumber =
     mounted && config.activeDropNumber
       ? config.activeDropNumber
@@ -61,10 +62,9 @@ export default function FlagshipArchiveClient({
       buildFlagshipTimeline(
         activeDropNumber,
         cleanDropTitle,
-        candidateCount,
-        coreOffsetDays
+        candidateCount
       ),
-    [activeDropNumber, cleanDropTitle, candidateCount, coreOffsetDays]
+    [activeDropNumber, cleanDropTitle, candidateCount]
   );
 
   const revealedPieces = useMemo(
@@ -140,10 +140,10 @@ export default function FlagshipArchiveClient({
                 </div>
                 <div className="flex items-baseline justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4">
                   <span className="shrink-0 font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase sm:tracking-[0.18em]">
-                    CORE WINDOW
+                    CORE STATUS
                   </span>
                   <span className="text-right font-mono text-[11px] font-semibold tracking-[0.14em] text-[var(--flagship-accent)] uppercase">
-                    +{coreOffsetDays} DAYS POST-DROP
+                    OPEN STANDALONE
                   </span>
                 </div>
               </div>
@@ -384,7 +384,7 @@ export default function FlagshipArchiveClient({
                     TIER 03 · ESSENTIAL WARDROBE
                   </span>
                   <span className="border border-black/15 bg-[#FFFFFF] px-2.5 py-1 font-mono text-[10px] tracking-[0.16em] text-[#000000] uppercase">
-                    +{coreOffsetDays} DAYS
+                    LIVE STANDALONE
                   </span>
                 </div>
 
@@ -393,14 +393,13 @@ export default function FlagshipArchiveClient({
                 </h3>
 
                 <p className="mt-3 border-b border-black/10 pb-6 font-mono text-[11px] tracking-[0.14em] text-[#666666] uppercase">
-                  06 HEAVYWEIGHT SILHOUETTES · ₹1,850 – ₹3,900
+                  {activeColorCount} MINERAL COLORS · 400–460 GSM
                 </p>
 
                 <p className="mt-6 font-sans text-sm leading-relaxed text-[#666666]">
-                  Minimalist everyday essentials in curated mineral colorways,
-                  finished with subtle signature KNITX branding (tonal
-                  embroidery &amp; woven labels). Opens {coreOffsetDays} days
-                  after the active drop for community waitlist members.
+                  Heavyweight hoodies, sweatshirts, and joggers in{" "}
+                  {activeColorCount} mineral tones with subtle signature KNITX
+                  branding, open independently of Drop schedules.
                 </p>
               </div>
 

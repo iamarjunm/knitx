@@ -14,7 +14,9 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import { useVault } from "@/context/VaultContext";
+import { calculateBundleDiscount } from "@/lib/core-catalog";
 import { cn, formatInr, formatTimer } from "@/lib/utils";
 import type { OrderReceipt, ProductTier } from "@/lib/types";
 
@@ -95,6 +97,7 @@ export default function VaultBagDrawer() {
   const pathname = usePathname();
   const releaseHref = pathname.startsWith("/core") ? "/core" : "/drops";
   const { user } = useAuth();
+  const { config } = useStorefrontConfig();
   const {
     cart,
     cartOpen,
@@ -114,10 +117,76 @@ export default function VaultBagDrawer() {
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [pincode, setPincode] = useState("");
+  const [promoInput, setPromoInput] = useState("");
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    label: string;
+    promoDiscountInr: number;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [processingStage, setProcessingStage] = useState<
     null | "initializing" | "authorizing" | "verifying"
   >(null);
+
+  const bundleDiscountInr = calculateBundleDiscount(
+    cart.map((item) => ({
+      title: item.product.title,
+      priceInr: item.product.priceInr,
+      quantity: item.quantity,
+    })),
+    config.coreStore?.bundleDiscountInr ?? 500
+  );
+  const promoDiscountInr = appliedPromo?.promoDiscountInr ?? 0;
+  const finalTotalInr = Math.max(
+    0,
+    cartTotalInr - bundleDiscountInr - promoDiscountInr
+  );
+
+  const handleApplyPromo = async () => {
+    setPromoError(null);
+    const trimmed = promoInput.trim();
+    if (!trimmed) {
+      setPromoError("Enter a promo or reward code.");
+      return;
+    }
+
+    setPromoLoading(true);
+    try {
+      const res = await fetch("/api/offers/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: trimmed,
+          items: cart,
+          subtotalInr: cartTotalInr,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        valid?: boolean;
+        code?: string;
+        label?: string;
+        promoDiscountInr?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.valid || !data.code) {
+        setAppliedPromo(null);
+        setPromoError(data.error || "Invalid or expired promo code.");
+        return;
+      }
+      setAppliedPromo({
+        code: data.code,
+        label: data.label || data.code,
+        promoDiscountInr: Number(data.promoDiscountInr) || 0,
+      });
+    } catch {
+      setPromoError("Unable to validate promo code right now.");
+    } finally {
+      setPromoLoading(false);
+    }
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -183,6 +252,7 @@ export default function VaultBagDrawer() {
           items: cart,
           customerName: fullName.trim(),
           customerEmail,
+          ...(appliedPromo?.code ? { promoCode: appliedPromo.code } : {}),
         }),
       });
 
@@ -478,6 +548,7 @@ export default function VaultBagDrawer() {
                                 </span>
                                 <button
                                   type="button"
+                                  suppressHydrationWarning
                                   onClick={() =>
                                     removeFromCart(item.product._id, item.size)
                                   }
@@ -598,21 +669,98 @@ export default function VaultBagDrawer() {
                       )}
                     </div>
 
+                    {/* Promo / Reward Code Input */}
+                    <div className="mt-6 border-t border-hairline pt-4">
+                      <div className="flex gap-2">
+                        <input
+                          id="kx-bag-promo-input"
+                          type="text"
+                          suppressHydrationWarning
+                          value={promoInput}
+                          onChange={(e) => {
+                            setPromoInput(e.target.value);
+                            if (promoError) setPromoError(null);
+                          }}
+                          placeholder="Promo or reward code"
+                          aria-label="Promo or reward code"
+                          className="h-10 flex-1 border border-hairline bg-paper/50 px-3 font-mono text-xs uppercase text-ink placeholder:font-sans placeholder:normal-case placeholder:text-muted/60 focus:border-ink focus:bg-surface focus:outline-none"
+                        />
+                        <button
+                          id="kx-bag-promo-apply"
+                          type="button"
+                          suppressHydrationWarning
+                          disabled={promoLoading}
+                          onClick={() => void handleApplyPromo()}
+                          className="h-10 cursor-pointer border border-ink bg-ink px-4 font-mono text-[10px] font-semibold tracking-[0.16em] text-paper uppercase transition-opacity hover:opacity-85 disabled:opacity-50"
+                        >
+                          {promoLoading ? "..." : "APPLY"}
+                        </button>
+                      </div>
+                      {promoError ? (
+                        <p className="mt-2 font-mono text-[10px] text-vermilion">
+                          {promoError}
+                        </p>
+                      ) : null}
+                      {appliedPromo ? (
+                        <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-emerald-700 uppercase">
+                          <span>
+                            {appliedPromo.code} APPLIED ({appliedPromo.label})
+                          </span>
+                          <button
+                            type="button"
+                            suppressHydrationWarning
+                            onClick={() => {
+                              setAppliedPromo(null);
+                              setPromoInput("");
+                            }}
+                            className="cursor-pointer underline"
+                          >
+                            REMOVE
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+
                     {/* Totals & Razorpay CTA */}
-                    <div className="mt-7 border-t border-hairline pt-5">
+                    <div className="mt-5 border-t border-hairline pt-5">
                       <div className="space-y-2 text-xs">
                         <div className="flex justify-between text-muted">
-                          <span>Sample-First Cut &amp; Sew</span>
-                          <span className="text-ink">Included</span>
+                          <span>Subtotal</span>
+                          <span className="font-mono text-ink">
+                            {formatInr(cartTotalInr)}
+                          </span>
                         </div>
                         <div className="flex justify-between text-muted">
                           <span>Insured Courier (Pan-India)</span>
                           <span className="text-ink">Complimentary</span>
                         </div>
+                        {bundleDiscountInr > 0 || promoDiscountInr > 0 ? (
+                          <div
+                            id="kx-bag-discount-row"
+                            className="space-y-1 border-t border-hairline pt-2 text-emerald-700"
+                          >
+                            {bundleDiscountInr > 0 ? (
+                              <div className="flex justify-between font-medium">
+                                <span>Complete-the-Set Bundle</span>
+                                <span className="font-mono">
+                                  −{formatInr(bundleDiscountInr)}
+                                </span>
+                              </div>
+                            ) : null}
+                            {promoDiscountInr > 0 && appliedPromo ? (
+                              <div className="flex justify-between font-medium">
+                                <span>Promo ({appliedPromo.code})</span>
+                                <span className="font-mono">
+                                  −{formatInr(promoDiscountInr)}
+                                </span>
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
                         <div className="flex items-baseline justify-between border-t border-hairline pt-3 text-sm font-medium text-ink">
                           <span>Total</span>
                           <span className="font-mono text-base font-medium">
-                            {formatInr(cartTotalInr)}
+                            {formatInr(finalTotalInr)}
                           </span>
                         </div>
                       </div>
@@ -623,7 +771,7 @@ export default function VaultBagDrawer() {
                         disabled={Boolean(processingStage)}
                         className="mt-5 flex w-full cursor-pointer items-center justify-center rounded-full bg-[#8E1C1C] py-4 font-sans text-xs font-semibold tracking-[0.16em] text-white uppercase transition-colors hover:bg-[#111110] disabled:opacity-50"
                       >
-                        Complete Order — {formatInr(cartTotalInr)}
+                        Complete Order — {formatInr(finalTotalInr)}
                       </button>
 
                       <p className="mt-3 text-center font-mono text-[10px] tracking-[0.12em] text-[#6A655D] uppercase">
@@ -680,6 +828,7 @@ export default function VaultBagDrawer() {
                     )}
                     <button
                       type="button"
+                      suppressHydrationWarning
                       onClick={() => setRecentOrder(null)}
                       aria-label="Close certificate"
                       className="cursor-pointer text-muted transition-colors hover:text-ink"
@@ -785,6 +934,7 @@ export default function VaultBagDrawer() {
                 <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                   <button
                     type="button"
+                    suppressHydrationWarning
                     onClick={() => window.print()}
                     className="flex flex-1 cursor-pointer items-center justify-center gap-2 border border-hairline bg-surface py-3 text-xs font-medium tracking-[0.12em] text-ink uppercase transition-colors hover:border-ink"
                   >
@@ -793,6 +943,7 @@ export default function VaultBagDrawer() {
                   </button>
                   <button
                     type="button"
+                    suppressHydrationWarning
                     onClick={() => setRecentOrder(null)}
                     className="flex-1 cursor-pointer bg-ink py-3 text-xs font-medium tracking-[0.12em] text-paper uppercase transition-opacity hover:opacity-88"
                   >
