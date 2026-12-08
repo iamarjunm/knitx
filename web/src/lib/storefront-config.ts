@@ -239,7 +239,23 @@ export type HomeSectionType =
   | "waitlist"
   | "community_diptych"
   | "offer_game"
-  | "editorial_banner";
+  | "editorial_banner"
+  | "fabric_manifesto"
+  | "lookbook_marquee"
+  | "campaign_film"
+  | "manifesto_ticker"
+  | "founder_quote"
+  | "membership_perks"
+  | "drops_coming_soon"
+  | "core_spotlight_grid"
+  | "archive_preview"
+  | "split_campaign_feature"
+  | "social_proof_press"
+  | "edition_vault_ticker"
+  | "kinetic_runway_deck"
+  | "atelier_dissection"
+  | "craft_before_after"
+  | "live_fabric_loom";
 
 export interface HomeSectionItem {
   id: string;
@@ -305,6 +321,7 @@ export interface CoreSwatch {
   hex: string;
   borderHex?: string;
   imageUrl: string;
+  hasDedicatedPhoto?: boolean;
 }
 
 export interface CoreGarment {
@@ -344,6 +361,9 @@ export interface CoreStoreConfig {
   collections: CoreCollection[];
   garments?: CoreGarment[];
   bundleDiscountInr: number;
+  setBuilderEnabled: boolean;
+  setBuilderTitle: string;
+  setBuilderSubtitle: string;
 }
 
 export type OfferGameType =
@@ -916,7 +936,7 @@ export const DEFAULT_CORE_COLLECTIONS: CoreCollection[] = [
     id: "monochrome-sets",
     slug: "monochrome-sets",
     title: "MONOCHROME SETS",
-    shortTagline: "Matched top and jogger sets across 8 mineral tones.",
+    shortTagline: "Matched top and jogger sets across curated mineral tones.",
     badge: "04 · SETS",
     coverImageUrl: "/images/v13-core-navy-rust-duo.jpg",
     categories: ["Hoodie", "Sweatshirt", "Jogger", "Crewneck", "Trouser"],
@@ -930,12 +950,15 @@ export const DEFAULT_CORE_STORE_CONFIG: CoreStoreConfig = {
   enabled: true,
   title: "KNITX CORE",
   subtitle:
-    "Heavyweight 400–460 GSM hoodies, sweatshirts, and joggers in 8 mineral tones with subtle signature KNITX branding.",
+    "Heavyweight 400–460 GSM hoodies, sweatshirts, and joggers in curated mineral colorways with subtle signature KNITX branding.",
   accessMode: "open",
   palette: DEFAULT_CORE_PALETTE,
   categories: ["Hoodie", "Sweatshirt", "Jogger"],
   collections: DEFAULT_CORE_COLLECTIONS,
   bundleDiscountInr: 0,
+  setBuilderEnabled: true,
+  setBuilderTitle: "BUILD YOUR MONOCHROME SET",
+  setBuilderSubtitle: "COMPLETE-THE-SET STUDIO · CORE PAIRING",
 };
 
 export const HOME_SECTION_CATALOG: ReadonlyArray<{
@@ -959,7 +982,7 @@ export const HOME_SECTION_CATALOG: ReadonlyArray<{
   {
     type: "core",
     defaultLabel: "KNITX Core",
-    description: "Compact Core wardrobe showcase with 8 mineral tones & collage.",
+    description: "Compact Core wardrobe showcase with garment-dyed mineral tones & collage.",
     repeatable: false,
   },
   {
@@ -992,6 +1015,110 @@ export const HOME_SECTION_CATALOG: ReadonlyArray<{
     description: "Custom headline, subline, and CTA editorial statement strip.",
     repeatable: true,
   },
+  {
+    type: "fabric_manifesto",
+    defaultLabel: "Textile & GSM Spec Bar",
+    description: "400–460 GSM heavyweight fabric architecture & dye-lot specs",
+    repeatable: false,
+  },
+  {
+    type: "lookbook_marquee",
+    defaultLabel: "Editorial Lookbook Strip",
+    description: "4-frame campaign photography strip linking Core & Drops",
+    repeatable: false,
+  },
+  {
+    type: "campaign_film",
+    defaultLabel: "Campaign Film Teaser",
+    description: "Widescreen House Film preview linking into /trailer",
+    repeatable: false,
+  },
+  {
+    type: "manifesto_ticker",
+    defaultLabel: "Studio Manifesto Ticker",
+    description: "High-contrast architectural spec ribbon across the page",
+    repeatable: false,
+  },
+  {
+    type: "founder_quote",
+    defaultLabel: "House Manifesto Quote",
+    description: "Minimalist editorial pull-quote interlude (editable copy)",
+    repeatable: false,
+  },
+  {
+    type: "membership_perks",
+    defaultLabel: "Collector & Core Standards",
+    description: "3-column architectural breakdown of house standards",
+    repeatable: false,
+  },
+  {
+    type: "drops_coming_soon",
+    defaultLabel: "Drops Coming Soon Showcase",
+    description:
+      "Classified dark runway teaser for upcoming Drops with conditional countdown & waitlist CTA",
+    repeatable: false,
+  },
+  {
+    type: "core_spotlight_grid",
+    defaultLabel: "Core Best-Sellers Spotlight",
+    description: "3-piece direct shoppable KNITX Core showcase cards",
+    repeatable: false,
+  },
+  {
+    type: "archive_preview",
+    defaultLabel: "Editions Archive Timeline",
+    description:
+      "Horizontal roadmap of Editions, Core, Community Ballot & Residency",
+    repeatable: false,
+  },
+  {
+    type: "split_campaign_feature",
+    defaultLabel: "50/50 Editorial Campaign Feature",
+    description: "Split lookbook photo + editable headline, body & CTA",
+    repeatable: true,
+  },
+  {
+    type: "social_proof_press",
+    defaultLabel: "House Craft Metrics Strip",
+    description:
+      "4-column heavyweight GSM, zero-deadstock & India craft ledger",
+    repeatable: false,
+  },
+  {
+    type: "edition_vault_ticker",
+    defaultLabel: "Dual Kinetic Runway Ticker",
+    description:
+      "Counter-scrolling monumental display typography & atelier serial wall",
+    repeatable: false,
+  },
+  {
+    type: "kinetic_runway_deck",
+    defaultLabel: "Expanding Runway Curtain",
+    description:
+      "5-panel hover-expanding editorial fashion accordion lookbook",
+    repeatable: false,
+  },
+  {
+    type: "atelier_dissection",
+    defaultLabel: "Garment X-Ray Anatomy Studio",
+    description:
+      "Interactive 5-pin garment dissection inspector with live GSM comparator",
+    repeatable: false,
+  },
+  {
+    type: "craft_before_after",
+    defaultLabel: "Drops vs Core Split Curtain",
+    description:
+      "Interactive draggable before/after comparator between Drops & Core worlds",
+    repeatable: false,
+  },
+  {
+    type: "live_fabric_loom",
+    defaultLabel: "3D Collector Pass Studio",
+    description:
+      "Interactive 3D-tilt brushed obsidian collector pass with live name engraving",
+    repeatable: false,
+  },
 ];
 
 export const DEFAULT_HOME_SECTIONS: HomeSectionItem[] = [
@@ -1003,39 +1130,161 @@ export const DEFAULT_HOME_SECTIONS: HomeSectionItem[] = [
     order: 0,
   },
   {
+    id: "home-edition-vault-ticker",
+    type: "edition_vault_ticker",
+    label: "Dual Kinetic Runway Ticker",
+    enabled: true,
+    order: 1,
+  },
+  {
     id: "home-drops",
     type: "drops",
     label: "Edition 01 Drops",
     enabled: true,
-    order: 1,
+    order: 2,
+  },
+  {
+    id: "home-kinetic-runway-deck",
+    type: "kinetic_runway_deck",
+    label: "Expanding Runway Curtain",
+    enabled: true,
+    order: 3,
   },
   {
     id: "home-core",
     type: "core",
     label: "KNITX Core",
     enabled: true,
-    order: 2,
+    order: 4,
+  },
+  {
+    id: "home-atelier-dissection",
+    type: "atelier_dissection",
+    label: "Garment X-Ray Anatomy Studio",
+    enabled: true,
+    order: 5,
   },
   {
     id: "home-atelier",
     type: "atelier",
     label: "Sunlit Atelier",
     enabled: true,
-    order: 3,
+    order: 6,
   },
   {
     id: "home-waitlist",
     type: "waitlist",
     label: "Community Waitlist",
     enabled: true,
-    order: 4,
+    order: 7,
   },
   {
     id: "home-community-diptych",
     type: "community_diptych",
     label: "Vote / Submit Diptych",
     enabled: true,
-    order: 5,
+    order: 8,
+  },
+  {
+    id: "home-craft-before-after",
+    type: "craft_before_after",
+    label: "Drops vs Core Split Curtain",
+    enabled: false,
+    order: 9,
+  },
+  {
+    id: "home-live-fabric-loom",
+    type: "live_fabric_loom",
+    label: "3D Collector Pass Studio",
+    enabled: false,
+    order: 10,
+  },
+  {
+    id: "home-drops-coming-soon",
+    type: "drops_coming_soon",
+    label: "Drops Coming Soon Showcase",
+    enabled: false,
+    order: 11,
+  },
+  {
+    id: "home-core-spotlight-grid",
+    type: "core_spotlight_grid",
+    label: "Core Best-Sellers Spotlight",
+    enabled: false,
+    order: 12,
+  },
+  {
+    id: "home-fabric-manifesto",
+    type: "fabric_manifesto",
+    label: "Textile & GSM Spec Bar",
+    enabled: false,
+    order: 13,
+  },
+  {
+    id: "home-lookbook-marquee",
+    type: "lookbook_marquee",
+    label: "Editorial Lookbook Strip",
+    enabled: false,
+    order: 14,
+  },
+  {
+    id: "home-campaign-film",
+    type: "campaign_film",
+    label: "Campaign Film Teaser",
+    enabled: false,
+    order: 15,
+  },
+  {
+    id: "home-manifesto-ticker",
+    type: "manifesto_ticker",
+    label: "Studio Manifesto Ticker",
+    enabled: false,
+    order: 16,
+  },
+  {
+    id: "home-founder-quote",
+    type: "founder_quote",
+    label: "House Manifesto Quote",
+    enabled: false,
+    order: 17,
+    customTitle: "WEIGHT YOU FEEL BEFORE YOU READ THE LABEL.",
+    customSubtitle:
+      "Heavyweight combed Indian terry and strictly numbered editions — cut only when claimed.",
+  },
+  {
+    id: "home-membership-perks",
+    type: "membership_perks",
+    label: "Collector & Core Standards",
+    enabled: false,
+    order: 18,
+  },
+  {
+    id: "home-offer-game",
+    type: "offer_game",
+    label: "Interactive Offer Mini-Game",
+    enabled: false,
+    order: 19,
+  },
+  {
+    id: "home-archive-preview",
+    type: "archive_preview",
+    label: "Editions Archive Timeline",
+    enabled: false,
+    order: 20,
+  },
+  {
+    id: "home-split-campaign-feature",
+    type: "split_campaign_feature",
+    label: "50/50 Editorial Campaign Feature",
+    enabled: false,
+    order: 21,
+  },
+  {
+    id: "home-social-proof-press",
+    type: "social_proof_press",
+    label: "House Craft Metrics Strip",
+    enabled: false,
+    order: 22,
   },
 ];
 
@@ -1109,7 +1358,7 @@ export const DEFAULT_SITE_ACCESS: SiteAccessConfig = {
       eyebrow: "KNITX CORE · 400–460 GSM",
       headline: "HEAVYWEIGHT ESSENTIALS",
       subline:
-        "Hoodies, sweatshirts, and joggers in 8 mineral colorways.",
+        "Hoodies, sweatshirts, and joggers in curated mineral colorways.",
       navBadge: "LIVE",
       showEmailSignup: true,
       showOfferWidget: false,
@@ -2112,6 +2361,22 @@ const VALID_HOME_SECTION_TYPES: readonly HomeSectionType[] = [
   "community_diptych",
   "offer_game",
   "editorial_banner",
+  "fabric_manifesto",
+  "lookbook_marquee",
+  "campaign_film",
+  "manifesto_ticker",
+  "founder_quote",
+  "membership_perks",
+  "drops_coming_soon",
+  "core_spotlight_grid",
+  "archive_preview",
+  "split_campaign_feature",
+  "social_proof_press",
+  "edition_vault_ticker",
+  "kinetic_runway_deck",
+  "atelier_dissection",
+  "craft_before_after",
+  "live_fabric_loom",
 ];
 
 const VALID_PRODUCT_CARD_DESIGNS: readonly ProductCardDesign[] = [
@@ -2193,7 +2458,7 @@ export function mergeSiteAccessConfig(
   if (Array.isArray(rec.homeSections)) {
     const seenIds = new Set<string>();
     const parsed: HomeSectionItem[] = [];
-    for (let i = 0; i < rec.homeSections.length && parsed.length < 24; i += 1) {
+    for (let i = 0; i < rec.homeSections.length && parsed.length < 36; i += 1) {
       const item = rec.homeSections[i];
       if (!isRecord(item)) continue;
       if (
@@ -2332,6 +2597,9 @@ export function mergeCoreStoreConfig(
                 s.imageUrl,
                 "/images/v12-core-hoodie-slate.jpg"
               ),
+              ...(typeof s.hasDedicatedPhoto === "boolean"
+                ? { hasDedicatedPhoto: s.hasDedicatedPhoto }
+                : {}),
             }))
           : [];
         return {
@@ -2379,6 +2647,15 @@ export function mergeCoreStoreConfig(
       base.bundleDiscountInr,
       0,
       25000
+    ),
+    setBuilderEnabled: asBoolean(
+      rec.setBuilderEnabled,
+      base.setBuilderEnabled
+    ),
+    setBuilderTitle: asString(rec.setBuilderTitle, base.setBuilderTitle),
+    setBuilderSubtitle: asString(
+      rec.setBuilderSubtitle,
+      base.setBuilderSubtitle
     ),
   };
 }

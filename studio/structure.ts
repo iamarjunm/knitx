@@ -100,6 +100,20 @@ export const structure: StructureResolver = (S) =>
             ]),
         ),
 
+      // 3b. Core Wardrobe
+      S.listItem()
+        .title('Core Wardrobe')
+        .icon(CubeIcon)
+        .schemaType('coreGarment')
+        .child(
+          S.documentTypeList('coreGarment')
+            .title('KNITX Core Wardrobe')
+            .defaultOrdering([
+              {field: 'order', direction: 'asc'},
+              {field: 'serialCode', direction: 'asc'},
+            ]),
+        ),
+
       S.divider(),
 
       // 4. Waitlist Queue

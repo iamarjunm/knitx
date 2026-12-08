@@ -45,6 +45,15 @@ const GATE_STATUS_OPTIONS: Array<{ value: GateStatus; label: string }> = [
   { value: "hidden", label: "Hidden" },
 ];
 
+const INTERACTIVE_SECTION_TYPES = new Set<HomeSectionType>([
+  "edition_vault_ticker",
+  "kinetic_runway_deck",
+  "atelier_dissection",
+  "craft_before_after",
+  "live_fabric_loom",
+  "offer_game",
+]);
+
 function futureIsoDays(days: number): string {
   return new Date(Date.now() + days * 86400 * 1000).toISOString();
 }
@@ -214,7 +223,34 @@ export default function PagesComingSoonTab({
             customCtaLabel: "EXPLORE CORE",
             customCtaHref: "/core",
           }
-        : {}),
+        : type === "founder_quote"
+          ? {
+              customTitle: "WEIGHT YOU FEEL BEFORE YOU READ THE LABEL.",
+              customSubtitle:
+                "Heavyweight combed Indian terry and strictly numbered editions — cut only when claimed.",
+            }
+          : type === "manifesto_ticker"
+            ? {
+                customTitle:
+                  "CRAFTED IN INDIA · 400–460 GSM HEAVYWEIGHT · ZERO DEADSTOCK · CURATED COLORWAYS · NUMBERED EDITIONS",
+              }
+            : type === "drops_coming_soon"
+              ? {
+                  customTitle: "MONSOON CONCRETE",
+                  customSubtitle:
+                    "Limited small-batch and one-of-one experimental capsules remain sealed until the release window opens.",
+                  customCtaLabel: "VIEW DROP STATUS",
+                  customCtaHref: "/drops",
+                }
+              : type === "split_campaign_feature"
+                ? {
+                    customTitle: "ARCHITECTURAL WEIGHT FOR EVERYDAY ROTATION",
+                    customSubtitle:
+                      "Milled in heavyweight 400–460 GSM combed French terry, garment-dyed in small batches, and finished with subtle woven branding.",
+                    customCtaLabel: "EXPLORE CORE",
+                    customCtaHref: "/core",
+                  }
+                : {}),
     };
     setHomeSections([...homeSections, newItem]);
   };
@@ -224,6 +260,9 @@ export default function PagesComingSoonTab({
       DEFAULT_HOME_SECTIONS.map((item, idx) => ({ ...item, order: idx }))
     );
   };
+
+  const enabledCount = homeSections.filter((s) => s.enabled).length;
+  const hiddenCount = Math.max(0, homeSections.length - enabledCount);
 
   const missingBuiltinCatalog = HOME_SECTION_CATALOG.filter(
     (entry) =>
@@ -312,10 +351,12 @@ export default function PagesComingSoonTab({
             <LayoutTemplate className="h-4 w-4 text-[#000000]" />
             <div>
               <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
-                HOMEPAGE SECTION BUILDER ({homeSections.length} SECTIONS)
+                HOMEPAGE SECTION BUILDER ({enabledCount} ACTIVE ·{" "}
+                {hiddenCount} HIDDEN)
               </h2>
               <p className="text-[12px] text-[#666666]">
-                Reorder, show/hide, subtract, or add editorial banners on /.
+                Reorder, enable/hide, subtract, or add editorial components on
+                /.
               </p>
             </div>
           </div>
@@ -342,11 +383,21 @@ export default function PagesComingSoonTab({
               <div
                 key={section.id}
                 data-section-id={section.id}
-                className="space-y-3 rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] p-3.5"
+                className={`space-y-3 rounded-[2px] border p-3.5 transition-colors ${
+                  section.enabled
+                    ? "border-[#E5E5E7] bg-[#F8F8F9]"
+                    : "border-dashed border-[#D4D4D8] bg-[#F3F3F5]/70 opacity-85"
+                }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center bg-[#0A0A0A] font-mono text-[10px] font-bold text-white">
+                    <span
+                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center font-mono text-[10px] font-bold ${
+                        section.enabled
+                          ? "bg-[#0A0A0A] text-white"
+                          : "border border-[#D4D4D8] bg-white text-[#666666]"
+                      }`}
+                    >
                       {String(idx + 1).padStart(2, "0")}
                     </span>
                     <div className="min-w-0">
@@ -357,6 +408,16 @@ export default function PagesComingSoonTab({
                         <span className="rounded-[2px] border border-[#E5E5E7] bg-white px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#666666]">
                           {section.type}
                         </span>
+                        {INTERACTIVE_SECTION_TYPES.has(section.type) ? (
+                          <span className="rounded-[2px] bg-[#0A0A0A] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-white">
+                            INTERACTIVE
+                          </span>
+                        ) : null}
+                        {!section.enabled ? (
+                          <span className="rounded-[2px] bg-[#E5E5E7] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#52525B]">
+                            HIDDEN BY DEFAULT
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                   </div>
@@ -386,10 +447,10 @@ export default function PagesComingSoonTab({
                       type="button"
                       suppressHydrationWarning
                       onClick={() => handleToggleHomeSection(section.id)}
-                      className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 font-mono text-[10px] font-semibold uppercase ${
+                      className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 font-mono text-[10px] font-semibold uppercase transition-colors ${
                         section.enabled
                           ? "border-[#0A0A0A] bg-[#0A0A0A] text-white"
-                          : "border-[#E5E5E7] bg-white text-[#666666]"
+                          : "border-[#0A0A0A] bg-white font-bold text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white"
                       }`}
                     >
                       {section.enabled ? (
@@ -397,7 +458,9 @@ export default function PagesComingSoonTab({
                       ) : (
                         <EyeOff className="h-3 w-3" />
                       )}
-                      <span>{section.enabled ? "SHOWN" : "HIDDEN"}</span>
+                      <span>
+                        {section.enabled ? "SHOWN" : "HIDDEN — ENABLE"}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -420,7 +483,9 @@ export default function PagesComingSoonTab({
                   </p>
                 ) : null}
 
-                {section.type === "editorial_banner" ? (
+                {section.type === "editorial_banner" ||
+                section.type === "drops_coming_soon" ||
+                section.type === "split_campaign_feature" ? (
                   <div className="grid grid-cols-1 gap-2.5 border-t border-[#E5E5E7] pt-3 sm:grid-cols-2">
                     <input
                       type="text"
@@ -431,7 +496,11 @@ export default function PagesComingSoonTab({
                           customTitle: e.target.value,
                         })
                       }
-                      placeholder="Banner Headline"
+                      placeholder={
+                        section.type === "editorial_banner"
+                          ? "Banner Headline"
+                          : "Section Headline"
+                      }
                       className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-syne text-[12px] font-bold uppercase"
                     />
                     <input
@@ -443,7 +512,11 @@ export default function PagesComingSoonTab({
                           customSubtitle: e.target.value,
                         })
                       }
-                      placeholder="Banner Subtitle"
+                      placeholder={
+                        section.type === "editorial_banner"
+                          ? "Banner Subtitle"
+                          : "Section Subtitle"
+                      }
                       className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-3 text-[12px]"
                     />
                     <input
@@ -469,6 +542,85 @@ export default function PagesComingSoonTab({
                       }
                       placeholder="CTA Route (e.g. /core)"
                       className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-mono text-[11px]"
+                    />
+                  </div>
+                ) : null}
+
+                {section.type === "founder_quote" ? (
+                  <div className="grid grid-cols-1 gap-2.5 border-t border-[#E5E5E7] pt-3 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={section.customTitle || ""}
+                      onChange={(e) =>
+                        handleUpdateHomeSection(section.id, {
+                          customTitle: e.target.value,
+                        })
+                      }
+                      placeholder="Quote Headline"
+                      className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-syne text-[12px] font-bold uppercase"
+                    />
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={section.customSubtitle || ""}
+                      onChange={(e) =>
+                        handleUpdateHomeSection(section.id, {
+                          customSubtitle: e.target.value,
+                        })
+                      }
+                      placeholder="Quote Subline / Attribution"
+                      className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-3 text-[12px]"
+                    />
+                  </div>
+                ) : null}
+
+                {section.type === "manifesto_ticker" ? (
+                  <div className="border-t border-[#E5E5E7] pt-3">
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={section.customTitle || ""}
+                      onChange={(e) =>
+                        handleUpdateHomeSection(section.id, {
+                          customTitle: e.target.value,
+                        })
+                      }
+                      placeholder="Ticker Ribbon Text (e.g. CRAFTED IN INDIA · 400–460 GSM...)"
+                      className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-mono text-[11px] uppercase"
+                    />
+                  </div>
+                ) : null}
+
+                {section.type === "edition_vault_ticker" ||
+                section.type === "kinetic_runway_deck" ||
+                section.type === "atelier_dissection" ||
+                section.type === "craft_before_after" ||
+                section.type === "live_fabric_loom" ? (
+                  <div className="grid grid-cols-1 gap-2.5 border-t border-[#E5E5E7] pt-3 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={section.customTitle || ""}
+                      onChange={(e) =>
+                        handleUpdateHomeSection(section.id, {
+                          customTitle: e.target.value,
+                        })
+                      }
+                      placeholder="Custom Section Headline (optional)"
+                      className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-syne text-[12px] font-bold uppercase"
+                    />
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={section.customSubtitle || ""}
+                      onChange={(e) =>
+                        handleUpdateHomeSection(section.id, {
+                          customSubtitle: e.target.value,
+                        })
+                      }
+                      placeholder="Custom Section Subtitle (optional)"
+                      className="h-9 rounded-[2px] border border-[#E5E5E7] bg-white px-3 text-[12px]"
                     />
                   </div>
                 ) : null}

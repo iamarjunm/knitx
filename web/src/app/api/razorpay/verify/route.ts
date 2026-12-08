@@ -1,11 +1,24 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import {
+  DEFAULT_STOREFRONT_CONFIG,
+  mergeStorefrontConfigV2,
+  type StorefrontConfig,
+} from "@/lib/core-catalog";
+import {
   generateOrderNumber,
   isRazorpayConfigured,
   verifyRazorpaySignature,
 } from "@/lib/razorpay";
+import {
+  calculateBundleDiscount,
+  calculatePromoDiscount,
+  matchOfferCode,
+  type BundleLineItem,
+  type OfferRewardTier,
+} from "@/lib/storefront-config";
 import type { CartItem, OrderReceipt } from "@/lib/types";
+import { client } from "@/sanity/lib/client";
 import { hasSanityWriteToken, writeClient } from "@/sanity/lib/writeClient";
 
 interface VerifyOrderBody {
@@ -21,7 +34,34 @@ interface VerifyOrderBody {
   customerEmail?: string;
   customerPhone?: string;
   shippingAddress?: string;
+  promoCode?: string;
   uid?: string;
+}
+
+const globalForVerify = globalThis as typeof globalThis & {
+  __knitxMemoryConfig?: StorefrontConfig | null;
+  __knitxIssuedPromoCodes?: Map<string, { code: string; reward: OfferRewardTier }>;
+};
+
+async function resolveActiveConfig(): Promise<StorefrontConfig> {
+  if (globalForVerify.__knitxMemoryConfig) {
+    return globalForVerify.__knitxMemoryConfig;
+  }
+  try {
+    const readClient = hasSanityWriteToken ? writeClient : client;
+    const doc = await readClient.fetch<{ customizerConfig?: string } | null>(
+      `*[_type == "siteSettings"][0]{ customizerConfig }`,
+      {},
+      { cache: "no-store" }
+    );
+    if (doc?.customizerConfig) {
+      const parsed: unknown = JSON.parse(doc.customizerConfig);
+      return mergeStorefrontConfigV2(parsed, DEFAULT_STOREFRONT_CONFIG);
+    }
+  } catch {
+    // Fall back to defaults
+  }
+  return DEFAULT_STOREFRONT_CONFIG;
 }
 
 export async function POST(request: Request) {
@@ -61,9 +101,50 @@ export async function POST(request: Request) {
       );
     }
 
-    const totalAmountInr = items.reduce(
-      (sum, item) => sum + item.product.priceInr * item.quantity,
+    const lineItems: BundleLineItem[] = items.map((item) => ({
+      title: item?.product?.title,
+      priceInr: Number(item?.product?.priceInr) || 0,
+      quantity: Number(item?.quantity) || 0,
+    }));
+
+    const subtotalInr = lineItems.reduce(
+      (sum, item) => sum + Math.max(0, item.priceInr) * Math.max(0, item.quantity),
       0
+    );
+
+    const config = await resolveActiveConfig();
+    const bundleDiscountInr = calculateBundleDiscount(
+      lineItems,
+      config.coreStore.bundleDiscountInr
+    );
+
+    let promoDiscountInr = 0;
+    let appliedPromoCode: string | undefined;
+    const rawPromo =
+      typeof body.promoCode === "string" ? body.promoCode.trim() : "";
+
+    if (rawPromo) {
+      const normalized = rawPromo.toUpperCase();
+      const issuedRecord =
+        globalForVerify.__knitxIssuedPromoCodes?.get(normalized) ?? null;
+      const matched = matchOfferCode(
+        rawPromo,
+        config.engagement,
+        issuedRecord
+      );
+      if (matched) {
+        appliedPromoCode = matched.code;
+        promoDiscountInr = calculatePromoDiscount(
+          Math.max(0, subtotalInr - bundleDiscountInr),
+          matched.discountType,
+          matched.discountValue
+        );
+      }
+    }
+
+    const totalAmountInr = Math.max(
+      1,
+      subtotalInr - bundleDiscountInr - promoDiscountInr
     );
 
     const maxProductionDays = items.reduce(
@@ -87,6 +168,7 @@ export async function POST(request: Request) {
     const customerName = body.customerName?.trim() || "KNITX Collector";
     const customerEmail =
       body.customerEmail?.trim().toLowerCase() || "collector@knitx.in";
+    const customerPhone = body.customerPhone?.trim() || undefined;
 
     if (hasSanityWriteToken) {
       try {
@@ -96,12 +178,16 @@ export async function POST(request: Request) {
           firebaseUid: body.uid || undefined,
           customerName,
           customerEmail,
-          customerPhone: body.customerPhone || undefined,
+          customerPhone,
           shippingAddress: body.shippingAddress || "India",
           razorpayOrderId: orderId || undefined,
           razorpayPaymentId: resolvedPaymentId,
           paymentStatus: isDemo ? "demo_paid" : "paid",
           productionStage: "sample_confirmed",
+          subtotalInr,
+          bundleDiscountInr,
+          promoDiscountInr,
+          ...(appliedPromoCode ? { promoCode: appliedPromoCode } : {}),
           totalAmountInr,
           createdAt,
           items: items.map((item) => ({
@@ -151,11 +237,16 @@ export async function POST(request: Request) {
     const receipt: OrderReceipt = {
       orderNumber,
       items,
+      subtotalInr,
+      bundleDiscountInr,
+      promoDiscountInr,
+      ...(appliedPromoCode ? { promoCode: appliedPromoCode } : {}),
       totalAmountInr,
       paymentId: resolvedPaymentId,
       isDemo,
       customerName,
       customerEmail,
+      ...(customerPhone ? { customerPhone } : {}),
       createdAt,
       estimatedShipDate,
     };

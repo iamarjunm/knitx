@@ -1,5 +1,13 @@
 import type { SanityImageSource } from "@sanity/image-url/lib/types/types";
 import {
+  CORE_COLLECTION_GARMENTS,
+  DEFAULT_CORE_PALETTE,
+  DEFAULT_STOREFRONT_CONFIG,
+  mergeStorefrontConfigV2,
+  type CoreGarment,
+  type CoreSwatch,
+} from "@/lib/core-catalog";
+import {
   FALLBACK_DROP,
   FALLBACK_PRODUCTS,
   FALLBACK_SUBMISSIONS,
@@ -18,6 +26,8 @@ import { sanityFetch } from "./live";
 import {
   ACTIVE_DROP_QUERY,
   ALL_PRODUCTS_QUERY,
+  CORE_GARMENTS_QUERY,
+  SITE_SETTINGS_CUSTOMIZER_QUERY,
   SUBMISSIONS_QUERY,
   VOTE_CANDIDATES_QUERY,
 } from "./queries";
@@ -278,4 +288,127 @@ export async function getCreatorSubmissions(): Promise<CreatorSubmissionItem[]> 
   } catch {
     return FALLBACK_SUBMISSIONS;
   }
+}
+
+interface RawCoreSwatchDoc {
+  id?: string;
+  name?: string;
+  hex?: string;
+  borderHex?: string;
+  image?: SanityImageSource;
+  imageUrl?: string;
+  hasDedicatedPhoto?: boolean;
+}
+
+interface RawCoreGarmentDoc {
+  _id?: string;
+  serialCode?: string;
+  title?: string;
+  category?: string;
+  priceInr?: number;
+  gsmWeight?: string;
+  fabric?: string;
+  fit?: string;
+  description?: string;
+  craftsmanship?: string[];
+  sizes?: string[];
+  productionDays?: number;
+  defaultSwatchId?: string;
+  inStock?: boolean;
+  swatches?: RawCoreSwatchDoc[];
+}
+
+export async function getCoreGarments(): Promise<CoreGarment[]> {
+  try {
+    const result = await sanityFetch({ query: CORE_GARMENTS_QUERY });
+    const rawList = result?.data as RawCoreGarmentDoc[] | null | undefined;
+    if (Array.isArray(rawList) && rawList.length > 0) {
+      return rawList.map((raw, idx): CoreGarment => {
+        const swatches: CoreSwatch[] =
+          Array.isArray(raw.swatches) && raw.swatches.length > 0
+            ? raw.swatches.map((sw, sIdx): CoreSwatch => {
+                const paletteMatch = DEFAULT_CORE_PALETTE.find(
+                  (c) => c.id === sw.id
+                );
+                const resolvedImg = resolveImageUrl(
+                  sw.image,
+                  sw.imageUrl,
+                  "/images/v12-core-hoodie-slate.jpg"
+                );
+                return {
+                  id: sw.id || paletteMatch?.id || `swatch-${sIdx + 1}`,
+                  name: sw.name || paletteMatch?.name || `Tone ${sIdx + 1}`,
+                  hex: sw.hex || paletteMatch?.hex || "#161618",
+                  ...(sw.borderHex || paletteMatch?.borderHex
+                    ? { borderHex: sw.borderHex || paletteMatch?.borderHex }
+                    : {}),
+                  imageUrl: resolvedImg,
+                  hasDedicatedPhoto:
+                    typeof sw.hasDedicatedPhoto === "boolean"
+                      ? sw.hasDedicatedPhoto
+                      : Boolean(sw.image),
+                };
+              })
+            : CORE_COLLECTION_GARMENTS[0]?.swatches ?? [];
+
+        return {
+          _id: raw._id || `core-garment-${idx + 1}`,
+          serialCode: raw.serialCode || `KX-CORE-0${idx + 1}`,
+          title: raw.title || `CORE SILHOUETTE 0${idx + 1}`,
+          category: raw.category || "Hoodie",
+          priceInr:
+            typeof raw.priceInr === "number" && raw.priceInr > 0
+              ? raw.priceInr
+              : 3400,
+          gsmWeight: raw.gsmWeight || "460 GSM",
+          fabric: raw.fabric || "100% Combed Ring-Spun French Terry",
+          fit: raw.fit || "Structured Boxy Fit",
+          description:
+            raw.description ||
+            "Heavyweight garment-dyed KNITX Core essential silhouette.",
+          craftsmanship:
+            Array.isArray(raw.craftsmanship) && raw.craftsmanship.length > 0
+              ? raw.craftsmanship
+              : ["Heavyweight combed Indian cotton", "Pre-shrunk studio finish"],
+          sizes:
+            Array.isArray(raw.sizes) && raw.sizes.length > 0
+              ? raw.sizes
+              : ["S", "M", "L", "XL"],
+          productionDays:
+            typeof raw.productionDays === "number" ? raw.productionDays : 5,
+          defaultSwatchId:
+            raw.defaultSwatchId || swatches[0]?.id || "washed-obsidian",
+          swatches,
+          inStock: typeof raw.inStock === "boolean" ? raw.inStock : true,
+        };
+      });
+    }
+  } catch {
+    // Fall through to siteSettings customizerConfig or static starter catalog
+  }
+
+  try {
+    const settingsRes = await sanityFetch({
+      query: SITE_SETTINGS_CUSTOMIZER_QUERY,
+    });
+    const rawJson = (settingsRes?.data as { customizerConfig?: string } | null)
+      ?.customizerConfig;
+    if (rawJson) {
+      const parsed: unknown = JSON.parse(rawJson);
+      const merged = mergeStorefrontConfigV2(
+        parsed,
+        DEFAULT_STOREFRONT_CONFIG
+      );
+      if (
+        Array.isArray(merged.coreStore?.garments) &&
+        merged.coreStore.garments.length > 0
+      ) {
+        return merged.coreStore.garments;
+      }
+    }
+  } catch {
+    // Fall through to starter catalog
+  }
+
+  return CORE_COLLECTION_GARMENTS;
 }

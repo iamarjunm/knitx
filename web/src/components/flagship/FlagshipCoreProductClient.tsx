@@ -77,13 +77,19 @@ function resolveInitialSwatchId(
 }
 
 export default function FlagshipCoreProductClient({
-  garment,
+  garment: initialGarment,
   drop: _drop,
   initialColor,
   relatedGarments,
 }: FlagshipCoreProductClientProps) {
   void _drop;
   const { config, resolvedPalette } = useStorefrontConfig();
+  const garment = useMemo<CoreGarment>(() => {
+    const liveMatch = config.coreStore?.garments?.find(
+      (g) => g._id === initialGarment._id
+    );
+    return liveMatch || initialGarment;
+  }, [config.coreStore?.garments, initialGarment]);
   const { user, setAuthModalOpen } = useAuth();
   const { isVaultUnlocked, waitlistPass, addToCart } = useVault();
 
@@ -120,7 +126,7 @@ export default function FlagshipCoreProductClient({
   const effectiveAccessMode = mounted
     ? config.coreStore?.accessMode || config.coreAccessMode || "open"
     : "open";
-  const bundleDiscountInr = config.coreStore?.bundleDiscountInr ?? 500;
+  const bundleDiscountInr = config.coreStore?.bundleDiscountInr ?? 0;
   const safeUser = mounted ? user : null;
   const safeWaitlistPass = mounted ? waitlistPass : null;
   const safeDropAdmitted = mounted && isVaultUnlocked;

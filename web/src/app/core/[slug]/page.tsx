@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getActiveDrop } from "@/sanity/lib/fetchers";
-import { CORE_COLLECTION_GARMENTS } from "@/lib/core-catalog";
+import { getActiveDrop, getCoreGarments } from "@/sanity/lib/fetchers";
+import type { CoreGarment } from "@/lib/core-catalog";
 import FlagshipCoreProductClient from "@/components/flagship/FlagshipCoreProductClient";
 
 export const revalidate = 30;
@@ -11,10 +11,10 @@ interface CoreProductPageProps {
   searchParams: Promise<{ color?: string }>;
 }
 
-function findCoreGarment(rawSlug: string) {
+function findCoreGarment(garments: CoreGarment[], rawSlug: string) {
   const normalized = decodeURIComponent(rawSlug).trim().toLowerCase();
   return (
-    CORE_COLLECTION_GARMENTS.find(
+    garments.find(
       (item) =>
         item._id.toLowerCase() === normalized ||
         item.serialCode.toLowerCase() === normalized
@@ -27,8 +27,11 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
-  const { slug } = await params;
-  const garment = findCoreGarment(slug);
+  const [{ slug }, garments] = await Promise.all([
+    params,
+    getCoreGarments(),
+  ]);
+  const garment = findCoreGarment(garments, slug);
 
   if (!garment) {
     return {
@@ -54,20 +57,21 @@ export default async function CoreProductDetailPage({
   params,
   searchParams,
 }: CoreProductPageProps) {
-  const [{ slug }, { color }, drop] = await Promise.all([
+  const [{ slug }, { color }, drop, garments] = await Promise.all([
     params,
     searchParams,
     getActiveDrop(),
+    getCoreGarments(),
   ]);
 
-  const garment = findCoreGarment(slug);
+  const garment = findCoreGarment(garments, slug);
   if (!garment) {
     notFound();
   }
 
-  const relatedGarments = CORE_COLLECTION_GARMENTS.filter(
-    (item) => item._id !== garment._id
-  ).slice(0, 4);
+  const relatedGarments = garments
+    .filter((item) => item._id !== garment._id)
+    .slice(0, 4);
 
   return (
     <FlagshipCoreProductClient

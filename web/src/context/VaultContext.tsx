@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useAuth } from "@/context/AuthContext";
@@ -30,6 +31,7 @@ export interface VaultContextValue {
   cartOpen: boolean;
   setCartOpen: (open: boolean) => void;
   addToCart: (product: Product, size: string) => { ok: boolean; message?: string };
+  updateCartQuantity: (productId: string, size: string, delta: number) => void;
   removeFromCart: (productId: string, size: string) => void;
   clearCart: () => void;
   cartTotalInr: number;
@@ -143,25 +145,41 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
   }, [cart, hydrated]);
 
+  const prevSecondsRef = useRef<number>(0);
+
   // 10-minute FOMO reservation timer when cart has items
   useEffect(() => {
+    if (!hydrated) return;
     if (cart.length === 0) {
+      prevSecondsRef.current = 0;
       setReservationSecondsLeft(0);
       return;
     }
 
+    setReservationSecondsLeft((prev) =>
+      prev > 0 ? prev : RESERVATION_DURATION_SECONDS
+    );
+
     const interval = window.setInterval(() => {
-      setReservationSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setCart([]);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setReservationSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
 
     return () => window.clearInterval(interval);
-  }, [cart.length]);
+  }, [cart.length, hydrated]);
+
+  // Clear cart only when an active countdown expires (>0 -> 0)
+  useEffect(() => {
+    const prev = prevSecondsRef.current;
+    prevSecondsRef.current = reservationSecondsLeft;
+    if (
+      hydrated &&
+      prev > 0 &&
+      reservationSecondsLeft === 0 &&
+      cart.length > 0
+    ) {
+      setCart([]);
+    }
+  }, [hydrated, reservationSecondsLeft, cart.length]);
 
   const addToCart = useCallback(
     (product: Product, size: string): { ok: boolean; message?: string } => {
@@ -211,16 +229,47 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     [cart]
   );
 
+  const updateCartQuantity = useCallback(
+    (productId: string, size: string, delta: number) => {
+      if (delta === 0) return;
+      setCart((prev) => {
+        const target = prev.find(
+          (item) => item.product._id === productId && item.size === size
+        );
+        if (!target) return prev;
+        const nextQty = target.quantity + delta;
+        if (nextQty <= 0) {
+          return prev.filter(
+            (item) => !(item.product._id === productId && item.size === size)
+          );
+        }
+        if (delta > 0) {
+          const totalForProduct = prev
+            .filter((item) => item.product._id === productId)
+            .reduce((sum, item) => sum + item.quantity, 0);
+          if (target.product.tier === "one-of-one" && totalForProduct >= 1) {
+            return prev;
+          }
+          if (totalForProduct >= target.product.remainingUnits) {
+            return prev;
+          }
+        }
+        return prev.map((item) =>
+          item.product._id === productId && item.size === size
+            ? { ...item, quantity: nextQty }
+            : item
+        );
+      });
+    },
+    []
+  );
+
   const removeFromCart = useCallback((productId: string, size: string) => {
-    setCart((prev) => {
-      const next = prev.filter(
+    setCart((prev) =>
+      prev.filter(
         (item) => !(item.product._id === productId && item.size === size)
-      );
-      if (next.length === 0) {
-        setReservationSecondsLeft(0);
-      }
-      return next;
-    });
+      )
+    );
   }, []);
 
   const clearCart = useCallback(() => {
@@ -398,6 +447,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       cartOpen,
       setCartOpen,
       addToCart,
+      updateCartQuantity,
       removeFromCart,
       clearCart,
       cartTotalInr,
@@ -416,6 +466,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       cart,
       cartOpen,
       addToCart,
+      updateCartQuantity,
       removeFromCart,
       clearCart,
       cartTotalInr,

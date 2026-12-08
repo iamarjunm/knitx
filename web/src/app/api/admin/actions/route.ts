@@ -1,5 +1,10 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import {
+  DEFAULT_CORE_PALETTE,
+  type CoreGarment,
+  type CoreSwatch,
+} from "@/lib/core-catalog";
 import type {
   CreatorSubmissionItem,
   DropCampaign,
@@ -93,6 +98,33 @@ interface DeleteDropPayload {
   _id: string;
 }
 
+interface DeleteProductPayload {
+  _id: string;
+}
+
+interface CoreGarmentPayload {
+  _id?: string;
+  serialCode?: string;
+  title?: string;
+  category?: string;
+  priceInr?: number;
+  gsmWeight?: string;
+  fabric?: string;
+  fit?: string;
+  description?: string;
+  craftsmanship?: string[];
+  sizes?: string[];
+  productionDays?: number;
+  defaultSwatchId?: string;
+  swatches?: CoreSwatch[];
+  inStock?: boolean;
+  order?: number;
+}
+
+interface DeleteCoreGarmentPayload {
+  _id: string;
+}
+
 interface AdmitWaitlistPayload {
   _id: string;
   status?: WaitlistStatus;
@@ -133,6 +165,10 @@ interface UpdateOrderStatusPayload {
 type AdminActionRequest =
   | { action: "update_product"; payload: UpdateProductPayload }
   | { action: "create_product"; payload: CreateProductPayload }
+  | { action: "delete_product"; payload: DeleteProductPayload }
+  | { action: "create_core_garment"; payload: CoreGarmentPayload }
+  | { action: "update_core_garment"; payload: CoreGarmentPayload & { _id: string } }
+  | { action: "delete_core_garment"; payload: DeleteCoreGarmentPayload }
   | { action: "create_drop"; payload: CreateDropPayload }
   | { action: "update_drop"; payload: UpdateDropPayload }
   | { action: "delete_drop"; payload: DeleteDropPayload }
@@ -685,6 +721,312 @@ async function handleDeleteDrop(payload: DeleteDropPayload) {
   });
 }
 
+async function handleDeleteProduct(payload: DeleteProductPayload) {
+  const id = payload._id?.trim();
+  if (!id) {
+    return NextResponse.json(
+      { ok: false, error: "Product _id is required." },
+      { status: 400 }
+    );
+  }
+
+  let persistedToStudio = false;
+  if (hasSanityWriteToken) {
+    try {
+      const exists = await writeClient.fetch<string | null>(
+        `*[_type == "product" && _id == $id][0]._id`,
+        { id },
+        { cache: "no-store" }
+      );
+      if (exists) {
+        await writeClient.delete(exists);
+        persistedToStudio = true;
+      }
+    } catch {
+      persistedToStudio = false;
+    }
+  }
+
+  return NextResponse.json({
+    ok: true,
+    persistedToStudio,
+    deletedId: id,
+  });
+}
+
+function normalizePayloadSwatches(
+  rawSwatches: CoreSwatch[] | undefined
+): CoreSwatch[] {
+  if (Array.isArray(rawSwatches) && rawSwatches.length > 0) {
+    return rawSwatches.map((s, idx) => ({
+      id: (s.id || `swatch-${idx + 1}`).trim(),
+      name: (s.name || `Tone ${idx + 1}`).trim(),
+      hex: (s.hex || "#161618").trim(),
+      ...(s.borderHex ? { borderHex: s.borderHex.trim() } : {}),
+      imageUrl: (s.imageUrl || "/images/v12-core-hoodie-slate.jpg").trim(),
+      hasDedicatedPhoto: Boolean(s.hasDedicatedPhoto),
+    }));
+  }
+  return DEFAULT_CORE_PALETTE.map((c) => ({
+    id: c.id,
+    name: c.name,
+    hex: c.hex,
+    ...(c.borderHex ? { borderHex: c.borderHex } : {}),
+    imageUrl: "/images/v12-core-hoodie-slate.jpg",
+    hasDedicatedPhoto: false,
+  }));
+}
+
+async function handleCreateCoreGarment(payload: CoreGarmentPayload) {
+  const title = payload.title?.trim();
+  if (!title) {
+    return NextResponse.json(
+      { ok: false, error: "Core garment title is required." },
+      { status: 400 }
+    );
+  }
+
+  const slug = slugify(title);
+  const id =
+    payload._id?.trim() ||
+    `core-${slug.slice(0, 24)}-${crypto.randomBytes(2).toString("hex")}`;
+  const serialCode =
+    payload.serialCode?.trim() ||
+    `KX-CORE-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+  const category = payload.category?.trim() || "Hoodie";
+  const priceInr =
+    typeof payload.priceInr === "number" && Number.isFinite(payload.priceInr)
+      ? Math.max(1, Math.round(payload.priceInr))
+      : 3400;
+  const gsmWeight = payload.gsmWeight?.trim() || "460 GSM";
+  const fabric =
+    payload.fabric?.trim() || "100% Combed Ring-Spun French Terry";
+  const fit = payload.fit?.trim() || "Structured Boxy Fit";
+  const description =
+    payload.description?.trim() ||
+    "Heavyweight garment-dyed KNITX Core silhouette.";
+  const craftsmanship =
+    Array.isArray(payload.craftsmanship) && payload.craftsmanship.length > 0
+      ? payload.craftsmanship
+      : [`${gsmWeight} heavyweight combed cotton`, "Pre-shrunk studio finish"];
+  const sizes =
+    Array.isArray(payload.sizes) && payload.sizes.length > 0
+      ? payload.sizes
+      : ["S", "M", "L", "XL"];
+  const productionDays =
+    typeof payload.productionDays === "number" &&
+    Number.isFinite(payload.productionDays)
+      ? Math.max(1, Math.round(payload.productionDays))
+      : 5;
+  const swatches = normalizePayloadSwatches(payload.swatches);
+  const defaultSwatchId =
+    payload.defaultSwatchId?.trim() || swatches[0]?.id || "washed-obsidian";
+  const inStock =
+    typeof payload.inStock === "boolean" ? payload.inStock : true;
+  const order =
+    typeof payload.order === "number" && Number.isFinite(payload.order)
+      ? Math.max(0, Math.round(payload.order))
+      : 0;
+
+  let persistedToStudio = false;
+  if (hasSanityWriteToken) {
+    try {
+      await writeClient.createOrReplace({
+        _id: id,
+        _type: "coreGarment",
+        serialCode,
+        title,
+        slug: { _type: "slug", current: slug },
+        category,
+        priceInr,
+        gsmWeight,
+        fabric,
+        fit,
+        description,
+        craftsmanship,
+        sizes,
+        productionDays,
+        defaultSwatchId,
+        inStock,
+        order,
+        swatches: swatches.map((s) => ({
+          _key: s.id,
+          ...s,
+        })),
+      });
+      persistedToStudio = true;
+    } catch {
+      persistedToStudio = false;
+    }
+  }
+
+  const garment: CoreGarment = {
+    _id: id,
+    serialCode,
+    title,
+    category,
+    priceInr,
+    gsmWeight,
+    fabric,
+    fit,
+    description,
+    craftsmanship,
+    sizes,
+    productionDays,
+    defaultSwatchId,
+    swatches,
+    inStock,
+  };
+
+  return NextResponse.json({
+    ok: true,
+    persistedToStudio,
+    garment,
+  });
+}
+
+async function handleUpdateCoreGarment(
+  payload: CoreGarmentPayload & { _id: string }
+) {
+  const id = payload._id?.trim();
+  if (!id) {
+    return NextResponse.json(
+      { ok: false, error: "Core garment _id is required." },
+      { status: 400 }
+    );
+  }
+
+  const patchFields: Record<string, unknown> = {};
+  if (typeof payload.title === "string" && payload.title.trim()) {
+    patchFields.title = payload.title.trim();
+  }
+  if (typeof payload.serialCode === "string" && payload.serialCode.trim()) {
+    patchFields.serialCode = payload.serialCode.trim();
+  }
+  if (typeof payload.category === "string" && payload.category.trim()) {
+    patchFields.category = payload.category.trim();
+  }
+  if (
+    typeof payload.priceInr === "number" &&
+    Number.isFinite(payload.priceInr)
+  ) {
+    patchFields.priceInr = Math.max(1, Math.round(payload.priceInr));
+  }
+  if (typeof payload.gsmWeight === "string") {
+    patchFields.gsmWeight = payload.gsmWeight.trim();
+  }
+  if (typeof payload.fabric === "string") {
+    patchFields.fabric = payload.fabric.trim();
+  }
+  if (typeof payload.fit === "string") {
+    patchFields.fit = payload.fit.trim();
+  }
+  if (typeof payload.description === "string") {
+    patchFields.description = payload.description.trim();
+  }
+  if (Array.isArray(payload.craftsmanship)) {
+    patchFields.craftsmanship = payload.craftsmanship;
+  }
+  if (Array.isArray(payload.sizes) && payload.sizes.length > 0) {
+    patchFields.sizes = payload.sizes;
+  }
+  if (
+    typeof payload.productionDays === "number" &&
+    Number.isFinite(payload.productionDays)
+  ) {
+    patchFields.productionDays = Math.max(1, Math.round(payload.productionDays));
+  }
+  if (
+    typeof payload.defaultSwatchId === "string" &&
+    payload.defaultSwatchId.trim()
+  ) {
+    patchFields.defaultSwatchId = payload.defaultSwatchId.trim();
+  }
+  if (typeof payload.inStock === "boolean") {
+    patchFields.inStock = payload.inStock;
+  }
+  if (typeof payload.order === "number" && Number.isFinite(payload.order)) {
+    patchFields.order = Math.max(0, Math.round(payload.order));
+  }
+
+  const normalizedSwatches = Array.isArray(payload.swatches)
+    ? normalizePayloadSwatches(payload.swatches)
+    : undefined;
+
+  let persistedToStudio = false;
+  if (hasSanityWriteToken) {
+    try {
+      const exists = await writeClient.fetch<string | null>(
+        `*[_type == "coreGarment" && _id == $id][0]._id`,
+        { id },
+        { cache: "no-store" }
+      );
+      if (exists) {
+        await writeClient
+          .patch(exists)
+          .set({
+            ...patchFields,
+            ...(normalizedSwatches
+              ? {
+                  swatches: normalizedSwatches.map((s) => ({
+                    _key: s.id,
+                    ...s,
+                  })),
+                }
+              : {}),
+          })
+          .commit();
+        persistedToStudio = true;
+      }
+    } catch {
+      persistedToStudio = false;
+    }
+  }
+
+  return NextResponse.json({
+    ok: true,
+    persistedToStudio,
+    garment: {
+      _id: id,
+      ...patchFields,
+      ...(normalizedSwatches ? { swatches: normalizedSwatches } : {}),
+    },
+  });
+}
+
+async function handleDeleteCoreGarment(payload: DeleteCoreGarmentPayload) {
+  const id = payload._id?.trim();
+  if (!id) {
+    return NextResponse.json(
+      { ok: false, error: "Core garment _id is required." },
+      { status: 400 }
+    );
+  }
+
+  let persistedToStudio = false;
+  if (hasSanityWriteToken) {
+    try {
+      const exists = await writeClient.fetch<string | null>(
+        `*[_type == "coreGarment" && _id == $id][0]._id`,
+        { id },
+        { cache: "no-store" }
+      );
+      if (exists) {
+        await writeClient.delete(exists);
+        persistedToStudio = true;
+      }
+    } catch {
+      persistedToStudio = false;
+    }
+  }
+
+  return NextResponse.json({
+    ok: true,
+    persistedToStudio,
+    deletedId: id,
+  });
+}
+
 async function handleAdmitWaitlist(payload: AdmitWaitlistPayload) {
   const id = payload._id?.trim();
   if (!id) {
@@ -1093,6 +1435,18 @@ export async function POST(request: Request) {
         return handleUpdateProduct(body.payload as UpdateProductPayload);
       case "create_product":
         return handleCreateProduct(body.payload as CreateProductPayload);
+      case "delete_product":
+        return handleDeleteProduct(body.payload as DeleteProductPayload);
+      case "create_core_garment":
+        return handleCreateCoreGarment(body.payload as CoreGarmentPayload);
+      case "update_core_garment":
+        return handleUpdateCoreGarment(
+          body.payload as CoreGarmentPayload & { _id: string }
+        );
+      case "delete_core_garment":
+        return handleDeleteCoreGarment(
+          body.payload as DeleteCoreGarmentPayload
+        );
       case "create_drop":
         return handleCreateDrop(body.payload as CreateDropPayload);
       case "update_drop":

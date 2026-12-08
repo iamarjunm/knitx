@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     const email = body.email?.trim().toLowerCase() || "";
     const category = body.category?.trim() || "Small-Batch";
     const craftsmanshipNotes = body.craftsmanshipNotes?.trim() || "";
-    const imageUrl = body.imageUrl?.trim() || "/images/piece-batch-puff.png";
+    const imageUrl = body.imageUrl?.trim() || "/images/look-batch-tee.jpg";
 
     if (!title || !creatorName || !craftsmanshipNotes) {
       return NextResponse.json(

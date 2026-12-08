@@ -83,3 +83,39 @@ export const WAITLIST_BY_UID_QUERY = defineQuery(`
     "joinedAt": coalesce(joinedAt, _createdAt)
   }
 `);
+
+export const CORE_GARMENTS_QUERY = defineQuery(`
+  *[_type == "coreGarment"] | order(order asc, serialCode asc) {
+    _id,
+    serialCode,
+    title,
+    "slug": slug.current,
+    category,
+    priceInr,
+    gsmWeight,
+    fabric,
+    fit,
+    description,
+    craftsmanship,
+    sizes,
+    productionDays,
+    defaultSwatchId,
+    inStock,
+    order,
+    swatches[] {
+      id,
+      name,
+      hex,
+      borderHex,
+      image,
+      imageUrl,
+      hasDedicatedPhoto
+    }
+  }
+`);
+
+export const SITE_SETTINGS_CUSTOMIZER_QUERY = defineQuery(`
+  *[_type == "siteSettings"][0] {
+    customizerConfig
+  }
+`);

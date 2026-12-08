@@ -803,13 +803,16 @@ test("Editorial trailer engine supports all 6 cuts, 4 background styles, 3 aspec
 });
 
 test("Sprint 6: Home section builder, 5 Drop product card designs, and conditional future launch date contracts", () => {
-  assert.equal(DEFAULT_HOME_SECTIONS.length, 6);
+  assert.equal(DEFAULT_HOME_SECTIONS.length, 23);
   assert.deepEqual(
-    DEFAULT_HOME_SECTIONS.map((s) => s.id),
+    DEFAULT_HOME_SECTIONS.filter((s) => s.enabled).map((s) => s.id),
     [
       "home-hero",
+      "home-edition-vault-ticker",
       "home-drops",
+      "home-kinetic-runway-deck",
       "home-core",
+      "home-atelier-dissection",
       "home-atelier",
       "home-waitlist",
       "home-community-diptych",
@@ -817,17 +820,25 @@ test("Sprint 6: Home section builder, 5 Drop product card designs, and condition
   );
   assert.deepEqual(
     DEFAULT_HOME_SECTIONS.map((s) => s.order),
-    [0, 1, 2, 3, 4, 5]
+    [
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+      21, 22,
+    ]
   );
 
-  assert.equal(HOME_SECTION_CATALOG.length, 8);
+  assert.equal(HOME_SECTION_CATALOG.length, 24);
   assert.equal(
     HOME_SECTION_CATALOG.find((c) => c.type === "editorial_banner")?.repeatable,
     true
   );
   assert.equal(
+    HOME_SECTION_CATALOG.find((c) => c.type === "split_campaign_feature")
+      ?.repeatable,
+    true
+  );
+  assert.equal(
     HOME_SECTION_CATALOG.filter((c) => c.repeatable).length,
-    1
+    2
   );
 
   assert.equal(PRODUCT_CARD_DESIGNS.length, 5);
@@ -846,7 +857,7 @@ test("Sprint 6: Home section builder, 5 Drop product card designs, and condition
   // Reorder + Add editorial_banner w/ XSS + Subtract section persists across mergeStorefrontConfigV2
   const xssBannerTitle = `<script>alert(1)</script> ₹500 — café 🚀`;
   const reordered = reorderOrderedItems(DEFAULT_HOME_SECTIONS, "home-core", -1);
-  assert.equal(reordered[1].id, "home-core");
+  assert.equal(reordered[3].id, "home-core");
 
   const withoutWaitlist = reordered
     .filter((s) => s.id !== "home-waitlist")
@@ -884,10 +895,13 @@ test("Sprint 6: Home section builder, 5 Drop product card designs, and condition
     false,
     "Subtracted section must stay removed across save/reload"
   );
-  assert.equal(reloaded.siteAccess.homeSections.length, 6);
+  assert.equal(reloaded.siteAccess.homeSections.length, 23);
   assert.deepEqual(
     reloaded.siteAccess.homeSections.map((s) => s.order),
-    [0, 1, 2, 3, 4, 5]
+    [
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+      21, 22,
+    ]
   );
   const banner = reloaded.siteAccess.homeSections.find((s) => s.id === "banner-1");
   assert.ok(banner);
@@ -925,7 +939,7 @@ test("Sprint 6: Home section builder, 5 Drop product card designs, and condition
     { siteAccess: { homeSections: "corrupt" } },
     DEFAULT_STOREFRONT_CONFIG
   );
-  assert.equal(nonArrayFallback.siteAccess.homeSections.length, 6);
+  assert.equal(nonArrayFallback.siteAccess.homeSections.length, 23);
 
   // isFutureLaunchDate & dropLaunchDate === ""
   const fixedNow = Date.parse("2026-12-03T00:00:00.000Z");
@@ -950,4 +964,336 @@ test("Sprint 6: Home section builder, 5 Drop product card designs, and condition
     withDate
   );
   assert.equal(clearedDate.dropLaunchDate, "");
+});
+
+test("Sprint 7, 8 & 9: 24 HomeSectionType catalog, 23 defaults (9 active + 14 hidden), toggle/reorder/remove persistence, 36-item cap, Set Builder & Core photos", () => {
+  const expectedTypes = [
+    "hero",
+    "drops",
+    "core",
+    "atelier",
+    "waitlist",
+    "community_diptych",
+    "offer_game",
+    "editorial_banner",
+    "fabric_manifesto",
+    "lookbook_marquee",
+    "campaign_film",
+    "manifesto_ticker",
+    "founder_quote",
+    "membership_perks",
+    "drops_coming_soon",
+    "core_spotlight_grid",
+    "archive_preview",
+    "split_campaign_feature",
+    "social_proof_press",
+    "edition_vault_ticker",
+    "kinetic_runway_deck",
+    "atelier_dissection",
+    "craft_before_after",
+    "live_fabric_loom",
+  ];
+  assert.deepEqual(
+    HOME_SECTION_CATALOG.map((c) => c.type),
+    expectedTypes
+  );
+
+  const nonRepeatableCatalogChecks = [
+    [
+      "fabric_manifesto",
+      "Textile & GSM Spec Bar",
+      "400–460 GSM heavyweight fabric architecture & dye-lot specs",
+    ],
+    [
+      "lookbook_marquee",
+      "Editorial Lookbook Strip",
+      "4-frame campaign photography strip linking Core & Drops",
+    ],
+    [
+      "campaign_film",
+      "Campaign Film Teaser",
+      "Widescreen House Film preview linking into /trailer",
+    ],
+    [
+      "manifesto_ticker",
+      "Studio Manifesto Ticker",
+      "High-contrast architectural spec ribbon across the page",
+    ],
+    [
+      "founder_quote",
+      "House Manifesto Quote",
+      "Minimalist editorial pull-quote interlude (editable copy)",
+    ],
+    [
+      "membership_perks",
+      "Collector & Core Standards",
+      "3-column architectural breakdown of house standards",
+    ],
+    [
+      "drops_coming_soon",
+      "Drops Coming Soon Showcase",
+      "Classified dark runway teaser for upcoming Drops with conditional countdown & waitlist CTA",
+    ],
+    [
+      "core_spotlight_grid",
+      "Core Best-Sellers Spotlight",
+      "3-piece direct shoppable KNITX Core showcase cards",
+    ],
+    [
+      "archive_preview",
+      "Editions Archive Timeline",
+      "Horizontal roadmap of Editions, Core, Community Ballot & Residency",
+    ],
+    [
+      "social_proof_press",
+      "House Craft Metrics Strip",
+      "4-column heavyweight GSM, zero-deadstock & India craft ledger",
+    ],
+    [
+      "edition_vault_ticker",
+      "Dual Kinetic Runway Ticker",
+      "Counter-scrolling monumental display typography & atelier serial wall",
+    ],
+    [
+      "kinetic_runway_deck",
+      "Expanding Runway Curtain",
+      "5-panel hover-expanding editorial fashion accordion lookbook",
+    ],
+    [
+      "atelier_dissection",
+      "Garment X-Ray Anatomy Studio",
+      "Interactive 5-pin garment dissection inspector with live GSM comparator",
+    ],
+    [
+      "craft_before_after",
+      "Drops vs Core Split Curtain",
+      "Interactive draggable before/after comparator between Drops & Core worlds",
+    ],
+    [
+      "live_fabric_loom",
+      "3D Collector Pass Studio",
+      "Interactive 3D-tilt brushed obsidian collector pass with live name engraving",
+    ],
+  ];
+  for (const [type, label, description] of nonRepeatableCatalogChecks) {
+    const entry = HOME_SECTION_CATALOG.find((c) => c.type === type);
+    assert.ok(entry, `Missing catalog entry for ${type}`);
+    assert.equal(entry.defaultLabel, label);
+    assert.equal(entry.description, description);
+    assert.equal(entry.repeatable, false);
+  }
+
+  const splitCampaignEntry = HOME_SECTION_CATALOG.find(
+    (c) => c.type === "split_campaign_feature"
+  );
+  assert.equal(splitCampaignEntry?.defaultLabel, "50/50 Editorial Campaign Feature");
+  assert.equal(splitCampaignEntry?.repeatable, true);
+
+  const enabledDefaults = DEFAULT_HOME_SECTIONS.filter((s) => s.enabled);
+  const hiddenDefaults = DEFAULT_HOME_SECTIONS.filter((s) => !s.enabled);
+  assert.equal(enabledDefaults.length, 9);
+  assert.equal(hiddenDefaults.length, 14);
+  assert.deepEqual(
+    enabledDefaults.map((s) => ({ id: s.id, type: s.type, order: s.order })),
+    [
+      { id: "home-hero", type: "hero", order: 0 },
+      { id: "home-edition-vault-ticker", type: "edition_vault_ticker", order: 1 },
+      { id: "home-drops", type: "drops", order: 2 },
+      { id: "home-kinetic-runway-deck", type: "kinetic_runway_deck", order: 3 },
+      { id: "home-core", type: "core", order: 4 },
+      { id: "home-atelier-dissection", type: "atelier_dissection", order: 5 },
+      { id: "home-atelier", type: "atelier", order: 6 },
+      { id: "home-waitlist", type: "waitlist", order: 7 },
+      { id: "home-community-diptych", type: "community_diptych", order: 8 },
+    ]
+  );
+  assert.deepEqual(
+    hiddenDefaults.map((s) => ({ id: s.id, type: s.type, order: s.order })),
+    [
+      { id: "home-craft-before-after", type: "craft_before_after", order: 9 },
+      { id: "home-live-fabric-loom", type: "live_fabric_loom", order: 10 },
+      { id: "home-drops-coming-soon", type: "drops_coming_soon", order: 11 },
+      { id: "home-core-spotlight-grid", type: "core_spotlight_grid", order: 12 },
+      { id: "home-fabric-manifesto", type: "fabric_manifesto", order: 13 },
+      { id: "home-lookbook-marquee", type: "lookbook_marquee", order: 14 },
+      { id: "home-campaign-film", type: "campaign_film", order: 15 },
+      { id: "home-manifesto-ticker", type: "manifesto_ticker", order: 16 },
+      { id: "home-founder-quote", type: "founder_quote", order: 17 },
+      { id: "home-membership-perks", type: "membership_perks", order: 18 },
+      { id: "home-offer-game", type: "offer_game", order: 19 },
+      { id: "home-archive-preview", type: "archive_preview", order: 20 },
+      {
+        id: "home-split-campaign-feature",
+        type: "split_campaign_feature",
+        order: 21,
+      },
+      { id: "home-social-proof-press", type: "social_proof_press", order: 22 },
+    ]
+  );
+
+  const founderQuote = DEFAULT_HOME_SECTIONS.find(
+    (s) => s.id === "home-founder-quote"
+  );
+  assert.equal(
+    founderQuote?.customTitle,
+    "WEIGHT YOU FEEL BEFORE YOU READ THE LABEL."
+  );
+  assert.equal(
+    founderQuote?.customSubtitle,
+    "Heavyweight combed Indian terry and strictly numbered editions — cut only when claimed."
+  );
+
+  // Toggling hidden Sprint 9 sections to enabled and reordering persists across mergeStorefrontConfigV2
+  const toggled = DEFAULT_HOME_SECTIONS.map((s) =>
+    s.id === "home-craft-before-after" ||
+    s.id === "home-live-fabric-loom" ||
+    s.id === "home-founder-quote"
+      ? {
+          ...s,
+          enabled: true,
+          ...(s.id === "home-founder-quote"
+            ? { customTitle: "CUT FOR ₹500 — café 🚀 <script>alert(1)</script>" }
+            : {}),
+        }
+      : s
+  );
+  const movedUp = reorderOrderedItems(toggled, "home-craft-before-after", -1);
+  const saved = mergeStorefrontConfigV2(
+    { siteAccess: { homeSections: movedUp } },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  const reloaded = mergeStorefrontConfigV2(
+    JSON.parse(JSON.stringify(saved)),
+    DEFAULT_STOREFRONT_CONFIG
+  );
+
+  const splitCurtain = reloaded.siteAccess.homeSections.find(
+    (s) => s.id === "home-craft-before-after"
+  );
+  const passStudio = reloaded.siteAccess.homeSections.find(
+    (s) => s.id === "home-live-fabric-loom"
+  );
+  const quoteAfter = reloaded.siteAccess.homeSections.find(
+    (s) => s.id === "home-founder-quote"
+  );
+  assert.equal(splitCurtain?.enabled, true);
+  assert.equal(splitCurtain?.order, 8);
+  assert.equal(passStudio?.enabled, true);
+  assert.equal(quoteAfter?.enabled, true);
+  assert.equal(
+    quoteAfter?.customTitle,
+    "CUT FOR ₹500 — café 🚀 <script>alert(1)</script>"
+  );
+
+  // Removing active/hidden Sprint 9 sections stays removed and cap of 36 is enforced
+  const pruned = reloaded.siteAccess.homeSections.filter(
+    (s) =>
+      s.id !== "home-edition-vault-ticker" &&
+      s.id !== "home-kinetic-runway-deck" &&
+      s.id !== "home-atelier-dissection"
+  );
+  const afterPrune = mergeStorefrontConfigV2(
+    { siteAccess: { homeSections: pruned } },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.equal(afterPrune.siteAccess.homeSections.length, 20);
+  assert.equal(
+    afterPrune.siteAccess.homeSections.some(
+      (s) => s.id === "home-edition-vault-ticker"
+    ),
+    false
+  );
+  assert.equal(
+    afterPrune.siteAccess.homeSections.some(
+      (s) => s.id === "home-kinetic-runway-deck"
+    ),
+    false
+  );
+  assert.equal(
+    afterPrune.siteAccess.homeSections.some(
+      (s) => s.id === "home-atelier-dissection"
+    ),
+    false
+  );
+
+  const fortyFiveBanners = Array.from({ length: 45 }, (_, idx) => ({
+    id: `banner-${idx}`,
+    type: "editorial_banner",
+    label: `Banner ${idx}`,
+    enabled: true,
+    order: idx,
+  }));
+  const capped = mergeStorefrontConfigV2(
+    { siteAccess: { homeSections: fortyFiveBanners } },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.equal(capped.siteAccess.homeSections.length, 36);
+
+  // Set Builder editable config & CoreSwatch.hasDedicatedPhoto round-trip
+  assert.equal(DEFAULT_STOREFRONT_CONFIG.coreStore.setBuilderEnabled, true);
+  assert.equal(
+    DEFAULT_STOREFRONT_CONFIG.coreStore.setBuilderTitle,
+    "BUILD YOUR MONOCHROME SET"
+  );
+  assert.equal(
+    DEFAULT_STOREFRONT_CONFIG.coreStore.setBuilderSubtitle,
+    "COMPLETE-THE-SET STUDIO · CORE PAIRING"
+  );
+
+  const customCore = mergeStorefrontConfigV2(
+    {
+      coreStore: {
+        setBuilderEnabled: false,
+        setBuilderTitle: "STUDIO PAIRING ₹500 — café",
+        setBuilderSubtitle: "TOP + BOTTOM ARCHIVE",
+        garments: CORE_COLLECTION_GARMENTS,
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.equal(customCore.coreStore.setBuilderEnabled, false);
+  assert.equal(
+    customCore.coreStore.setBuilderTitle,
+    "STUDIO PAIRING ₹500 — café"
+  );
+  assert.equal(
+    customCore.coreStore.setBuilderSubtitle,
+    "TOP + BOTTOM ARCHIVE"
+  );
+  assert.equal(customCore.coreStore.garments?.length, 6);
+  const chalkHoodieSwatch = customCore.coreStore.garments?.[0]?.swatches.find(
+    (s) => s.id === "chalk-bone"
+  );
+  assert.equal(chalkHoodieSwatch?.imageUrl, "/images/core/core-hoodie-chalk-bone.jpg");
+  assert.equal(chalkHoodieSwatch?.hasDedicatedPhoto, true);
+
+  // Every Core garment swatch photo & FLAGSHIP_MEDIA Core key exists on disk
+  for (const garment of CORE_COLLECTION_GARMENTS) {
+    for (const swatch of garment.swatches) {
+      const diskPath = path.join(webRoot, "public", swatch.imageUrl.replace(/^\//, ""));
+      assert.ok(
+        fs.existsSync(diskPath),
+        `Missing Core swatch asset on disk for ${garment._id}/${swatch.id}: ${diskPath}`
+      );
+    }
+  }
+
+  // Zero hardcoded 8-color / 8-mineral copy in logic-owned Sprint 8 files
+  const sprint8LogicFiles = [
+    path.join(webRoot, "src", "lib", "storefront-config.ts"),
+    path.join(webRoot, "src", "lib", "core-catalog.ts"),
+    path.join(webRoot, "src", "lib", "flagship-media.ts"),
+    path.join(webRoot, "src", "lib", "trailer-engine.ts"),
+    path.join(webRoot, "src", "app", "core", "page.tsx"),
+  ];
+  for (const filePath of sprint8LogicFiles) {
+    const content = fs.readFileSync(filePath, "utf8");
+    for (const pattern of [/8 mineral/i, /8-color/i, /8 color/i, /8 signature/i]) {
+      assert.equal(
+        pattern.test(content),
+        false,
+        `Hardcoded color count ${pattern} found in ${filePath}`
+      );
+    }
+  }
 });

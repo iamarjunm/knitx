@@ -117,7 +117,7 @@ export const CAMPAIGN_CUTS: readonly CampaignCutMeta[] = [
     duration: 32.0,
     bpm: 132,
     description:
-      "A24 / Fear of God editorial house film across Core 400–460 GSM garments, 8 mineral tones, redacted Drops runway veil, and Atelier craft.",
+      "A24 / Fear of God editorial house film across Core 400–460 GSM garments, garment-dyed mineral colorways, redacted Drops runway veil, and Atelier craft.",
     acts: [
       {
         id: "house-ignition",
@@ -132,7 +132,7 @@ export const CAMPAIGN_CUTS: readonly CampaignCutMeta[] = [
         id: "house-core",
         index: "02",
         title: "KNITX CORE · 400–460 GSM",
-        subtitle: "HOODIES 460 · SWEATSHIRTS 440 · JOGGERS 400 · 8 MINERAL TONES",
+        subtitle: "HOODIES 460 · SWEATSHIRTS 440 · JOGGERS 400 · GARMENT-DYED",
         start: 4.5,
         end: 12.5,
         theme: "dark",
@@ -140,7 +140,7 @@ export const CAMPAIGN_CUTS: readonly CampaignCutMeta[] = [
       {
         id: "house-colors",
         index: "03",
-        title: "8 MINERAL COLORWAYS",
+        title: "MINERAL COLORWAYS",
         subtitle: "LIVE ADMIN PALETTE · HEAVY FRENCH TERRY MACRO",
         start: 12.5,
         end: 18.5,
@@ -207,7 +207,7 @@ export const CAMPAIGN_CUTS: readonly CampaignCutMeta[] = [
         id: "core-palette",
         index: "03",
         title: "MINERAL PALETTE",
-        subtitle: "8 MINERAL TONES · MONOCHROME SETS",
+        subtitle: "GARMENT-DYED TONES · MONOCHROME SETS",
         start: 14.0,
         end: 20.5,
         theme: "light",
@@ -264,13 +264,13 @@ export const CAMPAIGN_CUTS: readonly CampaignCutMeta[] = [
   },
   {
     id: "core_8_colors",
-    label: "CORE 8-COLOR PALETTE (REELS)",
-    shortLabel: "8 COLORS",
+    label: "CORE PALETTE (REELS)",
+    shortLabel: "CORE PALETTE",
     badge: "03 · 128 BPM",
     duration: 14.0,
     bpm: 128,
     description:
-      "128 BPM editorial lookbook cuts cycling across the live Admin 8-color Core palette and macro French terry textures.",
+      "128 BPM editorial lookbook cuts cycling across the live Admin garment-dyed Core palette and macro French terry textures.",
     acts: [
       {
         id: "colors-spectrum",
@@ -294,7 +294,7 @@ export const CAMPAIGN_CUTS: readonly CampaignCutMeta[] = [
         id: "colors-lockup",
         index: "03",
         title: "PALETTE LOCKUP",
-        subtitle: "8 MINERAL TONES · MONOCHROME SETS",
+        subtitle: "GARMENT-DYED TONES · MONOCHROME SETS",
         start: 10.5,
         end: 14.0,
         theme: "light",
@@ -1123,7 +1123,7 @@ function renderHouseManifestoCut(
       ctx.fillStyle = "#E7E5E0";
       ctx.font = `600 ${Math.round(18 * u)}px ${FONT_MONO}`;
       ctx.fillText(
-        "8 MINERAL TONES · MONOCHROME SETS",
+        `${colors.length} MINERAL TONES · MONOCHROME SETS`,
         tx,
         ty + 114 * u
       );
@@ -1131,7 +1131,7 @@ function renderHouseManifestoCut(
     return;
   }
 
-  // Act 3 (12.5 - 18.5s): 8 MINERAL COLORWAYS — Core Macro + Swatches
+  // Act 3 (12.5 - 18.5s): MINERAL COLORWAYS — Core Macro + Swatches
   if (t < 18.5) {
     const local = t - 12.5;
     const p = local / 6.0;
@@ -1265,7 +1265,7 @@ function renderHouseManifestoCut(
       "460 GSM TERRY",
       "440 GSM CREW",
       "400 GSM FLEECE",
-      "8 MINERAL TONES",
+      `${colors.length} MINERAL TONES`,
       "COMMUNITY VOTED",
       "CUT TO ORDER",
     ];
@@ -1524,7 +1524,7 @@ function renderCoreLaunchCut(
 
     ctx.fillStyle = "#52525B";
     ctx.font = `500 ${Math.round(18 * u)}px ${FONT_MONO}`;
-    ctx.fillText("8 MINERAL TONES · MONOCHROME SETS", padX, titleY + 38 * u);
+    ctx.fillText(`${colors.length} MINERAL TONES · MONOCHROME SETS`, padX, titleY + 38 * u);
     return;
   }
 

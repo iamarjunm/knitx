@@ -44,9 +44,11 @@ export async function GET(request: Request) {
     }
 
     try {
-      const existing = await client.fetch<WaitlistPass | null>(
+      const readClient = hasSanityWriteToken ? writeClient : client;
+      const existing = await readClient.fetch<WaitlistPass | null>(
         WAITLIST_BY_UID_QUERY,
-        { uid, email }
+        { uid, email },
+        { cache: "no-store" }
       );
       if (existing && existing.email) {
         return NextResponse.json({ pass: existing });

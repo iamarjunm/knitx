@@ -9,7 +9,6 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
-  LayoutGrid,
   Layers,
   Loader2,
   Lock,
@@ -17,7 +16,6 @@ import {
   Play,
   Ruler,
   ShieldCheck,
-  SlidersHorizontal,
   Sparkles,
   X,
 } from "lucide-react";
@@ -39,6 +37,7 @@ import { cn, formatInr } from "@/lib/utils";
 
 interface FlagshipCoreClientProps {
   drop: DropCampaign;
+  initialGarments?: CoreGarment[];
 }
 
 type SortOption = "featured" | "price_asc" | "price_desc" | "gsm_desc";
@@ -74,6 +73,7 @@ function parseGsmValue(gsmWeight: string): number {
 
 export default function FlagshipCoreClient({
   drop: _drop,
+  initialGarments,
 }: FlagshipCoreClientProps) {
   void _drop;
   const { config, resolvedPalette } = useStorefrontConfig();
@@ -88,27 +88,53 @@ export default function FlagshipCoreClient({
     null
   );
   const [sortBy, setSortBy] = useState<SortOption>("featured");
-  const [gridDensity, setGridDensity] = useState<3 | 4>(3);
   const [fitGuideOpen, setFitGuideOpen] = useState(false);
   const [quickAddedKey, setQuickAddedKey] = useState<string | null>(null);
 
-  // Admin-editable Core garments (falls back to starter catalog)
+  // Admin-editable Core garments (falls back to server-fetched initialGarments then starter catalog)
   const coreGarments = useMemo<CoreGarment[]>(() => {
     const custom = (config.coreStore as { garments?: CoreGarment[] })?.garments;
-    return Array.isArray(custom) && custom.length > 0
-      ? custom
-      : CORE_COLLECTION_GARMENTS;
-  }, [config.coreStore]);
+    if (Array.isArray(custom) && custom.length > 0) {
+      return custom;
+    }
+    if (Array.isArray(initialGarments) && initialGarments.length > 0) {
+      return initialGarments;
+    }
+    return CORE_COLLECTION_GARMENTS;
+  }, [config.coreStore, initialGarments]);
 
   const [selectedSwatches, setSelectedSwatches] = useState<
     Record<string, string>
   >(() => {
+    const source =
+      Array.isArray(initialGarments) && initialGarments.length > 0
+        ? initialGarments
+        : CORE_COLLECTION_GARMENTS;
     const initial: Record<string, string> = {};
-    for (const garment of CORE_COLLECTION_GARMENTS) {
-      initial[garment._id] = garment.defaultSwatchId;
+    for (const garment of source) {
+      initial[garment._id] =
+        garment.defaultSwatchId || garment.swatches[0]?.id || "";
     }
     return initial;
   });
+
+  useEffect(() => {
+    setSelectedSwatches((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const garment of coreGarments) {
+        const current = next[garment._id];
+        const valid =
+          current && garment.swatches.some((swatch) => swatch.id === current);
+        if (!valid) {
+          next[garment._id] =
+            garment.defaultSwatchId || garment.swatches[0]?.id || "";
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [coreGarments]);
 
   // Monochrome Set Builder state
   const topGarments = useMemo(
@@ -209,7 +235,7 @@ export default function FlagshipCoreClient({
   const coreSubtitle =
     config.coreStore?.subtitle ||
     config.coreSubtitle ||
-    "Heavyweight 400–460 GSM hoodies, sweatshirts, and joggers in 8 mineral tones with subtle signature KNITX branding.";
+    "Heavyweight 400–460 GSM hoodies, sweatshirts, and joggers in curated mineral tones with subtle signature KNITX branding.";
   const bundleDiscountInr = config.coreStore?.bundleDiscountInr ?? 0;
 
   const effectiveAccessMode = mounted
@@ -434,11 +460,6 @@ export default function FlagshipCoreClient({
     }
   };
 
-  const activeStudioTone =
-    activeToneFilter === "all"
-      ? activePalette[0]
-      : activePalette.find((t) => t.id === activeToneFilter) || activePalette[0];
-
   const activeToneLabel =
     activeToneFilter === "all"
       ? "ALL TONES"
@@ -503,7 +524,7 @@ export default function FlagshipCoreClient({
 
             <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
               <span style={{ color: resolvedPalette.ink }} className="font-semibold">
-                {activePalette.length} MINERAL TONES
+                CURATED COLORWAYS
                 {bundleDiscountInr > 0
                   ? ` · SETS SAVE ₹${bundleDiscountInr}`
                   : ""}
@@ -526,7 +547,7 @@ export default function FlagshipCoreClient({
 
           {/* Asymmetric "Up-Down" Split Editorial Hero (12 Columns) */}
           <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
-            {/* LEFT (5 COLS): Stacked Monumental Display + Rich Sandstone 8-Mineral Swatch Studio */}
+            {/* LEFT (5 COLS): Stacked Monumental Display + Core Craft & Weight Spec Strip */}
             <div className="flex flex-col justify-between lg:col-span-5">
               <div>
                 <p
@@ -555,7 +576,7 @@ export default function FlagshipCoreClient({
                   {coreSubtitle}
                 </p>
 
-                {/* Rich Warm Sandstone Interactive 8-Mineral Swatch Studio Panel */}
+                {/* Core Craft & Weight Spec Strip */}
                 <div
                   style={{
                     backgroundColor: resolvedPalette.surface,
@@ -563,20 +584,10 @@ export default function FlagshipCoreClient({
                   }}
                   className="kx-card mt-6 border p-4 sm:p-5"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
-                      <span
-                        className="h-3 w-3 rounded-full border border-black/15"
-                        style={{
-                          backgroundColor:
-                            activeStudioTone?.hex || "#161618",
-                        }}
-                      />
-                      <span>
-                        {activeStudioTone?.name.toUpperCase() || "MINERAL"} ·{" "}
-                        {activeStudioTone?.hex || "#161618"}
-                      </span>
-                    </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
+                      400–460 GSM HEAVYWEIGHT
+                    </span>
                     <span
                       style={{
                         backgroundColor: resolvedPalette.ink,
@@ -584,61 +595,54 @@ export default function FlagshipCoreClient({
                       }}
                       className="px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.14em]"
                     >
-                      {activeToneFilter === "all" ? "8 TONES" : "FILTER ACTIVE"}
+                      {activePalette.length} ACTIVE COLORWAYS
                     </span>
                   </div>
 
-                  <div className="mt-3.5 grid grid-cols-8 gap-1.5 sm:gap-2">
-                    {activePalette.map((tone) => {
-                      const isActive =
-                        activeToneFilter === tone.id ||
-                        (activeToneFilter === "all" &&
-                          activeStudioTone?.id === tone.id);
-                      return (
-                        <button
-                          key={tone.id}
-                          type="button"
-                          suppressHydrationWarning
-                          onClick={() =>
-                            handleSelectGlobalTone(
-                              activeToneFilter === tone.id ? "all" : tone.id
-                            )
-                          }
-                          title={`${tone.name} (${tone.hex})`}
-                          aria-label={`Filter Core by ${tone.name}`}
-                          className={cn(
-                            "group relative flex aspect-square w-full cursor-pointer items-center justify-center border transition-transform hover:scale-105",
-                            isActive
-                              ? "ring-2 ring-offset-1 ring-current"
-                              : "border-black/15"
-                          )}
-                          style={{
-                            backgroundColor: tone.hex,
-                            borderColor: tone.borderHex || "rgba(0,0,0,0.18)",
-                          }}
-                        >
-                          <span className="sr-only">{tone.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <p
+                    style={{ color: resolvedPalette.muted }}
+                    className="mt-2 font-mono text-[10px] leading-relaxed uppercase tracking-[0.14em]"
+                  >
+                    100% COMBED FRENCH TERRY · GARMENT-DYED IN INDIA
+                  </p>
 
                   <div
-                    style={{ color: resolvedPalette.muted }}
-                    className="mt-3 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em]"
+                    style={{ borderColor: resolvedPalette.border }}
+                    className="mt-3.5 grid grid-cols-3 gap-2 border-t pt-3 font-mono text-[9px] uppercase tracking-[0.14em]"
                   >
-                    <span>TAP SWATCH TO FILTER SILHOUETTES</span>
-                    {activeToneFilter !== "all" ? (
-                      <button
-                        type="button"
-                        suppressHydrationWarning
-                        onClick={() => handleSelectGlobalTone("all")}
-                        style={{ color: resolvedPalette.ink }}
-                        className="cursor-pointer font-bold underline underline-offset-2"
+                    <div>
+                      <span
+                        style={{ color: resolvedPalette.muted }}
+                        className="block text-[8px]"
                       >
-                        RESET ×
-                      </button>
-                    ) : null}
+                        SILHOUETTES
+                      </span>
+                      <span className="mt-0.5 block font-bold">
+                        {coreGarments.length} CORE CUTS
+                      </span>
+                    </div>
+                    <div>
+                      <span
+                        style={{ color: resolvedPalette.muted }}
+                        className="block text-[8px]"
+                      >
+                        FINISH
+                      </span>
+                      <span className="mt-0.5 block font-bold">
+                        ENZYME WASHED
+                      </span>
+                    </div>
+                    <div>
+                      <span
+                        style={{ color: resolvedPalette.muted }}
+                        className="block text-[8px]"
+                      >
+                        SHIPPING
+                      </span>
+                      <span className="mt-0.5 block font-bold">
+                        READY TO SHIP
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -801,7 +805,7 @@ export default function FlagshipCoreClient({
                     >
                       <Image
                         src={FLAGSHIP_MEDIA.core8ColorMacro}
-                        alt="8 Mineral Tones Sweatshirts"
+                        alt="Garment-Dyed Sweatshirts"
                         fill
                         sizes="(max-width: 640px) 100vw, 28vw"
                         className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.04]"
@@ -809,7 +813,7 @@ export default function FlagshipCoreClient({
                       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
                       <div className="relative z-10 flex h-full flex-col justify-end p-4 text-white">
                         <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-white/80">
-                          8 MINERAL TONES · SWEATSHIRTS
+                          440 GSM · SWEATSHIRTS
                         </span>
                         <h3 className="kx-display mt-1 text-base leading-tight">
                           {sweatshirtsCollection.title}
@@ -1014,7 +1018,7 @@ export default function FlagshipCoreClient({
                 style={{ color: resolvedPalette.muted }}
                 className="font-mono text-[10px] font-bold tracking-[0.2em] uppercase"
               >
-                {activePalette.length}-COLOR MINERAL PALETTE · GARMENT-DYED
+                GARMENT-DYED ESSENTIALS
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-3">
                 <h2 className="kx-display text-2xl sm:text-4xl">
@@ -1053,186 +1057,110 @@ export default function FlagshipCoreClient({
             </p>
           </div>
 
-          {/* Sticky Interactive Filter, Sort & Grid Density Strip */}
+          {/* Single-Row E-Commerce Category, Color, Sort & Count Bar */}
           <div
             style={{
               backgroundColor: resolvedPalette.bg,
               borderColor: resolvedPalette.border,
             }}
-            className="sticky top-[60px] z-20 mb-8 space-y-4 border-y py-4 sm:mb-10 sm:py-5"
+            className="mb-8 flex flex-col gap-3 border-y py-3.5 sm:mb-10 md:flex-row md:items-center md:justify-between"
           >
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div
-                style={{ color: resolvedPalette.muted }}
-                className="flex items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase"
-              >
-                <SlidersHorizontal
-                  style={{ color: resolvedPalette.ink }}
-                  className="h-3.5 w-3.5"
-                />
-                <span>PALETTE ({activePalette.length})</span>
-                <span className="opacity-30">·</span>
-                <span style={{ color: resolvedPalette.ink }}>
-                  {activeToneLabel}
-                </span>
-              </div>
+            {/* Left: Underline Category Tabs */}
+            <div className="no-scrollbar -mx-4 flex flex-nowrap items-center gap-5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+              {categoryTabs.map((tab) => {
+                const isSelected = activeCategory === tab.value;
+                return (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() => setActiveCategory(tab.value)}
+                    style={
+                      isSelected
+                        ? {
+                            color: resolvedPalette.ink,
+                            borderColor: resolvedPalette.ink,
+                          }
+                        : {
+                            color: resolvedPalette.muted,
+                            borderColor: "transparent",
+                          }
+                    }
+                    className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center whitespace-nowrap border-b-2 px-0.5 py-2 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase transition-colors sm:text-[11px]"
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
 
-              <div
-                id="kx-core-palette-bar"
-                className="no-scrollbar -mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:flex-wrap lg:overflow-visible"
+            {/* Right: Color Select, Sort Select, Item Count, Clear */}
+            <div
+              id="kx-core-palette-bar"
+              className="flex flex-wrap items-center gap-2.5 sm:gap-3"
+            >
+              <select
+                suppressHydrationWarning
+                aria-label="Filter Core silhouettes by color"
+                value={activeToneFilter}
+                onChange={(e) => handleSelectGlobalTone(e.target.value)}
+                style={{
+                  backgroundColor: resolvedPalette.surface,
+                  borderColor: resolvedPalette.border,
+                  color: resolvedPalette.ink,
+                }}
+                className="h-9 border px-3 font-mono text-[10px] uppercase tracking-[0.12em]"
               >
+                <option value="all">COLOR: ALL COLORS</option>
+                {activePalette.map((tone) => (
+                  <option key={tone.id} value={tone.id} data-color-id={tone.id}>
+                    {tone.name.toUpperCase()}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                suppressHydrationWarning
+                aria-label="Sort Core silhouettes"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortOption)}
+                style={{
+                  backgroundColor: resolvedPalette.surface,
+                  borderColor: resolvedPalette.border,
+                  color: resolvedPalette.ink,
+                }}
+                className="h-9 border px-3 font-mono text-[10px] uppercase tracking-[0.12em]"
+              >
+                <option value="featured">SORT: FEATURED</option>
+                <option value="price_asc">PRICE: LOW → HIGH</option>
+                <option value="price_desc">PRICE: HIGH → LOW</option>
+                <option value="gsm_desc">HEAVIEST GSM</option>
+              </select>
+
+              <span
+                style={{ color: resolvedPalette.muted }}
+                className="font-mono text-[10px] uppercase tracking-[0.16em] whitespace-nowrap"
+              >
+                {filteredGarments.length} items
+              </span>
+
+              {activeCategory !== "ALL" ||
+              activeToneFilter !== "all" ||
+              activeCollectionId !== null ? (
                 <button
                   type="button"
                   suppressHydrationWarning
-                  onClick={() => handleSelectGlobalTone("all")}
-                  style={
-                    activeToneFilter === "all"
-                      ? {
-                          backgroundColor: resolvedPalette.ink,
-                          borderColor: resolvedPalette.ink,
-                          color: resolvedPalette.bg,
-                        }
-                      : {
-                          backgroundColor: resolvedPalette.surface,
-                          borderColor: resolvedPalette.border,
-                          color: resolvedPalette.muted,
-                        }
-                  }
-                  className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border px-4 py-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] uppercase transition-colors"
-                >
-                  ALL TONES
-                </button>
-
-                {activePalette.map((tone) => {
-                  const isActive = activeToneFilter === tone.id;
-                  return (
-                    <button
-                      key={tone.id}
-                      type="button"
-                      suppressHydrationWarning
-                      data-color-id={tone.id}
-                      onClick={() => handleSelectGlobalTone(tone.id)}
-                      style={
-                        isActive
-                          ? {
-                              backgroundColor: resolvedPalette.surface,
-                              borderColor: resolvedPalette.ink,
-                              color: resolvedPalette.ink,
-                            }
-                          : {
-                              backgroundColor: resolvedPalette.bg,
-                              borderColor: resolvedPalette.border,
-                              color: resolvedPalette.muted,
-                            }
-                      }
-                      className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-1.5 font-mono text-[10px] tracking-[0.12em] uppercase transition-all"
-                    >
-                      <span
-                        className="h-3.5 w-3.5 shrink-0 rounded-full"
-                        style={{
-                          backgroundColor: tone.hex,
-                          boxShadow: tone.borderHex
-                            ? `inset 0 0 0 1px ${tone.borderHex}`
-                            : "inset 0 0 0 1px rgba(0,0,0,0.08)",
-                        }}
-                      />
-                      <span>{tone.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div
-              style={{ borderColor: resolvedPalette.border }}
-              className="flex flex-col gap-3 border-t pt-4 md:flex-row md:items-center md:justify-between"
-            >
-              <div className="no-scrollbar -mx-4 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-                {categoryTabs.map((tab) => {
-                  const isSelected = activeCategory === tab.value;
-                  return (
-                    <button
-                      key={tab.value}
-                      type="button"
-                      suppressHydrationWarning
-                      onClick={() => setActiveCategory(tab.value)}
-                      style={
-                        isSelected
-                          ? {
-                              backgroundColor: resolvedPalette.ink,
-                              color: resolvedPalette.bg,
-                            }
-                          : {
-                              color: resolvedPalette.muted,
-                            }
-                      }
-                      className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center whitespace-nowrap px-3.5 py-2 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase transition-colors sm:text-[11px]"
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <select
-                  suppressHydrationWarning
-                  aria-label="Sort Core silhouettes"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortOption)}
-                  style={{
-                    backgroundColor: resolvedPalette.surface,
-                    borderColor: resolvedPalette.border,
-                    color: resolvedPalette.ink,
+                  onClick={() => {
+                    setActiveCategory("ALL");
+                    handleSelectGlobalTone("all");
+                    setActiveCollectionId(null);
                   }}
-                  className="h-9 border px-3 font-mono text-[10px] uppercase tracking-[0.12em]"
+                  style={{ color: resolvedPalette.ink }}
+                  className="cursor-pointer font-mono text-[10px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4 hover:opacity-75"
                 >
-                  <option value="featured">SORT: FEATURED</option>
-                  <option value="price_asc">PRICE: LOW → HIGH</option>
-                  <option value="price_desc">PRICE: HIGH → LOW</option>
-                  <option value="gsm_desc">HEAVIEST GSM</option>
-                </select>
-
-                <div
-                  style={{ borderColor: resolvedPalette.border }}
-                  className="hidden items-center border lg:inline-flex"
-                >
-                  <button
-                    type="button"
-                    suppressHydrationWarning
-                    onClick={() => setGridDensity(3)}
-                    style={
-                      gridDensity === 3
-                        ? {
-                            backgroundColor: resolvedPalette.ink,
-                            color: resolvedPalette.bg,
-                          }
-                        : { color: resolvedPalette.muted }
-                    }
-                    className="inline-flex h-9 cursor-pointer items-center gap-1 px-2.5 font-mono text-[10px] uppercase"
-                  >
-                    <LayoutGrid className="h-3 w-3" />
-                    <span>3-COL</span>
-                  </button>
-                  <button
-                    type="button"
-                    suppressHydrationWarning
-                    onClick={() => setGridDensity(4)}
-                    style={
-                      gridDensity === 4
-                        ? {
-                            backgroundColor: resolvedPalette.ink,
-                            color: resolvedPalette.bg,
-                          }
-                        : { color: resolvedPalette.muted }
-                    }
-                    className="inline-flex h-9 cursor-pointer items-center gap-1 px-2.5 font-mono text-[10px] uppercase"
-                  >
-                    <LayoutGrid className="h-3 w-3" />
-                    <span>4-COL</span>
-                  </button>
-                </div>
-              </div>
+                  Clear
+                </button>
+              ) : null}
             </div>
           </div>
 
@@ -1271,10 +1199,7 @@ export default function FlagshipCoreClient({
           ) : (
             <div
               id="kx-core-catalog-grid"
-              className={cn(
-                "grid grid-cols-1 gap-x-4 gap-y-10 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-12",
-                gridDensity === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"
-              )}
+              className="grid grid-cols-1 gap-x-4 gap-y-10 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-12 lg:grid-cols-3"
             >
               {filteredGarments.map((garment) => {
                 const activeSwatch = getActiveSwatchForGarment(
@@ -1470,60 +1395,116 @@ export default function FlagshipCoreClient({
       </section>
 
       {/* ================================================================= */}
-      {/* SECTION 3 — MONOCHROME SET BUILDER (OBSIDIAN STUDIO)              */}
+      {/* SECTION 3 — SUNLIT SIGNATURE GALLERY PAIRING STUDIO               */}
       {/* ================================================================= */}
-      {selectedSetTop && selectedSetBottom ? (
+      {config.coreStore?.setBuilderEnabled !== false &&
+      selectedSetTop &&
+      selectedSetBottom ? (
         <section
           id="monochrome-set"
-          className="scroll-mt-24 border-t border-white/15 bg-[#0A0A0A] py-14 text-[#FFFFFF] sm:py-20"
+          style={{
+            backgroundColor: resolvedPalette.surface,
+            borderColor: resolvedPalette.border,
+            color: resolvedPalette.ink,
+          }}
+          className="scroll-mt-24 border-t py-14 sm:py-20"
         >
           <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-            <div className="grid grid-cols-1 overflow-hidden border border-white/15 bg-[#121215] lg:grid-cols-12">
-              <div className="relative aspect-[4/3] bg-black/20 lg:col-span-5 lg:aspect-auto">
+            <div
+              style={{
+                backgroundColor: resolvedPalette.bg,
+                borderColor: resolvedPalette.border,
+              }}
+              className="kx-card grid grid-cols-1 overflow-hidden border lg:grid-cols-12"
+            >
+              {/* Left (5 cols): Full-Height Photography + Frosted Dye-Lot Chip */}
+              <div className="relative min-h-[340px] bg-black/5 lg:col-span-5 lg:min-h-[500px]">
                 <img
                   src={FLAGSHIP_MEDIA.coreJoggerSet}
                   alt="Build your KNITX Core monochrome set"
                   className="h-full w-full object-cover object-center"
                 />
-                {bundleDiscountInr > 0 ? (
-                  <div className="absolute bottom-4 left-4 bg-white px-3 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#0A0A0A]">
-                    SAVE {formatInr(bundleDiscountInr)} ON FULL SET
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                <div className="absolute right-4 bottom-4 left-4 flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2 bg-white/92 px-3 py-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-[#0A0A0A] backdrop-blur-md">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full border border-black/20"
+                      style={{
+                        backgroundColor: selectedSetColor?.hex || "#161618",
+                      }}
+                    />
+                    <span>
+                      MATCHED DYE-LOT ·{" "}
+                      {selectedSetColor?.name.toUpperCase() || "CORE"}
+                    </span>
                   </div>
-                ) : null}
+                  {bundleDiscountInr > 0 ? (
+                    <div
+                      style={{
+                        backgroundColor: resolvedPalette.ink,
+                        color: resolvedPalette.bg,
+                      }}
+                      className="px-3 py-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.16em]"
+                    >
+                      SAVE {formatInr(bundleDiscountInr)}
+                    </div>
+                  ) : null}
+                </div>
               </div>
 
-              <div className="space-y-5 p-6 sm:p-8 lg:col-span-7 lg:p-10">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Right (7 cols): Sunlit Gallery Pairing Configurator */}
+              <div className="flex flex-col justify-between space-y-6 p-6 sm:p-8 lg:col-span-7 lg:p-10">
+                <div
+                  style={{ borderColor: resolvedPalette.border }}
+                  className="flex flex-wrap items-end justify-between gap-3 border-b pb-5"
+                >
                   <div>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/60">
-                      COMPLETE-THE-SET STUDIO · CORE PAIRING
+                    <span
+                      style={{ color: resolvedPalette.muted }}
+                      className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
+                    >
+                      {config.coreStore?.setBuilderSubtitle ||
+                        "COMPLETE-THE-SET STUDIO · CORE PAIRING"}
                     </span>
-                    <h2 className="kx-display mt-1.5 text-2xl text-white sm:text-4xl">
-                      BUILD YOUR MONOCHROME SET
+                    <h2 className="kx-display mt-1.5 text-2xl sm:text-4xl">
+                      {config.coreStore?.setBuilderTitle ||
+                        "BUILD YOUR MONOCHROME SET"}
                     </h2>
                   </div>
                   <div className="text-right font-mono">
                     {bundleDiscountInr > 0 ? (
-                      <span className="block text-[10px] text-white/55 line-through">
+                      <span
+                        style={{ color: resolvedPalette.muted }}
+                        className="block text-[10px] line-through tabular-nums"
+                      >
                         {formatInr(setGrossInr)}
                       </span>
                     ) : null}
-                    <span className="text-2xl font-bold text-white">
+                    <span className="text-2xl font-bold tabular-nums">
                       {formatInr(setNetInr)}
                     </span>
                   </div>
                 </div>
 
+                {/* 01 Top & 02 Bottom Selectors */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-white/65">
+                    <label
+                      style={{ color: resolvedPalette.muted }}
+                      className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.16em]"
+                    >
                       01 · SELECT TOP
                     </label>
                     <select
                       suppressHydrationWarning
                       value={selectedSetTop._id}
                       onChange={(e) => setSetTopId(e.target.value)}
-                      className="h-10 w-full border border-white/20 bg-[#0A0A0A] px-3 font-mono text-xs text-white"
+                      style={{
+                        backgroundColor: resolvedPalette.surface,
+                        borderColor: resolvedPalette.border,
+                        color: resolvedPalette.ink,
+                      }}
+                      className="h-10 w-full border px-3 font-mono text-xs"
                     >
                       {topGarments.map((g) => (
                         <option key={g._id} value={g._id}>
@@ -1534,14 +1515,22 @@ export default function FlagshipCoreClient({
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-white/65">
+                    <label
+                      style={{ color: resolvedPalette.muted }}
+                      className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.16em]"
+                    >
                       02 · SELECT BOTTOM
                     </label>
                     <select
                       suppressHydrationWarning
                       value={selectedSetBottom._id}
                       onChange={(e) => setSetBottomId(e.target.value)}
-                      className="h-10 w-full border border-white/20 bg-[#0A0A0A] px-3 font-mono text-xs text-white"
+                      style={{
+                        backgroundColor: resolvedPalette.surface,
+                        borderColor: resolvedPalette.border,
+                        color: resolvedPalette.ink,
+                      }}
+                      className="h-10 w-full border px-3 font-mono text-xs"
                     >
                       {bottomGarments.map((g) => (
                         <option key={g._id} value={g._id}>
@@ -1552,87 +1541,161 @@ export default function FlagshipCoreClient({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div>
-                    <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-white/65">
-                      03 · MINERAL TONE ({selectedSetColor?.name})
+                {/* 03 Full-Width Single-Line Mineral Tone Row */}
+                <div
+                  style={{ borderColor: resolvedPalette.border }}
+                  className="space-y-2.5 border-y py-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.16em]">
+                    <span
+                      style={{ color: resolvedPalette.muted }}
+                      className="font-semibold"
+                    >
+                      03 · MINERAL TONE
                     </span>
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                      {activePalette.map((tone) => {
-                        const active = tone.id === selectedSetColor?.id;
+                    <span className="font-bold">
+                      {selectedSetColor?.name.toUpperCase()} ·{" "}
+                      {selectedSetColor?.hex}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 py-1">
+                    {activePalette.map((tone) => {
+                      const active = tone.id === selectedSetColor?.id;
+                      return (
+                        <button
+                          key={tone.id}
+                          type="button"
+                          suppressHydrationWarning
+                          onClick={() => setSetToneId(tone.id)}
+                          aria-label={`Set tone ${tone.name}`}
+                          title={tone.name}
+                          style={{
+                            backgroundColor: tone.hex,
+                            borderColor:
+                              tone.borderHex || "rgba(0,0,0,0.2)",
+                          }}
+                          className={cn(
+                            "h-8 w-8 shrink-0 cursor-pointer rounded-full border transition-transform hover:scale-105",
+                            active
+                              ? "scale-105 ring-2 ring-current ring-offset-2"
+                              : ""
+                          )}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 04 & 05 Tactile Size Button Strips */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <span
+                      style={{ color: resolvedPalette.muted }}
+                      className="mb-2 block font-mono text-[10px] font-semibold uppercase tracking-[0.16em]"
+                    >
+                      04 · TOP SIZE
+                    </span>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {selectedSetTop.sizes.map((sz) => {
+                        const active = setTopSize === sz;
                         return (
                           <button
-                            key={tone.id}
+                            key={sz}
                             type="button"
                             suppressHydrationWarning
-                            onClick={() => setSetToneId(tone.id)}
-                            aria-label={`Set tone ${tone.name}`}
-                            title={tone.name}
-                            style={{ backgroundColor: tone.hex }}
-                            className={cn(
-                              "h-6 w-6 cursor-pointer rounded-full border border-white/25 transition-transform",
-                              active ? "scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#121215]" : ""
-                            )}
-                          />
+                            onClick={() => setSetTopSize(sz)}
+                            style={
+                              active
+                                ? {
+                                    backgroundColor: resolvedPalette.ink,
+                                    color: resolvedPalette.bg,
+                                    borderColor: resolvedPalette.ink,
+                                  }
+                                : {
+                                    backgroundColor: resolvedPalette.surface,
+                                    color: resolvedPalette.ink,
+                                    borderColor: resolvedPalette.border,
+                                  }
+                            }
+                            className="h-9 cursor-pointer border font-mono text-[10px] font-bold uppercase tracking-[0.12em] transition-colors"
+                          >
+                            {sz}
+                          </button>
                         );
                       })}
                     </div>
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-white/65">
-                      TOP SIZE
-                    </label>
-                    <select
-                      suppressHydrationWarning
-                      value={setTopSize}
-                      onChange={(e) => setSetTopSize(e.target.value)}
-                      className="h-10 w-full border border-white/20 bg-[#0A0A0A] px-3 font-mono text-xs text-white"
+                    <span
+                      style={{ color: resolvedPalette.muted }}
+                      className="mb-2 block font-mono text-[10px] font-semibold uppercase tracking-[0.16em]"
                     >
-                      {selectedSetTop.sizes.map((sz) => (
-                        <option key={sz} value={sz}>
-                          {sz}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-white/65">
-                      BOTTOM SIZE
-                    </label>
-                    <select
-                      suppressHydrationWarning
-                      value={setBottomSize}
-                      onChange={(e) => setSetBottomSize(e.target.value)}
-                      className="h-10 w-full border border-white/20 bg-[#0A0A0A] px-3 font-mono text-xs text-white"
-                    >
-                      {selectedSetBottom.sizes.map((sz) => (
-                        <option key={sz} value={sz}>
-                          {sz}
-                        </option>
-                      ))}
-                    </select>
+                      05 · BOTTOM SIZE
+                    </span>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {selectedSetBottom.sizes.map((sz) => {
+                        const active = setBottomSize === sz;
+                        return (
+                          <button
+                            key={sz}
+                            type="button"
+                            suppressHydrationWarning
+                            onClick={() => setSetBottomSize(sz)}
+                            style={
+                              active
+                                ? {
+                                    backgroundColor: resolvedPalette.ink,
+                                    color: resolvedPalette.bg,
+                                    borderColor: resolvedPalette.ink,
+                                  }
+                                : {
+                                    backgroundColor: resolvedPalette.surface,
+                                    color: resolvedPalette.ink,
+                                    borderColor: resolvedPalette.border,
+                                  }
+                            }
+                            className="h-9 cursor-pointer border font-mono text-[10px] font-bold uppercase tracking-[0.12em] transition-colors"
+                          >
+                            {sz}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    suppressHydrationWarning
-                    onClick={handleAddFullSetToBag}
-                    className="kx-btn-primary inline-flex min-h-[48px] cursor-pointer items-center gap-2.5 bg-white px-7 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0A0A0A] transition-opacity hover:opacity-90"
+                {/* Primary CTA + Spec Caption */}
+                <div className="space-y-2.5 pt-1">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={handleAddFullSetToBag}
+                      style={{
+                        backgroundColor: resolvedPalette.ink,
+                        color: resolvedPalette.bg,
+                      }}
+                      className="kx-btn-primary inline-flex min-h-[48px] cursor-pointer items-center gap-2.5 px-7 font-mono text-[11px] font-bold uppercase tracking-[0.18em] transition-opacity hover:opacity-85"
+                    >
+                      <span>
+                        ADD FULL SET TO BAG — {formatInr(setNetInr)}
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                    {setNotice ? (
+                      <span className="font-mono text-[10px] uppercase tracking-[0.14em]">
+                        {setNotice}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p
+                    style={{ color: resolvedPalette.muted }}
+                    className="font-mono text-[10px] uppercase tracking-[0.14em]"
                   >
-                    <span>
-                      ADD FULL SET TO BAG — {formatInr(setNetInr)}
-                    </span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                  {setNotice ? (
-                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/80">
-                      {setNotice}
-                    </span>
-                  ) : null}
+                    Enzyme-washed 100% combed cotton French terry · Cut to order
+                    in India
+                  </p>
                 </div>
               </div>
             </div>

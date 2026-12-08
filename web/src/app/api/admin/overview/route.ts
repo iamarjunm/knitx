@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { CORE_COLLECTION_GARMENTS } from "@/lib/core-catalog";
+import { isFirebaseConfigured } from "@/lib/firebase";
+import { isRazorpayConfigured } from "@/lib/razorpay";
 import {
   FALLBACK_DROP,
   FALLBACK_PRODUCTS,
@@ -13,7 +15,9 @@ import type {
   ProductTier,
   VoteCandidate,
 } from "@/lib/types";
+import { dataset, projectId } from "@/sanity/env";
 import { client } from "@/sanity/lib/client";
+import { getCoreGarments } from "@/sanity/lib/fetchers";
 import { hasSanityWriteToken, writeClient } from "@/sanity/lib/writeClient";
 
 export const dynamic = "force-dynamic";
@@ -311,6 +315,18 @@ export async function GET(request: Request) {
 
   const readClient = hasSanityWriteToken ? writeClient : client;
 
+  interface SanityDocCounts {
+    drops: number;
+    products: number;
+    coreGarments: number;
+    waitlist: number;
+    candidates: number;
+    submissions: number;
+    orders: number;
+    leads: number;
+    siteSettingsCount: number;
+  }
+
   const [
     dropsResult,
     productsResult,
@@ -318,6 +334,8 @@ export async function GET(request: Request) {
     candidatesResult,
     submissionsResult,
     ordersResult,
+    coreGarmentsResult,
+    docCountsResult,
   ] = await Promise.allSettled([
     readClient.fetch<DropCampaign[]>(
       `*[_type == "drop"] | order(_createdAt desc) {
@@ -414,6 +432,22 @@ export async function GET(request: Request) {
         shippingAddress,
         items,
         "createdAt": coalesce(createdAt, _createdAt)
+      }`,
+      {},
+      { cache: "no-store" }
+    ),
+    getCoreGarments(),
+    readClient.fetch<SanityDocCounts>(
+      `{
+        "drops": count(*[_type == "drop"]),
+        "products": count(*[_type == "product"]),
+        "coreGarments": count(*[_type == "coreGarment"]),
+        "waitlist": count(*[_type == "waitlistEntry"]),
+        "candidates": count(*[_type == "designVoteCandidate"]),
+        "submissions": count(*[_type == "creatorSubmission"]),
+        "orders": count(*[_type == "order"]),
+        "leads": count(*[_type == "leadCapture"]),
+        "siteSettingsCount": count(*[_type == "siteSettings"])
       }`,
       {},
       { cache: "no-store" }
@@ -515,15 +549,63 @@ export async function GET(request: Request) {
         }))
       : FALLBACK_ORDERS;
 
+  const coreGarments =
+    coreGarmentsResult.status === "fulfilled" &&
+    Array.isArray(coreGarmentsResult.value) &&
+    coreGarmentsResult.value.length > 0
+      ? coreGarmentsResult.value
+      : CORE_COLLECTION_GARMENTS;
+
+  const counts =
+    docCountsResult.status === "fulfilled" && docCountsResult.value
+      ? docCountsResult.value
+      : {
+          drops: rawDrops.length,
+          products: rawProducts.length,
+          coreGarments: 0,
+          waitlist: rawWaitlist.length,
+          candidates: rawCandidates.length,
+          submissions: rawSubmissions.length,
+          orders: rawOrders.length,
+          leads: 0,
+          siteSettingsCount: 0,
+        };
+
   return NextResponse.json({
     ok: true,
     hasWriteAccess: hasSanityWriteToken,
     drops,
     products,
+    coreGarments,
     waitlist,
     candidates,
     submissions,
     orders,
-    coreCount: CORE_COLLECTION_GARMENTS.length,
+    coreCount: coreGarments.length,
+    integrations: {
+      sanity: {
+        configured: Boolean(projectId && dataset),
+        hasWriteToken: hasSanityWriteToken,
+        projectId,
+        dataset,
+        docCounts: {
+          drops: counts.drops ?? 0,
+          products: counts.products ?? 0,
+          coreGarments: counts.coreGarments ?? 0,
+          waitlist: counts.waitlist ?? 0,
+          candidates: counts.candidates ?? 0,
+          submissions: counts.submissions ?? 0,
+          orders: counts.orders ?? 0,
+          leads: counts.leads ?? 0,
+          hasSiteSettings: (counts.siteSettingsCount ?? 0) > 0,
+        },
+      },
+      firebase: {
+        configured: isFirebaseConfigured,
+      },
+      razorpay: {
+        configured: isRazorpayConfigured,
+      },
+    },
   });
 }

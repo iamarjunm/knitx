@@ -81,11 +81,16 @@ export interface CartItem {
 export interface OrderReceipt {
   orderNumber: string;
   items: CartItem[];
+  subtotalInr?: number;
+  bundleDiscountInr?: number;
+  promoDiscountInr?: number;
+  promoCode?: string;
   totalAmountInr: number;
   paymentId: string;
   isDemo: boolean;
   customerName: string;
   customerEmail: string;
+  customerPhone?: string;
   createdAt: string;
   estimatedShipDate: string;
 }

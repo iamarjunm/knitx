@@ -1587,14 +1587,14 @@ export default function ThemesTab({ draft, patchDraft }: ThemesTabProps) {
                   </div>
                 </div>
 
-                {/* Live Product Card + 8 Swatches */}
+                {/* Live Product Card + Curated Colorways */}
                 <div className="space-y-3 p-4">
                   <div className="flex items-center justify-between">
                     <span
                       style={{ color: visuals.palette.muted }}
                       className="font-mono text-[9px] uppercase tracking-[0.16em]"
                     >
-                      8 MINERAL TONES
+                      CURATED COLORWAYS
                     </span>
                     <div className="flex items-center gap-1">
                       {draft.coreStore.palette

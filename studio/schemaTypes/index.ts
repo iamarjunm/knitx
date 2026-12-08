@@ -2,6 +2,7 @@ import type {SchemaTypeDefinition} from 'sanity'
 
 import {drop} from './drop'
 import {product} from './product'
+import {coreGarment} from './coreGarment'
 import {waitlistEntry} from './waitlistEntry'
 import {designVoteCandidate} from './designVoteCandidate'
 import {creatorSubmission} from './creatorSubmission'
@@ -13,6 +14,7 @@ export const schemaTypes: SchemaTypeDefinition[] = [
   siteSettings,
   drop,
   product,
+  coreGarment,
   waitlistEntry,
   designVoteCandidate,
   creatorSubmission,

@@ -42,6 +42,7 @@ import {
   DEFAULT_STOREFRONT_CONFIG,
   resolveThemeVisuals,
   type CoreAccessMode,
+  type CoreGarment,
   type StoreDropPhase,
   type StorefrontConfig,
 } from "@/lib/core-catalog";
@@ -147,6 +148,32 @@ interface AdminOverviewResponse {
   drop?: DropCampaign;
   drops?: DropCampaign[];
   products?: Product[];
+  coreGarments?: CoreGarment[];
+  integrations?: {
+    sanity: {
+      configured: boolean;
+      hasWriteToken: boolean;
+      projectId: string;
+      dataset: string;
+      docCounts: {
+        drops: number;
+        products: number;
+        coreGarments: number;
+        waitlist: number;
+        candidates: number;
+        submissions: number;
+        orders: number;
+        leads: number;
+        hasSiteSettings: boolean;
+      };
+    };
+    firebase: {
+      configured: boolean;
+    };
+    razorpay: {
+      configured: boolean;
+    };
+  };
   waitlist?: AdminWaitlistEntry[];
   orders?: Array<
     Omit<AdminOrder, "status" | "totalAmountInr" | "items"> & {
@@ -483,6 +510,9 @@ export default function AdminPortalClient() {
   // Operational data
   const [drop, setDrop] = useState<DropCampaign>(FALLBACK_DROP);
   const [products, setProducts] = useState<Product[]>(FALLBACK_PRODUCTS);
+  const [coreGarments, setCoreGarments] = useState<CoreGarment[]>([]);
+  const [integrations, setIntegrations] =
+    useState<AdminOverviewResponse["integrations"] | null>(null);
   const [waitlist, setWaitlist] =
     useState<AdminWaitlistEntry[]>(FALLBACK_WAITLIST);
   const [orders, setOrders] = useState<AdminOrder[]>(FALLBACK_ORDERS);
@@ -644,6 +674,14 @@ export default function AdminPortalClient() {
 
         if (Array.isArray(data.products) && data.products.length > 0) {
           setProducts(data.products);
+        }
+
+        if (Array.isArray(data.coreGarments) && data.coreGarments.length > 0) {
+          setCoreGarments(data.coreGarments);
+        }
+
+        if (data.integrations) {
+          setIntegrations(data.integrations);
         }
 
         if (Array.isArray(data.waitlist) && data.waitlist.length > 0) {
@@ -1358,7 +1396,7 @@ export default function AdminPortalClient() {
     {
       id: "core",
       label: "Core Catalog",
-      subtitle: "8-color palette, Hero collection cards & Complete-the-Set bundle",
+      subtitle: "Color palette, Core products, Hero cards & Complete-the-Set bundle",
       icon: Shirt,
       badge: draft.coreStore.palette.filter((c) => c.active).length,
     },
@@ -1870,6 +1908,173 @@ export default function AdminPortalClient() {
                     />
                   </div>
                 </div>
+              </div>
+
+              {/* System & Sanity CMS Status Panel */}
+              <div
+                id="kx-admin-system-status"
+                className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-5 space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-3.5">
+                  <div>
+                    <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#666666]">
+                      SYSTEM &amp; SANITY STATUS
+                    </div>
+                    <p className="mt-0.5 text-[12px] text-[#666666]">
+                      Live connection telemetry for Sanity CMS, Firebase Auth, and Razorpay Checkout.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() => void fetchOverview(adminCode)}
+                    disabled={refreshing}
+                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#000000] hover:border-[#000000] disabled:opacity-40"
+                  >
+                    <RefreshCw
+                      className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`}
+                    />
+                    <span>REFRESH STATUS</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  {/* Sanity Card */}
+                  <div className="rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#000000]">
+                        SANITY CMS
+                      </span>
+                      <span
+                        className={`border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                          integrations?.sanity.configured
+                            ? "border-[#000000] bg-[#000000] text-[#FFFFFF]"
+                            : "border-[#E5E5E7] bg-white text-[#666666]"
+                        }`}
+                      >
+                        {integrations?.sanity.configured
+                          ? integrations.sanity.hasWriteToken
+                            ? "READ + WRITE"
+                            : "READ-ONLY"
+                          : "FALLBACK"}
+                      </span>
+                    </div>
+                    <div className="mt-2 font-mono text-[11px] text-[#666666]">
+                      Project:{" "}
+                      <span className="font-semibold text-[#000000]">
+                        {integrations?.sanity.projectId || "unconfigured"}
+                      </span>{" "}
+                      /{" "}
+                      <span className="font-semibold text-[#000000]">
+                        {integrations?.sanity.dataset || "production"}
+                      </span>
+                    </div>
+                    <div className="mt-1 font-mono text-[10px] text-[#666666]">
+                      Site Settings Doc:{" "}
+                      <span className="font-semibold text-[#000000]">
+                        {integrations?.sanity.docCounts.hasSiteSettings
+                          ? "PRESENT"
+                          : "FALLBACK DEFAULT"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Firebase Card */}
+                  <div className="rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#000000]">
+                        FIREBASE AUTH
+                      </span>
+                      <span
+                        className={`border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                          integrations?.firebase.configured
+                            ? "border-[#000000] bg-[#000000] text-[#FFFFFF]"
+                            : "border-[#E5E5E7] bg-white text-[#666666]"
+                        }`}
+                      >
+                        {integrations?.firebase.configured
+                          ? "CONFIGURED"
+                          : "LOCAL DEMO"}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-[11px] text-[#666666]">
+                      Handles collector Google Sign-In, email/password sessions, and UID-verified community votes.
+                    </p>
+                  </div>
+
+                  {/* Razorpay Card */}
+                  <div className="rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#000000]">
+                        RAZORPAY CHECKOUT
+                      </span>
+                      <span
+                        className={`border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                          integrations?.razorpay.configured
+                            ? "border-[#000000] bg-[#000000] text-[#FFFFFF]"
+                            : "border-[#E5E5E7] bg-white text-[#666666]"
+                        }`}
+                      >
+                        {integrations?.razorpay.configured
+                          ? "KEYS LOADED"
+                          : "SANDBOX DEMO"}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-[11px] text-[#666666]">
+                      Server-recomputed bundle &amp; promo totals enforced on /api/razorpay/verify.
+                    </p>
+                  </div>
+                </div>
+
+                {integrations?.sanity.docCounts ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-[#E5E5E7] bg-white px-3.5 py-2.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#666666]">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <span>
+                        DROPS:{" "}
+                        <strong className="text-[#000000]">
+                          {integrations.sanity.docCounts.drops}
+                        </strong>
+                      </span>
+                      <span>
+                        DROP PIECES:{" "}
+                        <strong className="text-[#000000]">
+                          {integrations.sanity.docCounts.products}
+                        </strong>
+                      </span>
+                      <span>
+                        CORE GARMENTS:{" "}
+                        <strong className="text-[#000000]">
+                          {integrations.sanity.docCounts.coreGarments}
+                        </strong>
+                      </span>
+                      <span>
+                        WAITLIST:{" "}
+                        <strong className="text-[#000000]">
+                          {integrations.sanity.docCounts.waitlist}
+                        </strong>
+                      </span>
+                      <span>
+                        ORDERS:{" "}
+                        <strong className="text-[#000000]">
+                          {integrations.sanity.docCounts.orders}
+                        </strong>
+                      </span>
+                      <span>
+                        LEADS:{" "}
+                        <strong className="text-[#000000]">
+                          {integrations.sanity.docCounts.leads}
+                        </strong>
+                      </span>
+                    </div>
+                    <span className="text-[9px] text-[#666666]">
+                      LOCAL STUDIO: RUN{" "}
+                      <code className="bg-[#F8F8F9] px-1 text-[#000000]">
+                        pnpm run dev:studio
+                      </code>{" "}
+                      (PORT 3333)
+                    </span>
+                  </div>
+                ) : null}
               </div>
 
               {/* Live Quick-Toggles Control Strip */}
@@ -3354,7 +3559,37 @@ export default function AdminPortalClient() {
           {/* TAB 4: CORE CATALOG (MODULAR TAB)                                */}
           {/* ================================================================ */}
           {activeTab === "core" && (
-            <CoreCatalogTab draft={draft} patchDraft={patchDraft} />
+            <CoreCatalogTab
+              draft={draft}
+              patchDraft={patchDraft}
+              initialGarments={coreGarments}
+              onSyncCoreGarment={async (mode, payload) => {
+                const action =
+                  mode === "create"
+                    ? "create_core_garment"
+                    : mode === "delete"
+                      ? "delete_core_garment"
+                      : "update_core_garment";
+                const res = await postAdminAction(action, payload);
+                if (res.ok) {
+                  pushToast(
+                    "success",
+                    mode === "delete"
+                      ? "Core garment deleted."
+                      : res.data.persistedToStudio
+                        ? "Core garment synced to Sanity CMS."
+                        : "Core garment updated in storefront config."
+                  );
+                } else {
+                  pushToast("error", res.data.error || "Core garment sync failed.");
+                }
+                return {
+                  ok: res.ok,
+                  persistedToStudio: res.data.persistedToStudio,
+                  garment: (res.data as { garment?: CoreGarment }).garment,
+                };
+              }}
+            />
           )}
 
           {/* ================================================================ */}

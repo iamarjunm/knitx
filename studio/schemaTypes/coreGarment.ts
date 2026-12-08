@@ -1,0 +1,207 @@
+import {defineArrayMember, defineField, defineType} from 'sanity'
+import {CubeIcon} from '@sanity/icons'
+
+export const coreGarment = defineType({
+  name: 'coreGarment',
+  title: 'Core Garment',
+  type: 'document',
+  icon: CubeIcon,
+  groups: [
+    {name: 'identity', title: 'Identity & Pricing', default: true},
+    {name: 'craft', title: 'Fabric & Sizing'},
+    {name: 'swatches', title: 'Mineral Colorways & Media'},
+  ],
+  fields: [
+    defineField({
+      name: 'serialCode',
+      title: 'Serial Code',
+      type: 'string',
+      group: 'identity',
+      description: 'Core catalog code, e.g. "KX-CORE-01".',
+      validation: (Rule) => Rule.required(),
+    }),
+    defineField({
+      name: 'title',
+      title: 'Garment Title',
+      type: 'string',
+      group: 'identity',
+      validation: (Rule) => Rule.required().min(2).max(120),
+    }),
+    defineField({
+      name: 'slug',
+      title: 'Slug',
+      type: 'slug',
+      group: 'identity',
+      options: {
+        source: 'title',
+        maxLength: 96,
+      },
+      validation: (Rule) => Rule.required(),
+    }),
+    defineField({
+      name: 'category',
+      title: 'Category',
+      type: 'string',
+      group: 'identity',
+      initialValue: 'Hoodie',
+      options: {
+        list: [
+          {title: 'Hoodie', value: 'Hoodie'},
+          {title: 'Sweatshirt', value: 'Sweatshirt'},
+          {title: 'Jogger', value: 'Jogger'},
+          {title: 'Tee', value: 'Tee'},
+          {title: 'Zip', value: 'Zip'},
+          {title: 'Crewneck', value: 'Crewneck'},
+          {title: 'Trouser', value: 'Trouser'},
+          {title: 'Long Sleeve', value: 'Long Sleeve'},
+        ],
+      },
+      validation: (Rule) => Rule.required(),
+    }),
+    defineField({
+      name: 'priceInr',
+      title: 'Price (INR ₹)',
+      type: 'number',
+      group: 'identity',
+      validation: (Rule) => Rule.required().integer().positive(),
+    }),
+    defineField({
+      name: 'inStock',
+      title: 'In Stock',
+      type: 'boolean',
+      group: 'identity',
+      initialValue: true,
+    }),
+    defineField({
+      name: 'order',
+      title: 'Display Order',
+      type: 'number',
+      group: 'identity',
+      initialValue: 0,
+    }),
+    defineField({
+      name: 'gsmWeight',
+      title: 'Fabric GSM Weight',
+      type: 'string',
+      group: 'craft',
+      description: 'e.g. "460 GSM" or "440 GSM".',
+    }),
+    defineField({
+      name: 'fabric',
+      title: 'Fabric Composition',
+      type: 'string',
+      group: 'craft',
+    }),
+    defineField({
+      name: 'fit',
+      title: 'Fit & Silhouette',
+      type: 'string',
+      group: 'craft',
+    }),
+    defineField({
+      name: 'description',
+      title: 'Editorial Description',
+      type: 'text',
+      rows: 4,
+      group: 'craft',
+    }),
+    defineField({
+      name: 'craftsmanship',
+      title: 'Craftsmanship Details',
+      type: 'array',
+      group: 'craft',
+      of: [defineArrayMember({type: 'string'})],
+    }),
+    defineField({
+      name: 'sizes',
+      title: 'Available Sizes',
+      type: 'array',
+      group: 'craft',
+      of: [defineArrayMember({type: 'string'})],
+      initialValue: ['S', 'M', 'L', 'XL'],
+    }),
+    defineField({
+      name: 'productionDays',
+      title: 'Production Lead Time (Days)',
+      type: 'number',
+      group: 'craft',
+      initialValue: 5,
+      validation: (Rule) => Rule.integer().min(1).max(90),
+    }),
+    defineField({
+      name: 'defaultSwatchId',
+      title: 'Default Colorway ID',
+      type: 'string',
+      group: 'swatches',
+      initialValue: 'washed-obsidian',
+    }),
+    defineField({
+      name: 'swatches',
+      title: 'Colorway Swatches',
+      type: 'array',
+      group: 'swatches',
+      of: [
+        defineArrayMember({
+          type: 'object',
+          name: 'coreSwatchItem',
+          fields: [
+            defineField({
+              name: 'id',
+              title: 'Colorway ID',
+              type: 'string',
+              validation: (Rule) => Rule.required(),
+            }),
+            defineField({
+              name: 'name',
+              title: 'Colorway Name',
+              type: 'string',
+              validation: (Rule) => Rule.required(),
+            }),
+            defineField({
+              name: 'hex',
+              title: 'Hex Code',
+              type: 'string',
+              validation: (Rule) => Rule.required(),
+            }),
+            defineField({
+              name: 'borderHex',
+              title: 'Border Hex (Optional)',
+              type: 'string',
+            }),
+            defineField({
+              name: 'image',
+              title: 'Studio Photo (Sanity Asset)',
+              type: 'image',
+              options: {hotspot: true},
+            }),
+            defineField({
+              name: 'imageUrl',
+              title: 'Direct Image Path / URL',
+              type: 'string',
+              description: 'Fallback path e.g. "/images/core/core-hoodie-chalk-bone.jpg".',
+            }),
+            defineField({
+              name: 'hasDedicatedPhoto',
+              title: 'Dedicated Solo Colorway Photo',
+              type: 'boolean',
+              initialValue: false,
+            }),
+          ],
+          preview: {
+            select: {
+              title: 'name',
+              subtitle: 'id',
+              media: 'image',
+            },
+          },
+        }),
+      ],
+    }),
+  ],
+  preview: {
+    select: {
+      title: 'title',
+      subtitle: 'serialCode',
+    },
+  },
+})

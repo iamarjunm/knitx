@@ -102,6 +102,7 @@ export default function VaultBagDrawer() {
     cart,
     cartOpen,
     setCartOpen,
+    updateCartQuantity,
     removeFromCart,
     clearCart,
     cartTotalInr,
@@ -136,7 +137,7 @@ export default function VaultBagDrawer() {
       priceInr: item.product.priceInr,
       quantity: item.quantity,
     })),
-    config.coreStore?.bundleDiscountInr ?? 500
+    config.coreStore?.bundleDiscountInr ?? 0
   );
   const promoDiscountInr = appliedPromo?.promoDiscountInr ?? 0;
   const finalTotalInr = Math.max(
@@ -191,6 +192,51 @@ export default function VaultBagDrawer() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Re-validate or clear applied promo whenever bag subtotal changes
+  useEffect(() => {
+    const activeCode = appliedPromo?.code;
+    if (!activeCode) return;
+    if (cartTotalInr <= 0) {
+      setAppliedPromo(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/offers/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            code: activeCode,
+            items: cart,
+            subtotalInr: cartTotalInr,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          valid?: boolean;
+          code?: string;
+          label?: string;
+          promoDiscountInr?: number;
+        };
+        if (cancelled) return;
+        if (!res.ok || !data.valid || !data.code) {
+          setAppliedPromo(null);
+          return;
+        }
+        setAppliedPromo({
+          code: data.code,
+          label: data.label || data.code,
+          promoDiscountInr: Number(data.promoDiscountInr) || 0,
+        });
+      } catch {
+        // Keep current state if validation endpoint is temporarily unavailable
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [cartTotalInr, appliedPromo?.code]);
 
   useEffect(() => {
     if (cartOpen) {
@@ -278,6 +324,8 @@ export default function VaultBagDrawer() {
             customerName: fullName.trim(),
             customerEmail,
             shippingAddress,
+            customerPhone: phone.trim(),
+            ...(appliedPromo?.code ? { promoCode: appliedPromo.code } : {}),
             uid: user?.uid,
           }),
         });
@@ -569,10 +617,42 @@ export default function VaultBagDrawer() {
                               </p>
                             </div>
 
-                            <div className="mt-3 flex items-baseline justify-between">
-                              <span className="font-mono text-[10px] tracking-[0.1em] text-muted uppercase">
-                                Cut & sew · {item.product.productionDays}d
-                              </span>
+                            <div className="mt-3 flex items-center justify-between gap-2">
+                              <div className="inline-flex items-center border border-hairline bg-paper/60">
+                                <button
+                                  type="button"
+                                  suppressHydrationWarning
+                                  onClick={() =>
+                                    updateCartQuantity(
+                                      item.product._id,
+                                      item.size,
+                                      -1
+                                    )
+                                  }
+                                  aria-label={`Decrease quantity of ${item.product.title}`}
+                                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center font-mono text-xs text-ink transition-colors hover:bg-ink hover:text-paper"
+                                >
+                                  -
+                                </button>
+                                <span className="min-w-[26px] text-center font-mono text-[11px] font-medium tabular-nums text-ink">
+                                  {item.quantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  suppressHydrationWarning
+                                  onClick={() =>
+                                    updateCartQuantity(
+                                      item.product._id,
+                                      item.size,
+                                      1
+                                    )
+                                  }
+                                  aria-label={`Increase quantity of ${item.product.title}`}
+                                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center font-mono text-xs text-ink transition-colors hover:bg-ink hover:text-paper"
+                                >
+                                  +
+                                </button>
+                              </div>
                               <span className="font-mono text-sm font-medium text-ink">
                                 {formatInr(
                                   item.product.priceInr * item.quantity
@@ -769,7 +849,7 @@ export default function VaultBagDrawer() {
                         type="submit"
                         suppressHydrationWarning
                         disabled={Boolean(processingStage)}
-                        className="mt-5 flex w-full cursor-pointer items-center justify-center rounded-full bg-[#8E1C1C] py-4 font-sans text-xs font-semibold tracking-[0.16em] text-white uppercase transition-colors hover:bg-[#111110] disabled:opacity-50"
+                        className="mt-5 flex w-full cursor-pointer items-center justify-center rounded-full bg-[#0A0A0A] py-4 font-sans text-xs font-semibold tracking-[0.16em] text-white uppercase transition-colors hover:bg-[#1E1E22] disabled:opacity-50"
                       >
                         Complete Order — {formatInr(finalTotalInr)}
                       </button>

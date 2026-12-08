@@ -60,7 +60,7 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   accentColor: "#E11D2E",
   announcementEnabled: false,
   announcementText:
-    "KNITX CORE LIVE · 400–460 GSM HOODIES, SWEATSHIRTS & JOGGERS · 8 MINERAL COLORS",
+    "KNITX CORE LIVE · 400–460 GSM HOODIES, SWEATSHIRTS & JOGGERS · GARMENT-DYED COLORWAYS",
   heroEyebrow: "EDITION 01 · LIMITED DROPS & HEAVYWEIGHT CORE",
   heroTitleOverride: "",
   heroSubtitle:
@@ -74,7 +74,7 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   coreEnabled: true,
   coreTitle: "KNITX CORE",
   coreSubtitle:
-    "Heavyweight 400–460 GSM hoodies, sweatshirts, and joggers in 8 mineral colorways with subtle signature KNITX branding.",
+    "Heavyweight 400–460 GSM hoodies, sweatshirts, and joggers in curated mineral colorways with subtle signature KNITX branding.",
   coreLaunchOffsetDays: 0,
   coreLaunchDateOverride: "",
   coreAccessMode: "open",
@@ -94,31 +94,139 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   campaignStudio: DEFAULT_CAMPAIGN_STUDIO_CONFIG,
 };
 
-const SWATCH_IMAGES: Record<string, string> = {
-  "washed-obsidian": "/images/v13-core-hoodie-obsidian.jpg",
-  "chalk-bone": "/images/v12-core-colorways-stack.jpg",
-  "mineral-slate": "/images/v12-core-hoodie-slate.jpg",
-  "warm-sand": "/images/v13-core-sweatshirt-sand.jpg",
-  "deep-espresso": "/images/v13-core-jogger-set.jpg",
-  "sage-stone": "/images/v12-core-campaign-duo.jpg",
-  "midnight-navy": "/images/v13-core-navy-rust-duo.jpg",
-  "crimson-rust": "/images/v13-core-8color-macro.jpg",
+type CoreSwatchMap = Record<
+  string,
+  { imageUrl: string; hasDedicatedPhoto: boolean }
+>;
+
+const HOODIE_PULLOVER_SWATCH_MAP: CoreSwatchMap = {
+  "washed-obsidian": {
+    imageUrl: "/images/v13-core-hoodie-obsidian.jpg",
+    hasDedicatedPhoto: true,
+  },
+  "chalk-bone": {
+    imageUrl: "/images/core/core-hoodie-chalk-bone.jpg",
+    hasDedicatedPhoto: true,
+  },
+  "mineral-slate": {
+    imageUrl: "/images/v12-core-hoodie-slate.jpg",
+    hasDedicatedPhoto: true,
+  },
+  "sage-stone": {
+    imageUrl: "/images/core/core-hoodie-sage-stone.jpg",
+    hasDedicatedPhoto: true,
+  },
+  "midnight-navy": {
+    imageUrl: "/images/core/core-zip-midnight-navy.jpg",
+    hasDedicatedPhoto: false,
+  },
+  "crimson-rust": {
+    imageUrl: "/images/core/core-hoodie-crimson-rust.jpg",
+    hasDedicatedPhoto: true,
+  },
+  "warm-sand": {
+    imageUrl: "/images/v13-core-sweatshirt-sand.jpg",
+    hasDedicatedPhoto: false,
+  },
+  "deep-espresso": {
+    imageUrl: "/images/v13-core-jogger-set.jpg",
+    hasDedicatedPhoto: false,
+  },
+};
+
+const HOODIE_ZIP_SWATCH_MAP: CoreSwatchMap = {
+  ...HOODIE_PULLOVER_SWATCH_MAP,
+  "midnight-navy": {
+    imageUrl: "/images/core/core-zip-midnight-navy.jpg",
+    hasDedicatedPhoto: true,
+  },
+};
+
+const SWEATSHIRT_SWATCH_MAP: CoreSwatchMap = {
+  "washed-obsidian": {
+    imageUrl: "/images/v13-core-hoodie-obsidian.jpg",
+    hasDedicatedPhoto: false,
+  },
+  "chalk-bone": {
+    imageUrl: "/images/core/core-sweatshirt-chalk-bone.jpg",
+    hasDedicatedPhoto: true,
+  },
+  "warm-sand": {
+    imageUrl: "/images/v13-core-sweatshirt-sand.jpg",
+    hasDedicatedPhoto: true,
+  },
+  "mineral-slate": {
+    imageUrl: "/images/v12-core-hoodie-slate.jpg",
+    hasDedicatedPhoto: false,
+  },
+  "deep-espresso": {
+    imageUrl: "/images/v13-core-jogger-set.jpg",
+    hasDedicatedPhoto: false,
+  },
+  "sage-stone": {
+    imageUrl: "/images/v12-core-campaign-duo.jpg",
+    hasDedicatedPhoto: false,
+  },
+  "midnight-navy": {
+    imageUrl: "/images/v13-core-navy-rust-duo.jpg",
+    hasDedicatedPhoto: false,
+  },
+  "crimson-rust": {
+    imageUrl: "/images/core/core-hoodie-crimson-rust.jpg",
+    hasDedicatedPhoto: false,
+  },
+};
+
+const JOGGER_SWATCH_MAP: CoreSwatchMap = {
+  "washed-obsidian": {
+    imageUrl: "/images/core/core-jogger-obsidian.jpg",
+    hasDedicatedPhoto: true,
+  },
+  "mineral-slate": {
+    imageUrl: "/images/core/core-jogger-mineral-slate.jpg",
+    hasDedicatedPhoto: true,
+  },
+  "deep-espresso": {
+    imageUrl: "/images/v13-core-jogger-set.jpg",
+    hasDedicatedPhoto: true,
+  },
+  "chalk-bone": {
+    imageUrl: "/images/core/core-sweatshirt-chalk-bone.jpg",
+    hasDedicatedPhoto: false,
+  },
+  "warm-sand": {
+    imageUrl: "/images/v13-core-sweatshirt-sand.jpg",
+    hasDedicatedPhoto: false,
+  },
+  "sage-stone": {
+    imageUrl: "/images/v12-core-campaign-duo.jpg",
+    hasDedicatedPhoto: false,
+  },
+  "midnight-navy": {
+    imageUrl: "/images/v13-core-navy-rust-duo.jpg",
+    hasDedicatedPhoto: false,
+  },
+  "crimson-rust": {
+    imageUrl: "/images/core/core-hoodie-crimson-rust.jpg",
+    hasDedicatedPhoto: false,
+  },
 };
 
 function buildStarterSwatches(
-  primaryImage: string,
-  defaultSwatchId: string
+  swatchMap: CoreSwatchMap,
+  fallbackImage: string
 ): CoreSwatch[] {
-  return DEFAULT_CORE_PALETTE.map((color) => ({
-    id: color.id,
-    name: color.name,
-    hex: color.hex,
-    ...(color.borderHex ? { borderHex: color.borderHex } : {}),
-    imageUrl:
-      color.id === defaultSwatchId
-        ? primaryImage
-        : (SWATCH_IMAGES[color.id] ?? primaryImage),
-  }));
+  return DEFAULT_CORE_PALETTE.map((color) => {
+    const mapped = swatchMap[color.id];
+    return {
+      id: color.id,
+      name: color.name,
+      hex: color.hex,
+      ...(color.borderHex ? { borderHex: color.borderHex } : {}),
+      imageUrl: mapped?.imageUrl ?? fallbackImage,
+      hasDedicatedPhoto: mapped?.hasDedicatedPhoto ?? false,
+    };
+  });
 }
 
 export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
@@ -144,8 +252,8 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     defaultSwatchId: "washed-obsidian",
     inStock: true,
     swatches: buildStarterSwatches(
-      "/images/v13-core-hoodie-obsidian.jpg",
-      "washed-obsidian"
+      HOODIE_PULLOVER_SWATCH_MAP,
+      "/images/v13-core-hoodie-obsidian.jpg"
     ),
   },
   {
@@ -158,7 +266,7 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     fabric: "100% Heavy Combed Cotton French Terry",
     fit: "Wide Chest · Gently Tapered Rib Waistband",
     description:
-      "Clean, sculptural sweatshirt with reverse-side flatlock shoulder reinforcement and a thick ribbed neckline across all 8 mineral colorways.",
+      "Clean, sculptural sweatshirt with reverse-side flatlock shoulder reinforcement and a thick ribbed neckline across curated mineral colorways.",
     craftsmanship: [
       "440 GSM pre-shrunk heavyweight French terry",
       "Subtle tonal flatlock shoulder seam articulation",
@@ -170,8 +278,8 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     defaultSwatchId: "warm-sand",
     inStock: true,
     swatches: buildStarterSwatches(
-      "/images/v13-core-sweatshirt-sand.jpg",
-      "warm-sand"
+      SWEATSHIRT_SWATCH_MAP,
+      "/images/v13-core-sweatshirt-sand.jpg"
     ),
   },
   {
@@ -196,8 +304,8 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     defaultSwatchId: "deep-espresso",
     inStock: true,
     swatches: buildStarterSwatches(
-      "/images/v13-core-jogger-set.jpg",
-      "deep-espresso"
+      JOGGER_SWATCH_MAP,
+      "/images/v13-core-jogger-set.jpg"
     ),
   },
   {
@@ -222,8 +330,8 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     defaultSwatchId: "midnight-navy",
     inStock: true,
     swatches: buildStarterSwatches(
-      "/images/v13-core-navy-rust-duo.jpg",
-      "midnight-navy"
+      HOODIE_ZIP_SWATCH_MAP,
+      "/images/core/core-zip-midnight-navy.jpg"
     ),
   },
   {
@@ -240,7 +348,7 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     craftsmanship: [
       "440 GSM dense combed cotton loopback",
       "High-recovery 2x2 ribbed cuffs and hem",
-      "Tonal mineral garment dye across 8 signature tones",
+      "Tonal mineral garment dye across curated mineral tones",
       "Pre-shrunk studio finish",
     ],
     sizes: ["S", "M", "L", "XL"],
@@ -248,8 +356,8 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     defaultSwatchId: "chalk-bone",
     inStock: true,
     swatches: buildStarterSwatches(
-      "/images/v12-core-colorways-stack.jpg",
-      "chalk-bone"
+      SWEATSHIRT_SWATCH_MAP,
+      "/images/core/core-sweatshirt-chalk-bone.jpg"
     ),
   },
   {
@@ -274,8 +382,8 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     defaultSwatchId: "mineral-slate",
     inStock: true,
     swatches: buildStarterSwatches(
-      "/images/v12-core-hoodie-slate.jpg",
-      "mineral-slate"
+      JOGGER_SWATCH_MAP,
+      "/images/core/core-jogger-mineral-slate.jpg"
     ),
   },
 ];
