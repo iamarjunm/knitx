@@ -11,7 +11,7 @@ import React, {
 import {
   createUserWithEmailAndPassword,
   getFirebaseAuth,
-  googleProvider,
+  getGoogleProvider,
   isFirebaseConfigured,
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -57,6 +57,29 @@ function loadDemoUser(): AuthUser | null {
   }
 }
 
+function recordLoginAnalytics(mapped: AuthUser): void {
+  if (typeof window === "undefined") return;
+  try {
+    const visitorId =
+      window.localStorage.getItem("knitx_visitor_id")?.trim() || mapped.uid;
+    void fetch("/api/analytics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "login",
+        visitorId,
+        userId: mapped.uid,
+        userEmail: mapped.email,
+        userName: mapped.displayName,
+        path: window.location.pathname || "/",
+      }),
+      keepalive: true,
+    }).catch(() => undefined);
+  } catch {
+    // Non-blocking login analytics
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -96,7 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInDemo = useCallback(
     (name?: string, email?: string): AuthUser => {
-      const cleanName = name?.trim() || "Aarav Archive";
+      const cleanName = name?.trim() || "KNITX Member";
       const cleanEmail =
         email?.trim().toLowerCase() || "collector@knitx.in";
       const slug = cleanEmail.replace(/[^a-z0-9]/g, "").slice(0, 12) || "member";
@@ -114,6 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setUser(demoUser);
       setAuthModalOpen(false);
+      recordLoginAnalytics(demoUser);
       return demoUser;
     },
     []
@@ -121,12 +145,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithGoogle = useCallback(async (): Promise<AuthUser> => {
     const auth = getFirebaseAuth();
-    if (!auth) {
+    const provider = getGoogleProvider();
+    if (!auth || !provider) {
       throw new Error(
         "Google sign-in is not active in preview mode. Use Demo Pass below to continue."
       );
     }
-    const result = await signInWithPopup(auth, googleProvider);
+    const result = await signInWithPopup(auth, provider);
     const fbUser = result.user;
     const mapped: AuthUser = {
       uid: fbUser.uid,
@@ -141,6 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setUser(mapped);
     setAuthModalOpen(false);
+    recordLoginAnalytics(mapped);
     return mapped;
   }, []);
 
@@ -167,6 +193,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setUser(mapped);
       setAuthModalOpen(false);
+      recordLoginAnalytics(mapped);
       return mapped;
     },
     []
@@ -204,6 +231,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setUser(mapped);
       setAuthModalOpen(false);
+      recordLoginAnalytics(mapped);
       return mapped;
     },
     []

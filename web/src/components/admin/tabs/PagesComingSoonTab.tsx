@@ -1,32 +1,47 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  Check,
+  Copy,
   Eye,
   EyeOff,
   Globe,
   LayoutTemplate,
   Lock,
   Plus,
+  Rocket,
   RotateCcw,
   Sparkles,
   Trash2,
 } from "lucide-react";
 import {
+  AdminDateTimeField,
+  AdminSegmentedTabs,
+  AdminSwitch,
+} from "@/components/admin/AdminUi";
+import {
   DEFAULT_HOME_SECTIONS,
+  DEFAULT_LAUNCH_SEQUENCE,
+  DEFAULT_PREVIEW_ACCESS,
   DEFAULT_SUB_BRANDS_CONFIG,
   HOME_SECTION_CATALOG,
   MANAGED_PAGE_KEYS,
   PRODUCT_CARD_DESIGNS,
+  applyLaunchPhasePreset,
   reorderOrderedItems,
   type ComingSoonGate,
   type CoreSubBrandConfig,
   type GateStatus,
   type HomeSectionItem,
   type HomeSectionType,
+  type LaunchPhaseEntry,
+  type LaunchPhaseId,
+  type LaunchSequenceConfig,
   type ManagedPageKey,
+  type PreviewAccessConfig,
   type PriveSubBrandConfig,
   type ProductCardDesign,
   type SiteAccessConfig,
@@ -35,12 +50,18 @@ import {
   type SubBrandsConfig,
 } from "@/lib/core-catalog";
 
+export type PagesGatesSubTab = "launch" | "houses" | "preview";
+
 interface PagesComingSoonTabProps {
   draft: StorefrontConfig;
   patchDraft: <K extends keyof StorefrontConfig>(
     key: K,
     value: StorefrontConfig[K]
   ) => void;
+  mode?: "gates" | "studio" | "all";
+  subTab?: PagesGatesSubTab;
+  onSubTabChange?: (next: PagesGatesSubTab) => void;
+  onApplyLaunchPhase?: (phaseId: LaunchPhaseId) => void;
   onSaveNow?: () => void;
   saving?: boolean;
   draftDirty?: boolean;
@@ -74,10 +95,6 @@ const INTERACTIVE_SECTION_TYPES = new Set<HomeSectionType>([
   "live_fabric_loom",
   "offer_game",
 ]);
-
-function futureIsoDays(days: number): string {
-  return new Date(Date.now() + days * 86400 * 1000).toISOString();
-}
 
 function renderCardDesignPreview(design: ProductCardDesign) {
   if (design === "editorial_poster") {
@@ -145,6 +162,10 @@ function renderCardDesignPreview(design: ProductCardDesign) {
 export default function PagesComingSoonTab({
   draft,
   patchDraft,
+  mode = "all",
+  subTab: controlledSubTab,
+  onSubTabChange,
+  onApplyLaunchPhase,
   onSaveNow,
   saving = false,
   draftDirty = false,
@@ -152,6 +173,27 @@ export default function PagesComingSoonTab({
 }: PagesComingSoonTabProps) {
   const { siteAccess } = draft;
   const subBrands: SubBrandsConfig = draft.subBrands || DEFAULT_SUB_BRANDS_CONFIG;
+  const launchSequence: LaunchSequenceConfig =
+    draft.launchSequence || DEFAULT_LAUNCH_SEQUENCE;
+  const previewAccess: PreviewAccessConfig =
+    draft.previewAccess || DEFAULT_PREVIEW_ACCESS;
+  const gsmRangeLabel =
+    draft.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM";
+  const [previewUrlCopied, setPreviewUrlCopied] = useState(false);
+  const [internalSubTab, setInternalSubTab] =
+    useState<PagesGatesSubTab>("launch");
+  const activeSubTab = controlledSubTab ?? internalSubTab;
+  const setActiveSubTab = (next: PagesGatesSubTab) => {
+    setInternalSubTab(next);
+    onSubTabChange?.(next);
+  };
+  const showLaunch =
+    mode === "all" || (mode === "gates" && activeSubTab === "launch");
+  const showHouses =
+    mode === "all" || (mode === "gates" && activeSubTab === "houses");
+  const showPreview =
+    mode === "all" || (mode === "gates" && activeSubTab === "preview");
+  const showStudio = mode === "all" || mode === "studio";
 
   const homeSections = Array.isArray(siteAccess.homeSections)
     ? siteAccess.homeSections
@@ -162,6 +204,51 @@ export default function PagesComingSoonTab({
 
   const updateSiteAccess = (patch: Partial<SiteAccessConfig>) => {
     patchDraft("siteAccess", { ...siteAccess, ...patch });
+  };
+
+  const updateLaunchSequence = (patch: Partial<LaunchSequenceConfig>) => {
+    patchDraft("launchSequence", { ...launchSequence, ...patch });
+  };
+
+  const updateLaunchPhaseEntry = (
+    phaseId: LaunchPhaseId,
+    patch: Partial<LaunchPhaseEntry>
+  ) => {
+    updateLaunchSequence({
+      phases: launchSequence.phases.map((p) =>
+        p.id === phaseId ? { ...p, ...patch } : p
+      ),
+    });
+  };
+
+  const handleActivatePhase = (phaseId: LaunchPhaseId) => {
+    if (onApplyLaunchPhase) {
+      onApplyLaunchPhase(phaseId);
+      return;
+    }
+    const next = applyLaunchPhasePreset(draft, phaseId);
+    patchDraft("launchSequence", next.launchSequence);
+    patchDraft("siteAccess", next.siteAccess);
+    patchDraft("subBrands", next.subBrands);
+    patchDraft("coreStore", next.coreStore);
+    patchDraft("engagement", next.engagement);
+  };
+
+  const updatePreviewAccess = (patch: Partial<PreviewAccessConfig>) => {
+    patchDraft("previewAccess", { ...previewAccess, ...patch });
+  };
+
+  const handleCopySecretPreviewUrl = async () => {
+    if (typeof window === "undefined" || !navigator.clipboard) return;
+    const code = (previewAccess.previewCode || "KNITX-PREVIEW").trim();
+    const url = `${window.location.origin}/?preview=${encodeURIComponent(code)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setPreviewUrlCopied(true);
+      window.setTimeout(() => setPreviewUrlCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures
+    }
   };
 
   const updateSiteGate = (patch: Partial<ComingSoonGate>) => {
@@ -341,8 +428,7 @@ export default function PagesComingSoonTab({
             }
           : type === "manifesto_ticker"
             ? {
-                customTitle:
-                  "CRAFTED IN INDIA · 400–460 GSM HEAVYWEIGHT · ZERO DEADSTOCK · CURATED COLORWAYS · NUMBERED EDITIONS",
+                customTitle: `CRAFTED IN INDIA · ${gsmRangeLabel.toUpperCase()} HEAVYWEIGHT · ZERO DEADSTOCK · CURATED COLORWAYS · NUMBERED EDITIONS`,
               }
             : type === "drops_coming_soon"
               ? {
@@ -355,8 +441,7 @@ export default function PagesComingSoonTab({
               : type === "split_campaign_feature"
                 ? {
                     customTitle: "ARCHITECTURAL WEIGHT FOR EVERYDAY ROTATION",
-                    customSubtitle:
-                      "Milled in heavyweight 400–460 GSM combed French terry, garment-dyed in small batches, and finished with subtle woven branding.",
+                    customSubtitle: `Milled in heavyweight ${gsmRangeLabel} combed French terry, garment-dyed in small batches, and finished with subtle woven branding.`,
                     customCtaLabel: "EXPLORE CORE",
                     customCtaHref: "/core",
                   }
@@ -381,56 +466,66 @@ export default function PagesComingSoonTab({
 
   return (
     <div id="kx-admin-pages-tab" className="space-y-6">
+      {mode === "gates" && !controlledSubTab ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <AdminSegmentedTabs
+            value={activeSubTab}
+            onChange={setActiveSubTab}
+            tabs={[
+              { id: "launch", label: "Launch & Coming Soon" },
+              { id: "houses", label: "Core & Privé Houses" },
+              { id: "preview", label: "Preview & Testers" },
+            ]}
+          />
+        </div>
+      ) : null}
+
+      {showLaunch ? (
+      <>
       {/* 0. Site-Wide Coming Soon Gate */}
       <section
         id="kx-admin-site-coming-soon"
-        className={`space-y-5 rounded-[3px] border border-[#E5E5E7] border-t-2 bg-[#FFFFFF] p-6 ${
+        className={`space-y-5 rounded-xl border border-[#E8E8EC] border-t-2 bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${
           siteAccess.siteWideComingSoon
             ? "border-t-[#E11D2E]"
-            : "border-t-[#0A0A0A]"
+            : "border-t-[#09090B]"
         }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E5E7] pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EFEFF3] pb-4">
           <div className="flex items-center gap-2.5">
-            <Lock className="h-4 w-4 text-[#000000]" />
+            <Lock className="h-4 w-4 text-[#52525B]" />
             <div>
-              <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
-                WHOLE-SITE COMING SOON GATE
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#09090B]">
+                Whole-Site Coming Soon Gate
               </h2>
-              <p className="text-[12px] text-[#666666]">
-                Locks all storefront routes behind the full-screen Two Houses showcase gate (/admin &amp; /studio always bypass).
+              <p className="text-[12.5px] text-[#71717A]">
+                Lock the entire public storefront behind the Two Houses showcase (/admin and /studio always stay accessible).
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              suppressHydrationWarning
-              onClick={() =>
-                updateSiteAccess({
-                  siteWideComingSoon: !siteAccess.siteWideComingSoon,
-                })
+          <div className="flex flex-wrap items-center gap-3">
+            <AdminSwitch
+              checked={siteAccess.siteWideComingSoon}
+              onCheckedChange={(checked) =>
+                updateSiteAccess({ siteWideComingSoon: checked })
               }
-              className={`h-9 cursor-pointer rounded-[2px] border px-4 font-mono text-[10px] font-bold uppercase tracking-[0.16em] transition-colors ${
+              label={
                 siteAccess.siteWideComingSoon
-                  ? "border-[#E11D2E] bg-[#E11D2E] text-white"
-                  : "border-[#0A0A0A] bg-[#0A0A0A] text-white hover:opacity-85"
-              }`}
-            >
-              {siteAccess.siteWideComingSoon
-                ? "WHOLE-SITE COMING SOON ACTIVE"
-                : "ENABLE WHOLE-SITE COMING SOON"}
-            </button>
+                  ? "Coming Soon Active"
+                  : "Storefront Open"
+              }
+              tone="danger"
+            />
             {onSaveNow ? (
               <button
                 type="button"
                 suppressHydrationWarning
                 disabled={saving}
                 onClick={onSaveNow}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-4 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#000000] hover:border-[#000000] disabled:opacity-50"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E4E4E7] bg-[#FAFAFB] px-3.5 text-[12px] font-medium text-[#09090B] hover:border-[#09090B] disabled:opacity-50"
               >
-                <span>{saving ? "SAVING..." : "SAVE SITE GATE"}</span>
+                <span>{saving ? "Saving..." : "Save Gate"}</span>
               </button>
             ) : null}
           </div>
@@ -438,8 +533,8 @@ export default function PagesComingSoonTab({
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
-              GATE MODE
+            <label className="mb-1.5 block text-[12px] font-medium text-[#3F3F46]">
+              Gate Mode
             </label>
             <select
               suppressHydrationWarning
@@ -447,7 +542,7 @@ export default function PagesComingSoonTab({
               onChange={(e) =>
                 updateSiteGate({ status: e.target.value as GateStatus })
               }
-              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[12px]"
+              className="h-10 w-full rounded-lg border border-[#E4E4E7] bg-[#FAFAFB] px-3 text-[13px] text-[#09090B]"
             >
               {GATE_STATUS_OPTIONS.filter((o) => o.value !== "hidden").map(
                 (o) => (
@@ -460,82 +555,43 @@ export default function PagesComingSoonTab({
           </div>
 
           {siteAccess.siteGate.status === "coming_soon_dated" ? (
-            <div>
-              <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
-                OPENING DATE (ISO / DATETIME)
-              </label>
-              <input
-                type="text"
-                suppressHydrationWarning
-                value={siteAccess.siteGate.launchDate || ""}
-                onChange={(e) =>
-                  updateSiteGate({ launchDate: e.target.value })
-                }
-                placeholder="2026-12-25T14:30:00.000Z"
-                className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[12px]"
-              />
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  suppressHydrationWarning
-                  onClick={() => updateSiteGate({ launchDate: "" })}
-                  className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
-                >
-                  Clear Date
-                </button>
-                <button
-                  type="button"
-                  suppressHydrationWarning
-                  onClick={() =>
-                    updateSiteGate({ launchDate: futureIsoDays(3) })
-                  }
-                  className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
-                >
-                  +3 Days
-                </button>
-                <button
-                  type="button"
-                  suppressHydrationWarning
-                  onClick={() =>
-                    updateSiteGate({ launchDate: futureIsoDays(7) })
-                  }
-                  className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
-                >
-                  +7 Days
-                </button>
-              </div>
-            </div>
+            <AdminDateTimeField
+              id="kx-admin-site-gate-date"
+              label="Opening Date & Time"
+              value={siteAccess.siteGate.launchDate || ""}
+              onChange={(nextIso) => updateSiteGate({ launchDate: nextIso })}
+            />
           ) : null}
 
           <div>
-            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
-              HEADLINE
+            <label className="mb-1.5 block text-[12px] font-medium text-[#3F3F46]">
+              Headline
             </label>
             <input
               type="text"
               suppressHydrationWarning
               value={siteAccess.siteGate.headline}
               onChange={(e) => updateSiteGate({ headline: e.target.value })}
-              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-syne text-[12px] font-bold uppercase"
+              className="h-10 w-full rounded-lg border border-[#E4E4E7] bg-[#FAFAFB] px-3 text-[13px] font-semibold uppercase"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
-              SUBLINE
+            <label className="mb-1.5 block text-[12px] font-medium text-[#3F3F46]">
+              Subline
             </label>
             <input
               type="text"
               suppressHydrationWarning
               value={siteAccess.siteGate.subline}
               onChange={(e) => updateSiteGate({ subline: e.target.value })}
-              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 text-[12px]"
+              className="h-10 w-full rounded-lg border border-[#E4E4E7] bg-[#FAFAFB] px-3 text-[13px]"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
-              FULL-SCREEN BACKGROUND IMAGE
+            <label className="mb-1.5 block text-[12px] font-medium text-[#3F3F46]">
+              Full-Screen Background Photo
             </label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <select
@@ -552,7 +608,7 @@ export default function PagesComingSoonTab({
                     updateSiteGate({ backgroundImage: e.target.value });
                   }
                 }}
-                className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2.5 font-mono text-[11px]"
+                className="h-10 w-full rounded-lg border border-[#E4E4E7] bg-[#FAFAFB] px-2.5 text-[12.5px]"
               >
                 <option value="">Preset Image...</option>
                 {GATE_BG_PRESETS.map((p) => (
@@ -569,34 +625,256 @@ export default function PagesComingSoonTab({
                   updateSiteGate({ backgroundImage: e.target.value })
                 }
                 placeholder="/images/hero-editorial-light.jpg"
-                className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[11px]"
+                className="h-10 w-full rounded-lg border border-[#E4E4E7] bg-[#FAFAFB] px-3 font-mono text-[12px]"
               />
             </div>
           </div>
 
           <div className="flex items-end">
-            <button
-              type="button"
-              suppressHydrationWarning
-              onClick={() =>
-                updateSiteGate({
-                  showTrailerButton:
-                    siteAccess.siteGate.showTrailerButton === false,
-                })
-              }
-              className={`h-10 w-full cursor-pointer rounded-[2px] border px-4 font-mono text-[10px] font-bold uppercase tracking-[0.14em] ${
-                siteAccess.siteGate.showTrailerButton !== false
-                  ? "border-[#0A0A0A] bg-[#0A0A0A] text-white"
-                  : "border-[#E5E5E7] bg-[#F8F8F9] text-[#666666]"
-              }`}
-            >
-              EMBEDDED TRAILER MODAL:{" "}
-              {siteAccess.siteGate.showTrailerButton !== false ? "ON" : "OFF"}
-            </button>
+            <div className="w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-4 py-2.5">
+              <AdminSwitch
+                checked={siteAccess.siteGate.showTrailerButton !== false}
+                onCheckedChange={(checked) =>
+                  updateSiteGate({ showTrailerButton: checked })
+                }
+                label="Watch Campaign Film button"
+                description="Show video trailer modal trigger on Coming Soon screen"
+              />
+            </div>
           </div>
         </div>
       </section>
 
+      {/* 0.5. 5-Phase Launch Sequence Controller */}
+      <section
+        id="kx-admin-launch-sequence"
+        className="space-y-5 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFEFF3] pb-4">
+          <div className="flex items-center gap-2.5">
+            <Rocket className="h-4 w-4 text-[#52525B]" />
+            <div>
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#09090B]">
+                5-Phase Launch Sequence
+              </h2>
+              <p className="text-[12.5px] text-[#71717A]">
+                Pick target launch dates, toggle countdown &amp; spin wheel, and switch public phases in one click.
+              </p>
+            </div>
+          </div>
+
+          {onSaveNow ? (
+            <button
+              type="button"
+              suppressHydrationWarning
+              disabled={saving}
+              onClick={onSaveNow}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E4E4E7] bg-[#FAFAFB] px-3.5 text-[12px] font-medium text-[#09090B] hover:border-[#09090B] disabled:opacity-50"
+            >
+              <span>{saving ? "Saving..." : "Save Sequence"}</span>
+            </button>
+          ) : null}
+        </div>
+
+        <div className="space-y-3">
+          {launchSequence.phases.map((phase, idx) => {
+            const isActive = launchSequence.activePhase === phase.id;
+            return (
+              <div
+                key={phase.id}
+                className={`space-y-3.5 rounded-xl border p-4 transition-colors ${
+                  isActive
+                    ? "border-[#09090B] bg-[#FAFAFB]"
+                    : "border-[#E8E8EC] bg-[#FFFFFF]"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#09090B] font-mono text-[10px] font-semibold text-white">
+                      0{idx + 1}
+                    </span>
+                    <div>
+                      <p className="text-[13.5px] font-semibold text-[#09090B]">
+                        {phase.label}
+                      </p>
+                      <p className="text-[12px] text-[#71717A]">
+                        {phase.subtitle}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-4">
+                    <AdminSwitch
+                      checked={phase.showCountdown}
+                      onCheckedChange={(checked) =>
+                        updateLaunchPhaseEntry(phase.id, { showCountdown: checked })
+                      }
+                      label="Countdown"
+                    />
+                    <AdminSwitch
+                      checked={phase.offerWheelEnabled}
+                      onCheckedChange={(checked) =>
+                        updateLaunchPhaseEntry(phase.id, {
+                          offerWheelEnabled: checked,
+                        })
+                      }
+                      label="Spin Wheel"
+                    />
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      data-phase-activate={phase.id}
+                      onClick={() => handleActivatePhase(phase.id)}
+                      className={`h-8 cursor-pointer rounded-lg px-3.5 text-[12px] font-medium transition-colors ${
+                        isActive
+                          ? "bg-[#E11D2E] text-white"
+                          : "bg-[#09090B] text-white hover:opacity-85"
+                      }`}
+                    >
+                      {isActive ? "Active Phase" : "Activate Phase"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                  <div className="sm:col-span-3">
+                    <label className="mb-1 block text-[11px] font-medium text-[#71717A]">
+                      Phase Title
+                    </label>
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={phase.label}
+                      onChange={(e) =>
+                        updateLaunchPhaseEntry(phase.id, { label: e.target.value })
+                      }
+                      placeholder="Phase Label"
+                      className="h-9 w-full rounded-lg border border-[#E4E4E7] bg-white px-3 text-[12.5px] font-medium"
+                    />
+                  </div>
+                  <div className="sm:col-span-5">
+                    <AdminDateTimeField
+                      label="Target Date"
+                      value={phase.targetDate}
+                      onChange={(nextIso) =>
+                        updateLaunchPhaseEntry(phase.id, { targetDate: nextIso })
+                      }
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <label className="mb-1 block text-[11px] font-medium text-[#71717A]">
+                      Team Notes
+                    </label>
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={phase.notes}
+                      onChange={(e) =>
+                        updateLaunchPhaseEntry(phase.id, { notes: e.target.value })
+                      }
+                      placeholder="Internal rollout notes"
+                      className="h-9 w-full rounded-lg border border-[#E4E4E7] bg-white px-3 text-[12.5px]"
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      </>
+      ) : null}
+
+      {showPreview ? (
+      <section
+        id="kx-admin-preview-access"
+        className="space-y-4 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFEFF3] pb-4">
+          <div className="flex items-center gap-2.5">
+            <Eye className="h-4 w-4 text-[#52525B]" />
+            <div>
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#09090B]">
+                Founder Secret Preview Access
+              </h2>
+              <p className="text-[12.5px] text-[#71717A]">
+                Share /?preview=CODE or whitelist Firebase accounts to test live phases while public visitors stay on Coming Soon.
+              </p>
+            </div>
+          </div>
+
+          <AdminSwitch
+            checked={previewAccess.enabled}
+            onCheckedChange={(checked) =>
+              updatePreviewAccess({ enabled: checked })
+            }
+            label={previewAccess.enabled ? "Preview Enabled" : "Preview Disabled"}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-1.5 block text-[12px] font-medium text-[#3F3F46]">
+              Secret Preview Code
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                suppressHydrationWarning
+                value={previewAccess.previewCode}
+                onChange={(e) =>
+                  updatePreviewAccess({ previewCode: e.target.value })
+                }
+                placeholder="KNITX-PREVIEW"
+                className="h-10 flex-1 rounded-lg border border-[#E4E4E7] bg-[#FAFAFB] px-3 font-mono text-[12.5px] font-semibold uppercase"
+              />
+              <button
+                type="button"
+                suppressHydrationWarning
+                onClick={() => void handleCopySecretPreviewUrl()}
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-[#09090B] px-3.5 text-[12px] font-medium text-white hover:opacity-85"
+              >
+                {previewUrlCopied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>Copy Secret Preview URL</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-[12px] font-medium text-[#3F3F46]">
+              Authorized Tester Emails (one per line or comma-separated)
+            </label>
+            <textarea
+              suppressHydrationWarning
+              rows={2}
+              value={(previewAccess.testerEmails || []).join("\n")}
+              onChange={(e) =>
+                updatePreviewAccess({
+                  testerEmails: e.target.value
+                    .split(/[\n,]/)
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                })
+              }
+              placeholder="founder@knitx.in"
+              className="w-full rounded-lg border border-[#E4E4E7] bg-[#FAFAFB] p-2.5 text-[12.5px]"
+            />
+          </div>
+        </div>
+      </section>
+      ) : null}
+
+      {showHouses ? (
+      <>
       {/* 1. Two-House Sub-Brands Switchboard (KNITX CORE vs KNITX PRIVÉ) */}
       <section
         id="kx-admin-subbrands"
@@ -610,7 +888,7 @@ export default function PagesComingSoonTab({
                 TWO-HOUSE SUB-BRANDS: KNITX CORE &amp; KNITX PRIVÉ
               </h2>
               <p className="text-[12px] text-[#666666]">
-                Configure everyday KNITX Core essentials independently from the ultra-luxury KNITX Privé drop house.
+                Configure everyday KNITX Core essentials independently from the exclusive KNITX Privé community house.
               </p>
             </div>
           </div>
@@ -809,50 +1087,14 @@ export default function PagesComingSoonTab({
               </div>
 
               {siteAccess.pages.core.status === "coming_soon_dated" ? (
-                <div className="sm:col-span-2 space-y-2">
-                  <label className="block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
-                    CORE OPENING DATE (ISO)
-                  </label>
-                  <input
-                    type="text"
-                    suppressHydrationWarning
+                <div className="sm:col-span-2">
+                  <AdminDateTimeField
+                    label="Core Opening Date & Time"
                     value={siteAccess.pages.core.launchDate || ""}
-                    onChange={(e) =>
-                      updatePageGate("core", { launchDate: e.target.value })
+                    onChange={(nextIso) =>
+                      updatePageGate("core", { launchDate: nextIso })
                     }
-                    placeholder="2026-12-30T14:30:00.000Z"
-                    className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-mono text-[11px]"
                   />
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      suppressHydrationWarning
-                      onClick={() => updatePageGate("core", { launchDate: "" })}
-                      className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-white px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
-                    >
-                      Clear Date
-                    </button>
-                    <button
-                      type="button"
-                      suppressHydrationWarning
-                      onClick={() =>
-                        updatePageGate("core", { launchDate: futureIsoDays(3) })
-                      }
-                      className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-white px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
-                    >
-                      +3 Days
-                    </button>
-                    <button
-                      type="button"
-                      suppressHydrationWarning
-                      onClick={() =>
-                        updatePageGate("core", { launchDate: futureIsoDays(7) })
-                      }
-                      className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-white px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
-                    >
-                      +7 Days
-                    </button>
-                  </div>
                 </div>
               ) : null}
             </div>
@@ -863,7 +1105,7 @@ export default function PagesComingSoonTab({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262320] pb-3">
               <div>
                 <span className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#C9A96E]">
-                  HAUTE LUXURY &amp; EXCLUSIVE DROPS
+                  PREMIUM EXCLUSIVE DROPS
                 </span>
                 <h3 className="font-editorial text-xl italic">
                   {subBrands.prive.name || "KNITX PRIVÉ"}
@@ -923,12 +1165,41 @@ export default function PagesComingSoonTab({
                   <option value="coming_soon_dated">
                     Coming Soon — Dated Countdown
                   </option>
-                  <option value="live">Live Luxury Store</option>
+                  <option value="live">Full Live Salon</option>
                   <option value="hidden">Hidden</option>
                 </select>
                 <p className="mt-1 font-mono text-[9px] tracking-[0.08em] text-[#9D9589]">
                   Governs /prive, /drops, /archive, /vote &amp; /submit together.
                 </p>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#9D9589]">
+                  PRIVÉ EXPERIENCE MODE
+                </label>
+                <select
+                  suppressHydrationWarning
+                  value={subBrands.prive.glimpseMode || "sealed"}
+                  onChange={(e) => {
+                    const nextMode = e.target.value as NonNullable<
+                      PriveSubBrandConfig["glimpseMode"]
+                    >;
+                    updatePriveSubBrand({
+                      glimpseMode: nextMode,
+                      ...(nextMode === "live"
+                        ? { status: "live" }
+                        : nextMode === "handmade_glimpses" &&
+                            subBrands.prive.status === "live"
+                          ? { status: "coming_soon_undated" }
+                          : {}),
+                    });
+                  }}
+                  className="h-9 w-full rounded-[2px] border border-[#262320] bg-[#111114] px-2.5 font-mono text-[11px] text-[#F5F0E8]"
+                >
+                  <option value="sealed">Sealed / Coming Soon</option>
+                  <option value="handmade_glimpses">Handmade Glimpses</option>
+                  <option value="live">Full Live Salon</option>
+                </select>
               </div>
 
               <div>
@@ -1039,50 +1310,14 @@ export default function PagesComingSoonTab({
               </div>
 
               {subBrands.prive.status === "coming_soon_dated" ? (
-                <div className="sm:col-span-2 space-y-2">
-                  <label className="block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#9D9589]">
-                    PRIVÉ OPENING DATE (ISO)
-                  </label>
-                  <input
-                    type="text"
-                    suppressHydrationWarning
+                <div className="sm:col-span-2 rounded-lg bg-[#111114] p-3">
+                  <AdminDateTimeField
+                    label="Privé Opening Date & Time"
                     value={subBrands.prive.launchDate || ""}
-                    onChange={(e) =>
-                      updatePriveSubBrand({ launchDate: e.target.value })
+                    onChange={(nextIso) =>
+                      updatePriveSubBrand({ launchDate: nextIso })
                     }
-                    placeholder="2026-12-30T14:30:00.000Z"
-                    className="h-9 w-full rounded-[2px] border border-[#262320] bg-[#111114] px-2.5 font-mono text-[11px] text-[#F5F0E8]"
                   />
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      suppressHydrationWarning
-                      onClick={() => updatePriveSubBrand({ launchDate: "" })}
-                      className="h-7 cursor-pointer rounded-[2px] border border-[#262320] bg-[#111114] px-2 font-mono text-[9px] font-semibold uppercase text-[#F5F0E8]"
-                    >
-                      Clear Date
-                    </button>
-                    <button
-                      type="button"
-                      suppressHydrationWarning
-                      onClick={() =>
-                        updatePriveSubBrand({ launchDate: futureIsoDays(3) })
-                      }
-                      className="h-7 cursor-pointer rounded-[2px] border border-[#262320] bg-[#111114] px-2 font-mono text-[9px] font-semibold uppercase text-[#C9A96E]"
-                    >
-                      +3 Days
-                    </button>
-                    <button
-                      type="button"
-                      suppressHydrationWarning
-                      onClick={() =>
-                        updatePriveSubBrand({ launchDate: futureIsoDays(7) })
-                      }
-                      className="h-7 cursor-pointer rounded-[2px] border border-[#262320] bg-[#111114] px-2 font-mono text-[9px] font-semibold uppercase text-[#C9A96E]"
-                    >
-                      +7 Days
-                    </button>
-                  </div>
                 </div>
               ) : null}
 
@@ -1141,11 +1376,15 @@ export default function PagesComingSoonTab({
           </div>
         </div>
       </section>
+      </>
+      ) : null}
 
+      {showStudio ? (
+      <>
       {/* 1. Visual Drop Product Card Design Picker */}
       <section
         id="kx-admin-card-design-picker"
-        className="space-y-5 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6"
+        className="space-y-5 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-4">
           <div className="flex items-center gap-2.5">
@@ -1491,7 +1730,7 @@ export default function PagesComingSoonTab({
                           customTitle: e.target.value,
                         })
                       }
-                      placeholder="Ticker Ribbon Text (e.g. CRAFTED IN INDIA · 400–460 GSM...)"
+                      placeholder={`Ticker Ribbon Text (e.g. CRAFTED IN INDIA · ${gsmRangeLabel}...)`}
                       className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-mono text-[11px] uppercase"
                     />
                   </div>
@@ -1566,11 +1805,11 @@ export default function PagesComingSoonTab({
       </section>
 
       {/* 4. Homepage Focus & Nav Order */}
-      <section className="space-y-5 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
-        <div className="flex items-center gap-2 border-b border-[#E5E5E7] pb-3">
-          <Globe className="h-4 w-4 text-[#000000]" />
-          <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
-            HOMEPAGE FOCUS &amp; NAVBAR ORDER
+      <section className="space-y-5 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="flex items-center gap-2 border-b border-[#EFEFF3] pb-3">
+          <Globe className="h-4 w-4 text-[#52525B]" />
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#09090B]">
+            Homepage Focus &amp; Navigation Order
           </h2>
         </div>
 
@@ -1619,8 +1858,8 @@ export default function PagesComingSoonTab({
         </div>
 
         <div>
-          <label className="mb-2 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
-            NAVBAR LINK ORDER (#KX-NAV)
+          <label className="mb-2 block text-[12px] font-medium text-[#3F3F46]">
+            Top Navigation Link Order
           </label>
           <div className="flex flex-wrap gap-2">
             {siteAccess.navOrder.map((key, idx) => (
@@ -1656,16 +1895,17 @@ export default function PagesComingSoonTab({
           </div>
         </div>
       </section>
+      </>
+      ) : null}
 
-      {/* 5. Per-Page Gates */}
-      <section className="space-y-4 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
-        <div className="border-b border-[#E5E5E7] pb-3">
-          <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
-            PER-PAGE GATE CONTROLS
+      {showHouses ? (
+      <section className="space-y-4 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="border-b border-[#EFEFF3] pb-3">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#09090B]">
+            Per-Page Gate Controls
           </h2>
-          <p className="text-[12px] text-[#666666]">
-            Toggle any route between Live, Undated Coming Soon, Dated Countdown,
-            or Hidden.
+          <p className="text-[12.5px] text-[#71717A]">
+            Set any route to Live, Coming Soon, Dated Countdown, or Hidden.
           </p>
         </div>
 
@@ -1748,105 +1988,44 @@ export default function PagesComingSoonTab({
                 </div>
 
                 {gate.status === "coming_soon_dated" ? (
-                  <div className="space-y-2">
-                    <input
-                      type="text"
-                      suppressHydrationWarning
-                      value={gate.launchDate || ""}
-                      onChange={(e) =>
-                        updatePageGate(key, { launchDate: e.target.value })
-                      }
-                      placeholder="ISO Launch Date (e.g. 2026-12-25T14:30:00.000Z)"
-                      className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-mono text-[11px]"
-                    />
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        suppressHydrationWarning
-                        onClick={() => updatePageGate(key, { launchDate: "" })}
-                        className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-white px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
-                      >
-                        Clear Date
-                      </button>
-                      <button
-                        type="button"
-                        suppressHydrationWarning
-                        onClick={() =>
-                          updatePageGate(key, { launchDate: futureIsoDays(3) })
-                        }
-                        className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-white px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
-                      >
-                        +3 Days
-                      </button>
-                      <button
-                        type="button"
-                        suppressHydrationWarning
-                        onClick={() =>
-                          updatePageGate(key, { launchDate: futureIsoDays(7) })
-                        }
-                        className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-white px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
-                      >
-                        +7 Days
-                      </button>
-                    </div>
-                  </div>
+                  <AdminDateTimeField
+                    label="Opening Date & Time"
+                    value={gate.launchDate || ""}
+                    onChange={(nextIso) =>
+                      updatePageGate(key, { launchDate: nextIso })
+                    }
+                  />
                 ) : null}
 
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    suppressHydrationWarning
-                    onClick={() =>
-                      updatePageGate(key, {
-                        showEmailSignup: !gate.showEmailSignup,
-                      })
+                <div className="grid grid-cols-1 gap-3 border-t border-[#E8E8EC] pt-3 sm:grid-cols-3">
+                  <AdminSwitch
+                    checked={gate.showEmailSignup}
+                    onCheckedChange={(checked) =>
+                      updatePageGate(key, { showEmailSignup: checked })
                     }
-                    className={`h-8 cursor-pointer rounded-[2px] border px-3 font-mono text-[10px] uppercase ${
-                      gate.showEmailSignup
-                        ? "border-black bg-black text-white"
-                        : "border-[#E5E5E7] bg-white text-[#666666]"
-                    }`}
-                  >
-                    Email Capture: {gate.showEmailSignup ? "ON" : "OFF"}
-                  </button>
-                  <button
-                    type="button"
-                    suppressHydrationWarning
-                    onClick={() =>
-                      updatePageGate(key, {
-                        showOfferWidget: !gate.showOfferWidget,
-                      })
+                    label="Email Capture"
+                  />
+                  <AdminSwitch
+                    checked={gate.showOfferWidget}
+                    onCheckedChange={(checked) =>
+                      updatePageGate(key, { showOfferWidget: checked })
                     }
-                    className={`h-8 cursor-pointer rounded-[2px] border px-3 font-mono text-[10px] uppercase ${
-                      gate.showOfferWidget
-                        ? "border-black bg-black text-white"
-                        : "border-[#E5E5E7] bg-white text-[#666666]"
-                    }`}
-                  >
-                    Offer Game Slot: {gate.showOfferWidget ? "ON" : "OFF"}
-                  </button>
-                  <button
-                    type="button"
-                    suppressHydrationWarning
-                    onClick={() =>
-                      updatePageGate(key, {
-                        allowWaitlistAccessCode: !gate.allowWaitlistAccessCode,
-                      })
+                    label="Offer Spin Slot"
+                  />
+                  <AdminSwitch
+                    checked={gate.allowWaitlistAccessCode}
+                    onCheckedChange={(checked) =>
+                      updatePageGate(key, { allowWaitlistAccessCode: checked })
                     }
-                    className={`h-8 cursor-pointer rounded-[2px] border px-3 font-mono text-[10px] uppercase ${
-                      gate.allowWaitlistAccessCode
-                        ? "border-black bg-black text-white"
-                        : "border-[#E5E5E7] bg-white text-[#666666]"
-                    }`}
-                  >
-                    Passcode Bypass: {gate.allowWaitlistAccessCode ? "ON" : "OFF"}
-                  </button>
+                    label="Passcode Bypass"
+                  />
                 </div>
               </div>
             );
           })}
         </div>
       </section>
+      ) : null}
     </div>
   );
 }

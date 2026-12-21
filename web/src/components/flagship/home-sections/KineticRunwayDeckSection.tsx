@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
+import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import type { HomeSectionItem, ThemePalette } from "@/lib/storefront-config";
 import { cn } from "@/lib/utils";
 
@@ -68,7 +69,7 @@ const RUNWAY_LOOKS: RunwayLook[] = [
     index: "05",
     tag: "CORE PAIRING",
     title: "MONOCHROME JOGGER SET",
-    spec: "400–460 GSM · MATCHED DYE-LOT",
+    spec: "CORE · MATCHED DYE-LOT",
     summary:
       "Wide-drape 400 GSM fleece jogger calibrated to match Core hoodies and sweatshirts in exact dye lots.",
     image: "/images/v13-core-jogger-set.jpg",
@@ -81,8 +82,15 @@ export default function KineticRunwayDeckSection({
   resolvedPalette,
   accentColor,
 }: KineticRunwayDeckSectionProps) {
+  const { config } = useStorefrontConfig();
+  const gsmRangeLabel =
+    config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM";
   const [activeIndex, setActiveIndex] = useState(0);
-  const activeLook = RUNWAY_LOOKS[activeIndex] || RUNWAY_LOOKS[0];
+  const rawLook = RUNWAY_LOOKS[activeIndex] || RUNWAY_LOOKS[0];
+  const activeLook =
+    rawLook.index === "05"
+      ? { ...rawLook, spec: `${gsmRangeLabel} · MATCHED DYE-LOT` }
+      : rawLook;
 
   return (
     <section

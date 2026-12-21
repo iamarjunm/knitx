@@ -9,12 +9,16 @@ import { useAuth } from "@/context/AuthContext";
 import { useVault } from "@/context/VaultContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import AmbientThemeOverlay from "@/components/AmbientThemeOverlay";
+import AnalyticsTracker from "@/components/AnalyticsTracker";
 import ComingSoonGateView from "@/components/ComingSoonGateView";
+import FounderPreviewBar from "@/components/FounderPreviewBar";
 import {
   HOUSE_NAV_KEYS,
   PRIVE_PAGE_KEYS,
+  hasFounderPreviewAccess,
   isPriveRouteKey,
   resolveEffectiveGate,
+  type LaunchPhaseId,
   type ManagedPageKey,
 } from "@/lib/core-catalog";
 import { cn } from "@/lib/utils";
@@ -95,6 +99,16 @@ function isChromeBypassPath(pathname: string): boolean {
   return /^\/v([2-9]|1[0-2])(\/|$)/.test(pathname);
 }
 
+const PREVIEW_SESSION_KEY = "knitx_founder_preview_code";
+const PREVIEW_PHASE_SESSION_KEY = "knitx_founder_preview_phase";
+const VALID_PREVIEW_PHASES = new Set<LaunchPhaseId>([
+  "phase_1_coming_soon",
+  "phase_2_core_preorder",
+  "phase_3_core_live",
+  "phase_4_prive_glimpses",
+  "phase_5_prive_live",
+]);
+
 export default function FlagshipShell({
   children,
 }: {
@@ -103,13 +117,25 @@ export default function FlagshipShell({
   const pathname = usePathname();
   const { user, setAuthModalOpen, logout } = useAuth();
   const { cartCount, setCartOpen } = useVault();
-  const { config, resolvedPalette, resolvedVisuals, loading } =
-    useStorefrontConfig();
+  const {
+    config,
+    rawConfig,
+    previewPhaseOverride,
+    setPreviewPhaseOverride,
+    resolvedPalette,
+    resolvedVisuals,
+    loading,
+  } = useStorefrontConfig();
 
   const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [gateBypassed, setGateBypassed] = useState(false);
+  const [previewQueryCode, setPreviewQueryCode] = useState<string | null>(null);
+  const [previewSessionCode, setPreviewSessionCode] = useState<string | null>(
+    null
+  );
+  const [previewDismissed, setPreviewDismissed] = useState(false);
 
   const bypassChrome = isChromeBypassPath(pathname);
   const normalizedPath =
@@ -122,13 +148,76 @@ export default function FlagshipShell({
 
   useEffect(() => {
     setMounted(true);
-    if (
-      typeof window !== "undefined" &&
-      window.sessionStorage.getItem("knitx_gate_bypass_v2") === "1"
-    ) {
-      setGateBypassed(true);
+    if (typeof window !== "undefined") {
+      if (window.sessionStorage.getItem("knitx_gate_bypass_v2") === "1") {
+        setGateBypassed(true);
+      }
+      const params = new URLSearchParams(window.location.search);
+      const queryPreview = params.get("preview");
+      if (queryPreview && queryPreview.trim()) {
+        const cleaned = queryPreview.trim();
+        setPreviewQueryCode(cleaned);
+        setPreviewDismissed(false);
+        window.sessionStorage.setItem(PREVIEW_SESSION_KEY, cleaned);
+      }
+      const storedPreview = window.sessionStorage.getItem(PREVIEW_SESSION_KEY);
+      if (storedPreview && storedPreview.trim()) {
+        setPreviewSessionCode(storedPreview.trim());
+      }
     }
-  }, []);
+  }, [pathname]);
+
+  const previewAuthorized =
+    !bypassChrome &&
+    mounted &&
+    !previewDismissed &&
+    hasFounderPreviewAccess(
+      rawConfig.previewAccess,
+      previewQueryCode,
+      previewSessionCode,
+      user?.email
+    );
+
+  useEffect(() => {
+    if (!mounted || loading || bypassChrome || typeof window === "undefined") {
+      return;
+    }
+    if (previewAuthorized) {
+      if (previewPhaseOverride === null) {
+        const storedPhase = window.sessionStorage.getItem(
+          PREVIEW_PHASE_SESSION_KEY
+        ) as LaunchPhaseId | null;
+        if (storedPhase && VALID_PREVIEW_PHASES.has(storedPhase)) {
+          setPreviewPhaseOverride(storedPhase);
+        }
+      }
+    } else if (previewPhaseOverride !== null) {
+      setPreviewPhaseOverride(null);
+    }
+  }, [
+    mounted,
+    loading,
+    bypassChrome,
+    previewAuthorized,
+    previewPhaseOverride,
+    setPreviewPhaseOverride,
+  ]);
+
+  const handleExitPreview = () => {
+    setPreviewDismissed(true);
+    setPreviewQueryCode(null);
+    setPreviewSessionCode(null);
+    setPreviewPhaseOverride(null);
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem(PREVIEW_SESSION_KEY);
+      window.sessionStorage.removeItem(PREVIEW_PHASE_SESSION_KEY);
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("preview")) {
+        url.searchParams.delete("preview");
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      }
+    }
+  };
 
   useEffect(() => {
     if (bypassChrome) return;
@@ -237,17 +326,11 @@ export default function FlagshipShell({
               ? config.subBrands?.prive?.navLabel?.trim() || meta.label
               : meta.label;
 
-      let badge: string | undefined;
-      if (!isPriveChrome && key === "prive") {
-        const priveStatus =
-          config.subBrands?.prive?.status || pageGate?.status || "coming_soon_undated";
-        badge =
-          priveStatus !== "live"
-            ? pageGate?.navBadge?.trim() || "SOON"
-            : pageGate?.navBadge?.trim() || undefined;
-      } else {
-        badge = pageGate?.navBadge?.trim() || undefined;
-      }
+      const customBadge = pageGate?.navBadge?.trim();
+      const badge =
+        customBadge && customBadge.toUpperCase() !== label.toUpperCase()
+          ? customBadge
+          : undefined;
 
       items.push({
         key,
@@ -332,11 +415,17 @@ export default function FlagshipShell({
   // Zero-header, zero-navbar, zero-footer full-screen Coming Soon Gate
   if (activeGate) {
     return (
-      <ComingSoonGateView
-        gate={activeGate.gate}
-        pageKey={activeGate.pageKey}
-        onBypassGranted={() => setGateBypassed(true)}
-      />
+      <>
+        <AnalyticsTracker />
+        <ComingSoonGateView
+          gate={activeGate.gate}
+          pageKey={activeGate.pageKey}
+          onBypassGranted={() => setGateBypassed(true)}
+        />
+        {previewAuthorized ? (
+          <FounderPreviewBar onExitPreview={handleExitPreview} />
+        ) : null}
+      </>
     );
   }
 
@@ -409,6 +498,7 @@ export default function FlagshipShell({
       }}
       className="kx-surface-texture min-h-screen selection:bg-[var(--kx-ink,#0A0A0A)] selection:text-[var(--kx-bg,#FFFFFF)]"
     >
+      <AnalyticsTracker />
       {mounted ? (
         <AmbientThemeOverlay
           effect={resolvedVisuals.ambientEffect || "none"}
@@ -606,15 +696,26 @@ export default function FlagshipShell({
                         : undefined
                   }
                   className={cn(
-                    "relative flex h-full items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors duration-200",
+                    "relative flex h-full items-center gap-1.5 font-sans text-[11px] font-medium uppercase tracking-[0.18em] transition-colors duration-200",
                     isTransparent || pillDarkHero
                       ? isActive
                         ? "text-white"
-                        : "text-white/75 hover:text-white"
-                      : "hover:opacity-80"
+                        : "text-white/80 hover:text-white"
+                      : "hover:opacity-75"
                   )}
                 >
                   <span>{item.label}</span>
+                  {!isPriveChrome &&
+                  item.key === "prive" &&
+                  (config.subBrands?.prive?.status ||
+                    config.siteAccess?.pages?.prive?.status ||
+                    "coming_soon_undated") !== "live" &&
+                  !item.badge ? (
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full bg-[#C9A96E]"
+                    />
+                  ) : null}
                   {item.badge ? (
                     <span
                       style={{
@@ -1042,7 +1143,7 @@ export default function FlagshipShell({
               >
                 {isPriveChrome
                   ? "KNITX Privé — exclusive numbered drops, one-of-one collector works, community ballots, and creator residencies."
-                  : "KNITX House — heavyweight 400–460 GSM KNITX Core essentials alongside strictly limited KNITX Privé editions."}
+                  : `KNITX House — heavyweight ${config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM"} KNITX Core essentials alongside strictly limited KNITX Privé editions.`}
               </p>
             </div>
 
@@ -1248,6 +1349,9 @@ export default function FlagshipShell({
           </div>
         </div>
       </footer>
+      {previewAuthorized ? (
+        <FounderPreviewBar onExitPreview={handleExitPreview} />
+      ) : null}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ShieldCheck } from "lucide-react";
+import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import type { HomeSectionItem, ThemePalette } from "@/lib/storefront-config";
 
 interface CollectorPassStudioSectionProps {
@@ -28,6 +29,9 @@ export default function CollectorPassStudioSection({
   defaultHolderName,
   defaultSerialCode,
 }: CollectorPassStudioSectionProps) {
+  const { config } = useStorefrontConfig();
+  const gsmRangeLabel =
+    config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM";
   const [holderName, setHolderName] = useState<string>(
     defaultHolderName?.trim() || ""
   );
@@ -285,7 +289,9 @@ export default function CollectorPassStudioSection({
                       <ShieldCheck className="h-3.5 w-3.5" />
                       <span>{tier}</span>
                     </span>
-                    <span>400–460 GSM ATELIER · NUMBERED EDITION</span>
+                    <span>
+                      {gsmRangeLabel.toUpperCase()} ATELIER · NUMBERED EDITION
+                    </span>
                   </div>
                 </div>
               </div>

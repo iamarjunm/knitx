@@ -57,8 +57,11 @@ const trailerEngine = await import("../src/lib/trailer-engine.ts");
 const {
   DEFAULT_CORE_COLLECTIONS,
   DEFAULT_CORE_PALETTE,
+  DEFAULT_CORE_STORE_CONFIG,
   DEFAULT_ENGAGEMENT_CONFIG,
   DEFAULT_HOME_SECTIONS,
+  DEFAULT_LAUNCH_SEQUENCE,
+  DEFAULT_PREVIEW_ACCESS,
   DEFAULT_SITE_ACCESS,
   DEFAULT_SUB_BRANDS_CONFIG,
   DEFAULT_THEME_CONFIG,
@@ -69,10 +72,14 @@ const {
   PRIVE_PAGE_KEYS,
   PRODUCT_CARD_DESIGNS,
   THEME_PRESETS,
+  applyLaunchPhasePreset,
   applyThemePreset,
+  buildCommunityActionSuggestions,
   buildLeadsCsv,
+  buildSuggestionsCsv,
   calculateBundleDiscount,
   calculatePromoDiscount,
+  hasFounderPreviewAccess,
   isFutureLaunchDate,
   isPriveRouteKey,
   matchOfferCode,
@@ -83,6 +90,7 @@ const {
   pickWeightedOfferReward,
   reorderOrderedItems,
   resolveEffectiveGate,
+  resolveGarmentOrderMode,
   resolveThemePalette,
   resolveThemeVisuals,
   serializeThemePresetJson,
@@ -818,14 +826,11 @@ test("Sprint 6: Home section builder, 5 Drop product card designs, and condition
     DEFAULT_HOME_SECTIONS.filter((s) => s.enabled).map((s) => s.id),
     [
       "home-hero",
-      "home-edition-vault-ticker",
-      "home-drops",
-      "home-kinetic-runway-deck",
-      "home-core",
+      "home-split-campaign-feature",
+      "home-core-spotlight-grid",
       "home-atelier-dissection",
       "home-atelier",
       "home-waitlist",
-      "home-community-diptych",
     ]
   );
   assert.deepEqual(
@@ -867,7 +872,7 @@ test("Sprint 6: Home section builder, 5 Drop product card designs, and condition
   // Reorder + Add editorial_banner w/ XSS + Subtract section persists across mergeStorefrontConfigV2
   const xssBannerTitle = `<script>alert(1)</script> ₹500 — café 🚀`;
   const reordered = reorderOrderedItems(DEFAULT_HOME_SECTIONS, "home-core", -1);
-  assert.equal(reordered[3].id, "home-core");
+  assert.equal(reordered[9].id, "home-core");
 
   const withoutWaitlist = reordered
     .filter((s) => s.id !== "home-waitlist")
@@ -976,7 +981,7 @@ test("Sprint 6: Home section builder, 5 Drop product card designs, and condition
   assert.equal(clearedDate.dropLaunchDate, "");
 });
 
-test("Sprint 7, 8 & 9: 24 HomeSectionType catalog, 23 defaults (9 active + 14 hidden), toggle/reorder/remove persistence, 36-item cap, Set Builder & Core photos", () => {
+test("Sprint 7, 8 & 9: 24 HomeSectionType catalog, 23 defaults (6 active + 17 hidden), toggle/reorder/remove persistence, 36-item cap, Set Builder & Core photos", () => {
   const expectedTypes = [
     "hero",
     "drops",
@@ -1012,7 +1017,7 @@ test("Sprint 7, 8 & 9: 24 HomeSectionType catalog, 23 defaults (9 active + 14 hi
     [
       "fabric_manifesto",
       "Textile & GSM Spec Bar",
-      "400–460 GSM heavyweight fabric architecture & dye-lot specs",
+      "Heavyweight fabric architecture & dye-lot specs",
     ],
     [
       "lookbook_marquee",
@@ -1101,42 +1106,42 @@ test("Sprint 7, 8 & 9: 24 HomeSectionType catalog, 23 defaults (9 active + 14 hi
 
   const enabledDefaults = DEFAULT_HOME_SECTIONS.filter((s) => s.enabled);
   const hiddenDefaults = DEFAULT_HOME_SECTIONS.filter((s) => !s.enabled);
-  assert.equal(enabledDefaults.length, 9);
-  assert.equal(hiddenDefaults.length, 14);
+  assert.equal(enabledDefaults.length, 6);
+  assert.equal(hiddenDefaults.length, 17);
   assert.deepEqual(
     enabledDefaults.map((s) => ({ id: s.id, type: s.type, order: s.order })),
     [
       { id: "home-hero", type: "hero", order: 0 },
-      { id: "home-edition-vault-ticker", type: "edition_vault_ticker", order: 1 },
-      { id: "home-drops", type: "drops", order: 2 },
-      { id: "home-kinetic-runway-deck", type: "kinetic_runway_deck", order: 3 },
-      { id: "home-core", type: "core", order: 4 },
-      { id: "home-atelier-dissection", type: "atelier_dissection", order: 5 },
-      { id: "home-atelier", type: "atelier", order: 6 },
-      { id: "home-waitlist", type: "waitlist", order: 7 },
-      { id: "home-community-diptych", type: "community_diptych", order: 8 },
+      {
+        id: "home-split-campaign-feature",
+        type: "split_campaign_feature",
+        order: 1,
+      },
+      { id: "home-core-spotlight-grid", type: "core_spotlight_grid", order: 2 },
+      { id: "home-atelier-dissection", type: "atelier_dissection", order: 3 },
+      { id: "home-atelier", type: "atelier", order: 4 },
+      { id: "home-waitlist", type: "waitlist", order: 5 },
     ]
   );
   assert.deepEqual(
     hiddenDefaults.map((s) => ({ id: s.id, type: s.type, order: s.order })),
     [
-      { id: "home-craft-before-after", type: "craft_before_after", order: 9 },
-      { id: "home-live-fabric-loom", type: "live_fabric_loom", order: 10 },
-      { id: "home-drops-coming-soon", type: "drops_coming_soon", order: 11 },
-      { id: "home-core-spotlight-grid", type: "core_spotlight_grid", order: 12 },
-      { id: "home-fabric-manifesto", type: "fabric_manifesto", order: 13 },
-      { id: "home-lookbook-marquee", type: "lookbook_marquee", order: 14 },
-      { id: "home-campaign-film", type: "campaign_film", order: 15 },
-      { id: "home-manifesto-ticker", type: "manifesto_ticker", order: 16 },
-      { id: "home-founder-quote", type: "founder_quote", order: 17 },
-      { id: "home-membership-perks", type: "membership_perks", order: 18 },
-      { id: "home-offer-game", type: "offer_game", order: 19 },
-      { id: "home-archive-preview", type: "archive_preview", order: 20 },
-      {
-        id: "home-split-campaign-feature",
-        type: "split_campaign_feature",
-        order: 21,
-      },
+      { id: "home-community-diptych", type: "community_diptych", order: 6 },
+      { id: "home-drops", type: "drops", order: 7 },
+      { id: "home-edition-vault-ticker", type: "edition_vault_ticker", order: 8 },
+      { id: "home-kinetic-runway-deck", type: "kinetic_runway_deck", order: 9 },
+      { id: "home-core", type: "core", order: 10 },
+      { id: "home-craft-before-after", type: "craft_before_after", order: 11 },
+      { id: "home-live-fabric-loom", type: "live_fabric_loom", order: 12 },
+      { id: "home-drops-coming-soon", type: "drops_coming_soon", order: 13 },
+      { id: "home-fabric-manifesto", type: "fabric_manifesto", order: 14 },
+      { id: "home-lookbook-marquee", type: "lookbook_marquee", order: 15 },
+      { id: "home-campaign-film", type: "campaign_film", order: 16 },
+      { id: "home-manifesto-ticker", type: "manifesto_ticker", order: 17 },
+      { id: "home-founder-quote", type: "founder_quote", order: 18 },
+      { id: "home-membership-perks", type: "membership_perks", order: 19 },
+      { id: "home-offer-game", type: "offer_game", order: 20 },
+      { id: "home-archive-preview", type: "archive_preview", order: 21 },
       { id: "home-social-proof-press", type: "social_proof_press", order: 22 },
     ]
   );
@@ -1187,7 +1192,7 @@ test("Sprint 7, 8 & 9: 24 HomeSectionType catalog, 23 defaults (9 active + 14 hi
     (s) => s.id === "home-founder-quote"
   );
   assert.equal(splitCurtain?.enabled, true);
-  assert.equal(splitCurtain?.order, 8);
+  assert.equal(splitCurtain?.order, 10);
   assert.equal(passStudio?.enabled, true);
   assert.equal(quoteAfter?.enabled, true);
   assert.equal(
@@ -1330,11 +1335,20 @@ test("Sprint 10: Two Sub-Brands (Core vs Privé), ComingSoonGate trailer/backgro
   ]);
 
   // Default Privé gate & ComingSoonGate trailer/background defaults
+  assert.equal(
+    DEFAULT_SITE_ACCESS.siteGate.headline,
+    "DESIGNED IN INDIA. BUILT TO STAY."
+  );
+  assert.equal(
+    DEFAULT_SITE_ACCESS.siteGate.subline,
+    "Join the founding list for early entry to KNITX Core and KNITX Privé."
+  );
   assert.equal(DEFAULT_SITE_ACCESS.siteGate.showTrailerButton, true);
   assert.equal(
     DEFAULT_SITE_ACCESS.siteGate.backgroundImage,
     "/images/hero-editorial-light.jpg"
   );
+  assert.equal(DEFAULT_SITE_ACCESS.pages.core.navBadge, "");
   assert.equal(
     DEFAULT_SITE_ACCESS.pages.core.backgroundImage,
     "/images/v13-core-hoodie-obsidian.jpg"
@@ -1346,10 +1360,10 @@ test("Sprint 10: Two Sub-Brands (Core vs Privé), ComingSoonGate trailer/backgro
   assert.equal(DEFAULT_SITE_ACCESS.pages.prive.status, "coming_soon_undated");
   assert.equal(
     DEFAULT_SITE_ACCESS.pages.prive.eyebrow,
-    "KNITX PRIVÉ · HAUTE ARCHIVE"
+    "KNITX PRIVÉ · EXCLUSIVE DROPS & SALON"
   );
   assert.equal(DEFAULT_SITE_ACCESS.pages.prive.headline, "KNITX PRIVÉ");
-  assert.equal(DEFAULT_SITE_ACCESS.pages.prive.navBadge, "PRIVÉ");
+  assert.equal(DEFAULT_SITE_ACCESS.pages.prive.navBadge, "");
   assert.equal(DEFAULT_SITE_ACCESS.pages.prive.showTrailerButton, true);
   assert.equal(
     DEFAULT_SITE_ACCESS.pages.prive.backgroundImage,
@@ -1685,4 +1699,275 @@ test("Sprint 11: Unified House / Core / Privé route classification and resolveE
     resolveEffectiveGate(siteWideAccess, priveLiveSub, true, null)?.pageKey,
     "home"
   );
+});
+
+test("Sprint 14: 5-phase launch sequence, Founder Preview, Pre-Order & GSM contracts, handmade_glimpses gate, and Community Suggestions", () => {
+  // Defaults & corrupt JSON recovery
+  assert.equal(DEFAULT_STOREFRONT_CONFIG.coreStore.gsmRangeLabel, "240–460 GSM");
+  assert.equal(DEFAULT_STOREFRONT_CONFIG.coreStore.orderMode, "in_stock");
+  assert.equal(DEFAULT_STOREFRONT_CONFIG.launchSequence.phases.length, 5);
+  assert.equal(DEFAULT_PREVIEW_ACCESS.previewCode, "KNITX-PREVIEW");
+
+  const customGsm = mergeStorefrontConfigV2(
+    {
+      coreStore: {
+        gsmRangeLabel: "220–300 GSM",
+        orderMode: "preorder",
+        preorderShipDate: "2027-01-15",
+        preorderBadgeText: "BATCH 01 · PRE-ORDER",
+        preorderBatchCap: 150,
+        preorderClaimedCount: 24,
+      },
+      launchSequence: "corrupt",
+      previewAccess: {
+        enabled: true,
+        previewCode: "FOUNDER-99",
+        testerEmails: ["  Tester@Knitx.IN ", "tester@knitx.in", ""],
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.equal(customGsm.coreStore.gsmRangeLabel, "220–300 GSM");
+  assert.equal(customGsm.coreStore.orderMode, "preorder");
+  assert.equal(customGsm.coreStore.preorderShipDate, "2027-01-15");
+  assert.equal(customGsm.coreStore.preorderBatchCap, 150);
+  assert.equal(customGsm.coreStore.preorderClaimedCount, 24);
+  assert.equal(
+    customGsm.launchSequence.activePhase,
+    DEFAULT_LAUNCH_SEQUENCE.activePhase
+  );
+  assert.equal(customGsm.launchSequence.phases.length, 5);
+  assert.deepEqual(customGsm.previewAccess.testerEmails, ["tester@knitx.in"]);
+
+  // All 5 launch phases via applyLaunchPhasePreset
+  const p1 = applyLaunchPhasePreset(
+    {
+      ...DEFAULT_STOREFRONT_CONFIG,
+      launchSequence: {
+        ...DEFAULT_LAUNCH_SEQUENCE,
+        phases: DEFAULT_LAUNCH_SEQUENCE.phases.map((p) =>
+          p.id === "phase_1_coming_soon"
+            ? { ...p, targetDate: "2027-02-01T00:00:00.000Z", offerWheelEnabled: true }
+            : p
+        ),
+      },
+    },
+    "phase_1_coming_soon"
+  );
+  assert.equal(p1.launchSequence.activePhase, "phase_1_coming_soon");
+  assert.equal(p1.siteAccess.siteWideComingSoon, true);
+  assert.equal(p1.siteAccess.siteGate.status, "coming_soon_dated");
+  assert.equal(p1.siteAccess.siteGate.showOfferWidget, true);
+  assert.equal(p1.engagement.gameEnabled, true);
+
+  const p2 = applyLaunchPhasePreset(p1, "phase_2_core_preorder");
+  assert.equal(p2.launchSequence.activePhase, "phase_2_core_preorder");
+  assert.equal(p2.siteAccess.siteWideComingSoon, false);
+  assert.equal(p2.coreStore.orderMode, "preorder");
+  assert.equal(p2.subBrands.prive.glimpseMode, "sealed");
+
+  const p3 = applyLaunchPhasePreset(p2, "phase_3_core_live");
+  assert.equal(p3.launchSequence.activePhase, "phase_3_core_live");
+  assert.equal(p3.coreStore.orderMode, "in_stock");
+  assert.equal(p3.subBrands.prive.status, "coming_soon_undated");
+
+  const p4 = applyLaunchPhasePreset(p3, "phase_4_prive_glimpses");
+  assert.equal(p4.launchSequence.activePhase, "phase_4_prive_glimpses");
+  assert.equal(p4.subBrands.prive.glimpseMode, "handmade_glimpses");
+  assert.equal(p4.subBrands.prive.status, "coming_soon_undated");
+  // handmade_glimpses unlocks prive & drops while archive/vote/submit remain gated
+  assert.equal(
+    resolveEffectiveGate(p4.siteAccess, p4.subBrands, true, "prive"),
+    null
+  );
+  assert.equal(
+    resolveEffectiveGate(p4.siteAccess, p4.subBrands, true, "drops"),
+    null
+  );
+  assert.equal(
+    resolveEffectiveGate(p4.siteAccess, p4.subBrands, true, "archive")?.pageKey,
+    "prive"
+  );
+  assert.equal(
+    resolveEffectiveGate(p4.siteAccess, p4.subBrands, true, "vote")?.pageKey,
+    "prive"
+  );
+  assert.equal(
+    resolveEffectiveGate(p4.siteAccess, p4.subBrands, true, "submit")?.pageKey,
+    "prive"
+  );
+
+  const p5 = applyLaunchPhasePreset(p4, "phase_5_prive_live");
+  assert.equal(p5.launchSequence.activePhase, "phase_5_prive_live");
+  assert.equal(p5.subBrands.prive.status, "live");
+  assert.equal(p5.subBrands.prive.glimpseMode, "live");
+  assert.equal(
+    resolveEffectiveGate(p5.siteAccess, p5.subBrands, true, "archive"),
+    null
+  );
+
+  // hasFounderPreviewAccess
+  assert.equal(
+    hasFounderPreviewAccess(customGsm.previewAccess, "founder-99", null, null),
+    true
+  );
+  assert.equal(
+    hasFounderPreviewAccess(customGsm.previewAccess, null, "FOUNDER-99", null),
+    true
+  );
+  assert.equal(
+    hasFounderPreviewAccess(
+      customGsm.previewAccess,
+      null,
+      null,
+      "TESTER@knitx.in"
+    ),
+    true
+  );
+  assert.equal(
+    hasFounderPreviewAccess(customGsm.previewAccess, "wrong", "wrong", "other@x.in"),
+    false
+  );
+  assert.equal(
+    hasFounderPreviewAccess(
+      { ...customGsm.previewAccess, enabled: false },
+      "FOUNDER-99",
+      null,
+      "tester@knitx.in"
+    ),
+    false
+  );
+
+  // resolveGarmentOrderMode
+  const baseGarment = CORE_COLLECTION_GARMENTS[0];
+  assert.equal(
+    resolveGarmentOrderMode(baseGarment, {
+      ...DEFAULT_CORE_STORE_CONFIG,
+      orderMode: "preorder",
+    }),
+    "preorder"
+  );
+  assert.equal(
+    resolveGarmentOrderMode(
+      { ...baseGarment, orderMode: "in_stock" },
+      { ...DEFAULT_CORE_STORE_CONFIG, orderMode: "preorder" }
+    ),
+    "in_stock"
+  );
+  assert.equal(
+    resolveGarmentOrderMode(
+      { ...baseGarment, orderMode: "sold_out" },
+      DEFAULT_CORE_STORE_CONFIG
+    ),
+    "sold_out"
+  );
+  assert.equal(
+    resolveGarmentOrderMode(
+      { ...baseGarment, inStock: false, orderMode: "preorder" },
+      DEFAULT_CORE_STORE_CONFIG
+    ),
+    "sold_out"
+  );
+
+  // Community suggestions engine: all 4 rules + non-mutating input + formula-safe CSV
+  const fixedNow = Date.parse("2026-12-21T00:00:00.000Z");
+  const snapshots = [
+    {
+      key: "core-buyer@knitx.in",
+      visitorId: "v-1",
+      email: "core-buyer@knitx.in",
+      name: "=SUM(A1:A2)",
+      loginCount: 2,
+      totalViews: 5,
+      totalDurationSec: 120,
+      lastActiveAt: "2026-12-20T10:00:00.000Z",
+      orderCount: 1,
+      totalSpentInr: 3400,
+      coreOrderCount: 1,
+      dropOrderCount: 0,
+      priveStatus: "none",
+      pageBreakdown: { "/core": { views: 3, durationSec: 90 } },
+    },
+    {
+      key: "applicant@knitx.in",
+      visitorId: "v-2",
+      email: "applicant@knitx.in",
+      name: "Meera Studio",
+      loginCount: 1,
+      totalViews: 4,
+      totalDurationSec: 95,
+      lastActiveAt: "2026-12-20T12:00:00.000Z",
+      orderCount: 0,
+      totalSpentInr: 0,
+      coreOrderCount: 0,
+      dropOrderCount: 0,
+      priveStatus: "applied",
+      pageBreakdown: { "/prive": { views: 4, durationSec: 95 } },
+    },
+    {
+      key: "inactive-member@knitx.in",
+      visitorId: "v-3",
+      email: "inactive-member@knitx.in",
+      name: "Rohan",
+      loginCount: 1,
+      totalViews: 1,
+      totalDurationSec: 15,
+      lastActiveAt: "2026-12-01T10:00:00.000Z",
+      orderCount: 0,
+      totalSpentInr: 0,
+      coreOrderCount: 0,
+      dropOrderCount: 0,
+      priveStatus: "member",
+      pageBreakdown: { "/prive": { views: 1, durationSec: 15 } },
+    },
+    {
+      key: "browser@knitx.in",
+      visitorId: "v-4",
+      email: "browser@knitx.in",
+      name: "@handle",
+      loginCount: 0,
+      totalViews: 3,
+      totalDurationSec: 70,
+      lastActiveAt: "2026-12-20T15:00:00.000Z",
+      orderCount: 0,
+      totalSpentInr: 0,
+      coreOrderCount: 0,
+      dropOrderCount: 0,
+      priveStatus: "none",
+      pageBreakdown: { "/core": { views: 3, durationSec: 70 } },
+    },
+  ];
+  const beforeJson = JSON.stringify(snapshots);
+  const suggestions = buildCommunityActionSuggestions(snapshots, fixedNow);
+  assert.equal(JSON.stringify(snapshots), beforeJson, "Input snapshots must never be mutated");
+  assert.deepEqual(
+    suggestions.map((s) => s.actionType),
+    ["admit_prive", "invite_core_buyer", "review_inactive_member", "reengage_browser"]
+  );
+  assert.match(suggestions[2].reason, /never auto-removed/i);
+
+  const csv = buildSuggestionsCsv(suggestions);
+  assert.ok(csv.includes("'=SUM(A1:A2)"), "Formula prefix = must be neutralized");
+  assert.ok(csv.includes("'@handle"), "Formula prefix @ must be neutralized");
+
+  // Zero dummy customer names in admin/overview & zero luxury/hardcoded GSM copy
+  const overviewSrc = fs.readFileSync(
+    path.join(webRoot, "src", "app", "api", "admin", "overview", "route.ts"),
+    "utf8"
+  );
+  for (const fake of [
+    "Aarav Sharma",
+    "Aarav Kapoor",
+    "Diya Menon",
+    "Ananya Deshmukh",
+    "Kabir Malhotra",
+    "FALLBACK_WAITLIST",
+    "FALLBACK_ORDERS",
+  ]) {
+    assert.equal(
+      overviewSrc.includes(fake),
+      false,
+      `Forbidden dummy reference ${fake} found in overview/route.ts`
+    );
+  }
 });

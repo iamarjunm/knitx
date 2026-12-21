@@ -11,9 +11,12 @@ import React, {
 } from "react";
 import {
   DEFAULT_STOREFRONT_CONFIG,
+  applyLaunchPhasePreset,
+  hasFounderPreviewAccess,
   mergeStorefrontConfigV2,
   pickNewestStorefrontConfig,
   resolveThemeVisuals,
+  type LaunchPhaseId,
   type ResolvedThemeVisuals,
   type StorefrontConfig,
   type StorefrontConfigCandidate,
@@ -22,6 +25,15 @@ import {
 } from "@/lib/core-catalog";
 
 const CONFIG_STORAGE_KEY = "knitx_storefront_config_v12";
+const PREVIEW_CODE_STORAGE_KEY = "knitx_founder_preview_code";
+const PREVIEW_PHASE_STORAGE_KEY = "knitx_founder_preview_phase";
+const VALID_PREVIEW_PHASES = new Set<LaunchPhaseId>([
+  "phase_1_coming_soon",
+  "phase_2_core_preorder",
+  "phase_3_core_live",
+  "phase_4_prive_glimpses",
+  "phase_5_prive_live",
+]);
 
 export interface SaveStorefrontResult {
   ok: boolean;
@@ -77,6 +89,9 @@ export function applyThemeVisualsToDocument(visuals: ResolvedThemeVisuals): void
 
 interface StorefrontConfigContextValue {
   config: StorefrontConfig;
+  rawConfig: StorefrontConfig;
+  previewPhaseOverride: LaunchPhaseId | "public" | null;
+  setPreviewPhaseOverride: (phase: LaunchPhaseId | "public" | null) => void;
   resolvedPalette: ThemePalette;
   resolvedVisuals: ResolvedThemeVisuals;
   loading: boolean;
@@ -122,9 +137,37 @@ export function StorefrontConfigProvider({
   const [config, setConfig] = useState<StorefrontConfig>(
     DEFAULT_STOREFRONT_CONFIG
   );
+  const [previewPhaseOverride, setPreviewPhaseOverrideState] = useState<
+    LaunchPhaseId | "public" | null
+  >(null);
   const configRef = useRef<StorefrontConfig>(DEFAULT_STOREFRONT_CONFIG);
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
+
+  const setPreviewPhaseOverride = useCallback(
+    (phase: LaunchPhaseId | "public" | null) => {
+      setPreviewPhaseOverrideState(phase);
+      if (typeof window !== "undefined") {
+        try {
+          if (phase && phase !== "public") {
+            window.sessionStorage.setItem(PREVIEW_PHASE_STORAGE_KEY, phase);
+          } else {
+            window.sessionStorage.removeItem(PREVIEW_PHASE_STORAGE_KEY);
+          }
+        } catch {
+          // Ignore storage access errors
+        }
+      }
+    },
+    []
+  );
+
+  const effectiveConfig = useMemo<StorefrontConfig>(() => {
+    if (previewPhaseOverride && previewPhaseOverride !== "public") {
+      return applyLaunchPhasePreset(config, previewPhaseOverride);
+    }
+    return config;
+  }, [config, previewPhaseOverride]);
 
   const commitLocalState = useCallback((next: StorefrontConfig) => {
     configRef.current = next;
@@ -136,8 +179,12 @@ export function StorefrontConfigProvider({
   }, []);
 
   const resolvedVisuals = useMemo<ResolvedThemeVisuals>(
-    () => resolveThemeVisuals(config.theme, config.coreStore.collections),
-    [config.theme, config.coreStore.collections]
+    () =>
+      resolveThemeVisuals(
+        effectiveConfig.theme,
+        effectiveConfig.coreStore.collections
+      ),
+    [effectiveConfig.theme, effectiveConfig.coreStore.collections]
   );
 
   const resolvedPalette = resolvedVisuals.palette;
@@ -214,6 +261,32 @@ export function StorefrontConfigProvider({
         setConfig(localCached);
       }
       await refreshConfig();
+      if (active && typeof window !== "undefined") {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const queryCode = params.get("preview");
+          const storedCode = window.sessionStorage.getItem(
+            PREVIEW_CODE_STORAGE_KEY
+          );
+          const storedPhase = window.sessionStorage.getItem(
+            PREVIEW_PHASE_STORAGE_KEY
+          ) as LaunchPhaseId | null;
+          if (
+            storedPhase &&
+            VALID_PREVIEW_PHASES.has(storedPhase) &&
+            hasFounderPreviewAccess(
+              configRef.current.previewAccess,
+              queryCode,
+              storedCode,
+              null
+            )
+          ) {
+            setPreviewPhaseOverrideState(storedPhase);
+          }
+        } catch {
+          // Ignore storage access errors
+        }
+      }
       if (active) setLoading(false);
     })();
     return () => {
@@ -326,7 +399,10 @@ export function StorefrontConfigProvider({
 
   const value = useMemo<StorefrontConfigContextValue>(
     () => ({
-      config,
+      config: effectiveConfig,
+      rawConfig: config,
+      previewPhaseOverride,
+      setPreviewPhaseOverride,
       resolvedPalette,
       resolvedVisuals,
       loading,
@@ -336,7 +412,9 @@ export function StorefrontConfigProvider({
       refreshConfig,
     }),
     [
+      effectiveConfig,
       config,
+      previewPhaseOverride,
       resolvedPalette,
       resolvedVisuals,
       loading,

@@ -103,6 +103,7 @@ export interface TrailerRenderConfig {
   grainAmount?: number;
   beatFlash?: number;
   soundProfile?: TrailerSoundProfile;
+  gsmRangeLabel?: string;
 }
 
 export type TrailerImageKey = keyof typeof FLAGSHIP_MEDIA;
@@ -117,7 +118,7 @@ export const CAMPAIGN_CUTS: readonly CampaignCutMeta[] = [
     duration: 32.0,
     bpm: 132,
     description:
-      "A24 / Fear of God editorial house film across Core 400–460 GSM garments, garment-dyed mineral colorways, redacted Drops runway veil, and Atelier craft.",
+      "A24 / Fear of God editorial house film across Core heavyweight garments, garment-dyed mineral colorways, redacted Drops runway veil, and Atelier craft.",
     acts: [
       {
         id: "house-ignition",
@@ -131,7 +132,7 @@ export const CAMPAIGN_CUTS: readonly CampaignCutMeta[] = [
       {
         id: "house-core",
         index: "02",
-        title: "KNITX CORE · 400–460 GSM",
+        title: "KNITX CORE · ESSENTIAL WEIGHTS",
         subtitle: "HOODIES 460 · SWEATSHIRTS 440 · JOGGERS 400 · GARMENT-DYED",
         start: 4.5,
         end: 12.5,
@@ -189,7 +190,7 @@ export const CAMPAIGN_CUTS: readonly CampaignCutMeta[] = [
         id: "core-signal",
         index: "01",
         title: "HEAVYWEIGHT SILHOUETTES",
-        subtitle: "400–460 GSM ESSENTIALS · SUBTLE SIGNATURE BRANDING",
+        subtitle: "HEAVYWEIGHT ESSENTIALS · SUBTLE SIGNATURE BRANDING",
         start: 0.0,
         end: 6.0,
         theme: "dark",
@@ -1068,7 +1069,7 @@ function renderHouseManifestoCut(
       ctx.font = `600 ${Math.round(17 * u)}px ${FONT_MONO}`;
       ctx.textAlign = "left";
       ctx.fillText(
-        "KNITX CORE · 400–460 GSM ARCHITECTURAL ESSENTIALS",
+        `KNITX CORE · ${(cfg.gsmRangeLabel || "240–460 GSM").toUpperCase()} ARCHITECTURAL ESSENTIALS`,
         padX,
         h - 82 * u
       );
@@ -1646,7 +1647,11 @@ function renderCore8ColorsCut(
     ctx.font = `800 ${Math.round((isPortrait ? 78 : 114) * u)}px ${FONT_SYNE}`;
     ctx.fillText(`${colors.length} MINERAL COLORS`, w / 2, h * 0.48);
     ctx.font = `600 ${Math.round(18 * u)}px ${FONT_MONO}`;
-    ctx.fillText("128 BPM LOOKBOOK CUTS · 400–460 GSM", w / 2, h * 0.56);
+    ctx.fillText(
+      `128 BPM LOOKBOOK CUTS · ${(cfg.gsmRangeLabel || "240–460 GSM").toUpperCase()}`,
+      w / 2,
+      h * 0.56
+    );
     return;
   }
 
@@ -1859,7 +1864,10 @@ function renderFestiveCampaignCut(
   ctx.fillStyle = theme.muted;
   ctx.font = `600 ${Math.round(18 * u)}px ${FONT_MONO}`;
   ctx.fillText(
-    (cfg.customCtaLabel || `${brand} CORE · 400–460 GSM`).toUpperCase(),
+    (
+      cfg.customCtaLabel ||
+      `${brand} CORE · ${(cfg.gsmRangeLabel || "240–460 GSM").toUpperCase()}`
+    ).toUpperCase(),
     padX,
     barY + 144 * u
   );

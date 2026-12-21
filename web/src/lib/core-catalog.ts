@@ -4,6 +4,8 @@ import {
   DEFAULT_CORE_PALETTE,
   DEFAULT_CORE_STORE_CONFIG,
   DEFAULT_ENGAGEMENT_CONFIG,
+  DEFAULT_LAUNCH_SEQUENCE,
+  DEFAULT_PREVIEW_ACCESS,
   DEFAULT_SITE_ACCESS,
   DEFAULT_SUB_BRANDS_CONFIG,
   DEFAULT_THEME_CONFIG,
@@ -12,6 +14,8 @@ import {
   type CoreStoreConfig,
   type CoreSwatch,
   type EngagementConfig,
+  type LaunchSequenceConfig,
+  type PreviewAccessConfig,
   type SiteAccessConfig,
   type StorefrontConfigV2Extension,
   type SubBrandsConfig,
@@ -63,7 +67,7 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   accentColor: "#E11D2E",
   announcementEnabled: false,
   announcementText:
-    "KNITX CORE LIVE · 400–460 GSM HOODIES, SWEATSHIRTS & JOGGERS · GARMENT-DYED COLORWAYS",
+    "KNITX CORE LIVE · HEAVYWEIGHT HOODIES, SWEATSHIRTS & JOGGERS · GARMENT-DYED COLORWAYS",
   heroEyebrow: "EDITION 01 · LIMITED DROPS & HEAVYWEIGHT CORE",
   heroTitleOverride: "",
   heroSubtitle:
@@ -77,7 +81,7 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   coreEnabled: true,
   coreTitle: "KNITX CORE",
   coreSubtitle:
-    "Heavyweight 400–460 GSM hoodies, sweatshirts, and joggers in curated mineral colorways with subtle signature KNITX branding.",
+    "Heavyweight hoodies, sweatshirts, and joggers in curated mineral colorways with subtle signature KNITX branding.",
   coreLaunchOffsetDays: 0,
   coreLaunchDateOverride: "",
   coreAccessMode: "open",
@@ -97,6 +101,8 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   engagement: DEFAULT_ENGAGEMENT_CONFIG,
   campaignStudio: DEFAULT_CAMPAIGN_STUDIO_CONFIG,
   subBrands: DEFAULT_SUB_BRANDS_CONFIG,
+  launchSequence: DEFAULT_LAUNCH_SEQUENCE,
+  previewAccess: DEFAULT_PREVIEW_ACCESS,
 };
 
 type CoreSwatchMap = Record<
@@ -256,6 +262,7 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     productionDays: 5,
     defaultSwatchId: "washed-obsidian",
     inStock: true,
+    season: "winter",
     swatches: buildStarterSwatches(
       HOODIE_PULLOVER_SWATCH_MAP,
       "/images/v13-core-hoodie-obsidian.jpg"
@@ -282,6 +289,7 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     productionDays: 5,
     defaultSwatchId: "warm-sand",
     inStock: true,
+    season: "winter",
     swatches: buildStarterSwatches(
       SWEATSHIRT_SWATCH_MAP,
       "/images/v13-core-sweatshirt-sand.jpg"
@@ -308,6 +316,7 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     productionDays: 5,
     defaultSwatchId: "deep-espresso",
     inStock: true,
+    season: "winter",
     swatches: buildStarterSwatches(
       JOGGER_SWATCH_MAP,
       "/images/v13-core-jogger-set.jpg"
@@ -334,6 +343,7 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     productionDays: 6,
     defaultSwatchId: "midnight-navy",
     inStock: true,
+    season: "winter",
     swatches: buildStarterSwatches(
       HOODIE_ZIP_SWATCH_MAP,
       "/images/core/core-zip-midnight-navy.jpg"
@@ -360,6 +370,7 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     productionDays: 5,
     defaultSwatchId: "chalk-bone",
     inStock: true,
+    season: "winter",
     swatches: buildStarterSwatches(
       SWEATSHIRT_SWATCH_MAP,
       "/images/core/core-sweatshirt-chalk-bone.jpg"
@@ -386,6 +397,7 @@ export const CORE_COLLECTION_GARMENTS: CoreGarment[] = [
     productionDays: 5,
     defaultSwatchId: "mineral-slate",
     inStock: true,
+    season: "winter",
     swatches: buildStarterSwatches(
       JOGGER_SWATCH_MAP,
       "/images/core/core-jogger-mineral-slate.jpg"

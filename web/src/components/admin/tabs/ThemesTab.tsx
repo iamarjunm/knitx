@@ -446,7 +446,7 @@ export default function ThemesTab({ draft, patchDraft }: ThemesTabProps) {
         {/* LEFT (7 COLS): FULL THEME DNA STUDIO CONTROLS */}
         <div className="space-y-6 xl:col-span-7">
           {/* 1. 11 Theme Presets + 1-Click Dark/Light Invert */}
-          <section className="space-y-5 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
+          <section className="space-y-5 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-3">
               <div className="flex items-center gap-2">
                 <Palette className="h-4 w-4 text-[#000000]" />
@@ -539,7 +539,7 @@ export default function ThemesTab({ draft, patchDraft }: ThemesTabProps) {
           </section>
 
           {/* 2. Save / Duplicate / Delete / Export JSON / Import JSON */}
-          <section className="space-y-4 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
+          <section className="space-y-4 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E5E7] pb-3">
               <div className="flex items-center gap-2">
                 <BookmarkPlus className="h-4 w-4 text-[#000000]" />
@@ -662,7 +662,7 @@ export default function ThemesTab({ draft, patchDraft }: ThemesTabProps) {
           </section>
 
           {/* 3. Full Theme DNA Controls */}
-          <section className="space-y-5 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
+          <section className="space-y-5 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <div className="flex items-center justify-between border-b border-[#E5E5E7] pb-3">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-[#000000]" />
@@ -1154,7 +1154,7 @@ export default function ThemesTab({ draft, patchDraft }: ThemesTabProps) {
           </section>
 
           {/* 4. 7 Palette Pickers + 2 Gradient Pickers + Announcement Colors */}
-          <section className="space-y-4 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
+          <section className="space-y-4 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <div className="border-b border-[#E5E5E7] pb-3">
               <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
                 7 PALETTE TOKENS, GRADIENT &amp; ANNOUNCEMENT BAR
@@ -1332,7 +1332,7 @@ export default function ThemesTab({ draft, patchDraft }: ThemesTabProps) {
           </section>
 
           {/* 5. Campaign Studio Embeds */}
-          <section className="space-y-4 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
+          <section className="space-y-4 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <div className="flex items-center justify-between border-b border-[#E5E5E7] pb-3">
               <div className="flex items-center gap-2">
                 <Film className="h-4 w-4 text-[#000000]" />
@@ -1414,7 +1414,7 @@ export default function ThemesTab({ draft, patchDraft }: ThemesTabProps) {
 
         {/* RIGHT (5 COLS): TOGGLEABLE DESKTOP / MOBILE LIVE STOREFRONT PREVIEW */}
         <div className="xl:col-span-5 xl:sticky xl:top-24">
-          <div className="overflow-hidden rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF]">
+          <div className="overflow-hidden rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E5E7] bg-[#F8F8F9] px-4 py-2.5">
               <div>
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#000000]">

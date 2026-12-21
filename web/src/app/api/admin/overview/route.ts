@@ -1,3 +1,5 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import { NextResponse } from "next/server";
 import { CORE_COLLECTION_GARMENTS } from "@/lib/core-catalog";
 import { isFirebaseConfigured } from "@/lib/firebase";
@@ -5,7 +7,6 @@ import { isRazorpayConfigured } from "@/lib/razorpay";
 import {
   FALLBACK_DROP,
   FALLBACK_PRODUCTS,
-  FALLBACK_SUBMISSIONS,
   FALLBACK_VOTE_CANDIDATES,
 } from "@/lib/fallback-data";
 import type {
@@ -75,202 +76,67 @@ interface RawOrderDoc {
   createdAt?: string;
 }
 
-const FALLBACK_WAITLIST: AdminWaitlistEntry[] = [
-  {
-    _id: "wl-demo-01",
-    name: "Aarav Kapoor",
-    email: "aarav.kapoor@studio.in",
-    position: 101,
-    status: "entered",
-    accessCode: "KX-0101",
-    joinedAt: "2026-11-18T09:15:00.000Z",
-  },
-  {
-    _id: "wl-demo-02",
-    name: "Ananya Deshmukh",
-    email: "ananya.d@archive.co",
-    position: 102,
-    status: "entered",
-    accessCode: "KX-0102",
-    joinedAt: "2026-11-18T11:42:00.000Z",
-  },
-  {
-    _id: "wl-demo-03",
-    name: "Vikramaditya Rao",
-    email: "vikram.rao@concrete.in",
-    position: 103,
-    status: "invited",
-    accessCode: "KX-0103",
-    joinedAt: "2026-11-19T08:05:00.000Z",
-  },
-  {
-    _id: "wl-demo-04",
-    name: "Ishita Banerjee",
-    email: "ishita.b@designlab.in",
-    position: 104,
-    status: "invited",
-    accessCode: "KX-0104",
-    joinedAt: "2026-11-19T14:28:00.000Z",
-  },
-  {
-    _id: "wl-demo-05",
-    name: "Siddharth Menon",
-    email: "sid.menon@monolith.in",
-    position: 105,
-    status: "queued",
-    accessCode: "KX-0105",
-    joinedAt: "2026-11-20T10:11:00.000Z",
-  },
-  {
-    _id: "wl-demo-06",
-    name: "Tara Malhotra",
-    email: "tara.m@atelier.in",
-    position: 106,
-    status: "queued",
-    accessCode: "KX-0106",
-    joinedAt: "2026-11-21T16:50:00.000Z",
-  },
-  {
-    _id: "wl-demo-07",
-    name: "Neel Chatterjee",
-    email: "neel.c@rawform.in",
-    position: 107,
-    status: "queued",
-    accessCode: "KX-0107",
-    joinedAt: "2026-11-22T12:04:00.000Z",
-  },
-  {
-    _id: "wl-demo-08",
-    name: "Riya Subramanian",
-    email: "riya.sub@knitclub.in",
-    position: 108,
-    status: "queued",
-    accessCode: "KX-0108",
-    joinedAt: "2026-11-23T18:35:00.000Z",
-  },
-];
+interface AnalyticsEventSnapshot {
+  type?: string;
+  visitorId?: string;
+  durationSec?: number;
+  userEmail?: string;
+  userId?: string;
+}
 
-const FALLBACK_ORDERS: AdminOrder[] = [
-  {
-    _id: "ord-demo-01",
-    orderNumber: "KX-ORD-001041",
-    customerName: "Aarav Kapoor",
-    customerEmail: "aarav.kapoor@studio.in",
-    totalAmountInr: 9800,
-    status: "stitching",
-    paymentId: "pay_RZP9x8K2m1A01",
-    shippingAddress: "14B Koregaon Park, Lane 7, Pune 411001",
-    items: [
-      {
-        productId: "prod-kx-1o1-01",
-        title: "KALI ARCHIVE BOMBER 01/01",
-        serialCode: "KX-1O1-01",
-        tier: "one-of-one",
-        size: "ONE SIZE (BOX FIT L/XL)",
-        quantity: 1,
-        priceInr: 9800,
-      },
-    ],
-    createdAt: "2026-11-20T13:20:00.000Z",
-  },
-  {
-    _id: "ord-demo-02",
-    orderNumber: "KX-ORD-001042",
-    customerName: "Ananya Deshmukh",
-    customerEmail: "ananya.d@archive.co",
-    totalAmountInr: 6400,
-    status: "pattern_cut",
-    paymentId: "pay_RZP9x8K2m1A02",
-    shippingAddress: "82 Indiranagar 12th Main, Bengaluru 560038",
-    items: [
-      {
-        productId: "prod-kx-sb-01",
-        title: "MONOLITH 420GSM PUFF HOODIE",
-        serialCode: "KX-SB-01",
-        tier: "small-batch",
-        size: "L",
-        quantity: 1,
-        priceInr: 3850,
-      },
-      {
-        productId: "prod-kx-sb-02",
-        title: "STEPWELL GRID CHAIN-STITCH TEE",
-        serialCode: "KX-SB-02",
-        tier: "small-batch",
-        size: "M",
-        quantity: 1,
-        priceInr: 2550,
-      },
-    ],
-    createdAt: "2026-11-21T09:45:00.000Z",
-  },
-  {
-    _id: "ord-demo-03",
-    orderNumber: "KX-ORD-001043",
-    customerName: "Vikramaditya Rao",
-    customerEmail: "vikram.rao@concrete.in",
-    totalAmountInr: 3950,
-    status: "quality_check",
-    paymentId: "pay_RZP9x8K2m1A03",
-    shippingAddress: "24 Jubilee Hills Road 36, Hyderabad 500033",
-    items: [
-      {
-        productId: "prod-kx-sb-04",
-        title: "RAW SEAM SLUB OVERSHIRT",
-        serialCode: "KX-SB-04",
-        tier: "small-batch",
-        size: "XL",
-        quantity: 1,
-        priceInr: 3950,
-      },
-    ],
-    createdAt: "2026-11-22T15:10:00.000Z",
-  },
-  {
-    _id: "ord-demo-04",
-    orderNumber: "KX-ORD-001044",
-    customerName: "Ishita Banerjee",
-    customerEmail: "ishita.b@designlab.in",
-    totalAmountInr: 3450,
-    status: "confirmed",
-    paymentId: "pay_RZP9x8K2m1A04",
-    shippingAddress: "C-19 Defence Colony, New Delhi 110024",
-    items: [
-      {
-        productId: "prod-kx-sb-03",
-        title: "CONCRETE REBAR HEAVY CREWNECK",
-        serialCode: "KX-SB-03",
-        tier: "small-batch",
-        size: "M",
-        quantity: 1,
-        priceInr: 3450,
-      },
-    ],
-    createdAt: "2026-11-23T19:05:00.000Z",
-  },
-  {
-    _id: "ord-demo-05",
-    orderNumber: "KX-ORD-001045",
-    customerName: "Kabir Sengupta",
-    customerEmail: "kabir.s@studio.in",
-    totalAmountInr: 3850,
-    status: "dispatched",
-    paymentId: "pay_RZP9x8K2m1A05",
-    shippingAddress: "7B Park Street, Kolkata 700016",
-    items: [
-      {
-        productId: "prod-kx-sb-01",
-        title: "MONOLITH 420GSM PUFF HOODIE",
-        serialCode: "KX-SB-01",
-        tier: "small-batch",
-        size: "XL",
-        quantity: 1,
-        priceInr: 3850,
-      },
-    ],
-    createdAt: "2026-11-19T11:30:00.000Z",
-  },
-];
+const globalForOverviewAnalytics = globalThis as typeof globalThis & {
+  __knitxAnalytics?: AnalyticsEventSnapshot[];
+};
+
+async function readAnalyticsSnapshotSummary() {
+  let events: AnalyticsEventSnapshot[] = Array.isArray(
+    globalForOverviewAnalytics.__knitxAnalytics
+  )
+    ? globalForOverviewAnalytics.__knitxAnalytics
+    : [];
+
+  if (events.length === 0) {
+    try {
+      const raw = await fs.readFile(
+        path.join(process.cwd(), ".knitx-analytics.json"),
+        "utf8"
+      );
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        events = parsed as AnalyticsEventSnapshot[];
+      }
+    } catch {
+      // Optional disk analytics file may not exist yet
+    }
+  }
+
+  const visitors = new Set<string>();
+  const signedIn = new Set<string>();
+  let totalViews = 0;
+  let totalLogins = 0;
+  let totalDurationSec = 0;
+
+  for (const ev of events) {
+    if (ev.visitorId) visitors.add(ev.visitorId);
+    if (ev.userEmail || ev.userId) {
+      signedIn.add((ev.userEmail || ev.userId || "").toLowerCase());
+    }
+    if (ev.type === "page_view") totalViews += 1;
+    else if (ev.type === "login") totalLogins += 1;
+    else if (ev.type === "page_duration" && typeof ev.durationSec === "number") {
+      totalDurationSec += Math.max(0, ev.durationSec);
+    }
+  }
+
+  return {
+    totalViews,
+    uniqueVisitors: visitors.size,
+    signedInCustomers: signedIn.size,
+    totalLogins,
+    avgTimeOnSiteSec:
+      visitors.size > 0 ? Math.round(totalDurationSec / visitors.size) : 0,
+  };
+}
 
 function isAuthorizedAdmin(request: Request): boolean {
   const provided = (request.headers.get("x-knitx-admin-code") ?? "")
@@ -336,6 +202,7 @@ export async function GET(request: Request) {
     ordersResult,
     coreGarmentsResult,
     docCountsResult,
+    analyticsSummary,
   ] = await Promise.allSettled([
     readClient.fetch<DropCampaign[]>(
       `*[_type == "drop"] | order(_createdAt desc) {
@@ -452,6 +319,7 @@ export async function GET(request: Request) {
       {},
       { cache: "no-store" }
     ),
+    readAnalyticsSnapshotSummary(),
   ]);
 
   const rawDrops =
@@ -494,21 +362,17 @@ export async function GET(request: Request) {
         }))
       : FALLBACK_PRODUCTS;
 
-  const waitlist: AdminWaitlistEntry[] =
-    rawWaitlist.length > 0
-      ? rawWaitlist.map((w, idx) => ({
-          _id: w._id,
-          name: w.name || "KNITX Collector",
-          email: w.email || "collector@knitx.in",
-          position: typeof w.position === "number" ? w.position : idx + 1,
-          status:
-            w.status === "invited" || w.status === "entered"
-              ? w.status
-              : "queued",
-          accessCode: w.accessCode || `KX-${String(w.position ?? idx + 1).padStart(3, "0")}`,
-          joinedAt: w.joinedAt || new Date().toISOString(),
-        }))
-      : FALLBACK_WAITLIST;
+  const waitlist: AdminWaitlistEntry[] = rawWaitlist.map((w, idx) => ({
+    _id: w._id,
+    name: w.name || "KNITX Member",
+    email: w.email || "",
+    position: typeof w.position === "number" ? w.position : idx + 1,
+    status:
+      w.status === "invited" || w.status === "entered" ? w.status : "queued",
+    accessCode:
+      w.accessCode || `KX-${String(w.position ?? idx + 1).padStart(3, "0")}`,
+    joinedAt: w.joinedAt || new Date().toISOString(),
+  }));
 
   const candidates: VoteCandidate[] =
     rawCandidates.length > 0
@@ -520,34 +384,28 @@ export async function GET(request: Request) {
         }))
       : FALLBACK_VOTE_CANDIDATES;
 
-  const submissions: CreatorSubmissionItem[] =
-    rawSubmissions.length > 0
-      ? rawSubmissions.map((s) => ({
-          ...s,
-          imageUrl: s.imageUrl || "/images/v12-core-hoodie-slate.jpg",
-          createdAt: s.createdAt || new Date().toISOString(),
-          status:
-            s.status === "approved_for_vote" || s.status === "selected"
-              ? s.status
-              : "pending",
-        }))
-      : FALLBACK_SUBMISSIONS;
+  const submissions: CreatorSubmissionItem[] = rawSubmissions.map((s) => ({
+    ...s,
+    imageUrl: s.imageUrl || "/images/v12-core-hoodie-slate.jpg",
+    createdAt: s.createdAt || new Date().toISOString(),
+    status:
+      s.status === "approved_for_vote" || s.status === "selected"
+        ? s.status
+        : "pending",
+  }));
 
-  const orders: AdminOrder[] =
-    rawOrders.length > 0
-      ? rawOrders.map((o) => ({
-          _id: o._id,
-          orderNumber: o.orderNumber || `KX-ORD-${o._id.slice(-6).toUpperCase()}`,
-          customerName: o.customerName || "KNITX Collector",
-          customerEmail: o.customerEmail || "collector@knitx.in",
-          totalAmountInr: typeof o.totalAmountInr === "number" ? o.totalAmountInr : 0,
-          status: normalizeOrderStatus(o.status),
-          paymentId: o.paymentId || "pay_demo_verified",
-          shippingAddress: o.shippingAddress || "India",
-          items: Array.isArray(o.items) ? o.items : [],
-          createdAt: o.createdAt || new Date().toISOString(),
-        }))
-      : FALLBACK_ORDERS;
+  const orders: AdminOrder[] = rawOrders.map((o) => ({
+    _id: o._id,
+    orderNumber: o.orderNumber || `KX-ORD-${o._id.slice(-6).toUpperCase()}`,
+    customerName: o.customerName || "KNITX Member",
+    customerEmail: o.customerEmail || "",
+    totalAmountInr: typeof o.totalAmountInr === "number" ? o.totalAmountInr : 0,
+    status: normalizeOrderStatus(o.status),
+    paymentId: o.paymentId || "",
+    shippingAddress: o.shippingAddress || "India",
+    items: Array.isArray(o.items) ? o.items : [],
+    createdAt: o.createdAt || new Date().toISOString(),
+  }));
 
   const coreGarments =
     coreGarmentsResult.status === "fulfilled" &&
@@ -581,7 +439,18 @@ export async function GET(request: Request) {
     candidates,
     submissions,
     orders,
+    leadsCount: counts.leads ?? 0,
     coreCount: coreGarments.length,
+    analyticsSummary:
+      analyticsSummary.status === "fulfilled"
+        ? analyticsSummary.value
+        : {
+            totalViews: 0,
+            uniqueVisitors: 0,
+            signedInCustomers: 0,
+            totalLogins: 0,
+            avgTimeOnSiteSec: 0,
+          },
     integrations: {
       sanity: {
         configured: Boolean(projectId && dataset),

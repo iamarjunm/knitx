@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Crosshair } from "lucide-react";
+import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import type { HomeSectionItem, ThemePalette } from "@/lib/storefront-config";
 import { cn } from "@/lib/utils";
 
@@ -245,6 +246,9 @@ export default function AtelierDissectionSection({
   resolvedPalette,
   accentColor,
 }: AtelierDissectionSectionProps) {
+  const { config } = useStorefrontConfig();
+  const gsmRangeLabel =
+    config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM";
   const [selectedSilhouetteId, setSelectedSilhouetteId] =
     useState<string>("boxy-hoodie");
   const [activePinIndex, setActivePinIndex] = useState<number>(0);
@@ -282,11 +286,11 @@ export default function AtelierDissectionSection({
                 className="h-3.5 w-3.5 shrink-0"
               />
               <span style={{ color: resolvedPalette.muted }}>
-                GARMENT ANATOMY STUDIO · 05 INSPECTION PINS
+                GARMENT CRAFT STUDY · {gsmRangeLabel}
               </span>
             </div>
             <h2 className="kx-display mt-2 font-syne text-3xl font-extrabold uppercase sm:text-5xl">
-              {section.customTitle?.trim() || "GARMENT X-RAY ANATOMY"}
+              {section.customTitle?.trim() || "GARMENT CRAFT STUDY"}
             </h2>
             {section.customSubtitle?.trim() ? (
               <p
@@ -340,43 +344,30 @@ export default function AtelierDissectionSection({
           }}
           className="kx-card grid grid-cols-1 overflow-hidden border lg:grid-cols-12"
         >
-          {/* Left (7 cols): Dark #0A0A0A Drafting Stage + 5 Pulsing Callout Pins */}
-          <div className="relative min-h-[420px] overflow-hidden bg-[#0A0A0A] sm:min-h-[540px] lg:col-span-7">
-            {/* Blueprint Crosshair Grid */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-10 opacity-20"
-              style={{
-                backgroundImage:
-                  "linear-gradient(to right, rgba(255,255,255,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.12) 1px, transparent 1px)",
-                backgroundSize: "48px 48px",
-              }}
-            />
-
+          {/* Left (7 cols): Quiet Sunlit Editorial Stage + Numbered Textile Pins */}
+          <div className="relative min-h-[420px] overflow-hidden bg-[#F4F3F0] sm:min-h-[540px] lg:col-span-7">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeSilhouette.id}
-                initial={{ opacity: 0.25, scale: 1.02 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0.25 }}
-                transition={{ duration: 0.35, ease: "easeOut" }}
+                initial={{ opacity: 0.35 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0.35 }}
+                transition={{ duration: 0.3, ease: "easeOut" }}
                 className="relative h-full min-h-[420px] w-full sm:min-h-[540px]"
               >
                 <img
                   src={activeSilhouette.image}
                   alt={activeSilhouette.tabLabel}
-                  className="h-full w-full object-cover object-center opacity-90"
+                  className="h-full w-full object-cover object-center"
                 />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/35" />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15" />
               </motion.div>
             </AnimatePresence>
 
-            {/* Corner Drafting Telemetry Label */}
-            <div className="pointer-events-none absolute top-4 left-4 z-20 border border-white/25 bg-black/80 px-3 py-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-white backdrop-blur-sm">
+            <div className="pointer-events-none absolute top-4 left-4 z-20 border border-black/10 bg-white/90 px-3 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-[#0A0A0A] backdrop-blur-sm">
               {activeSilhouette.serial} · {activeSilhouette.gsmLabel}
             </div>
 
-            {/* 5 Interactive Anatomical Pins */}
             {activeSilhouette.pins.map((pin, idx) => {
               const isSelected = idx === activePinIndex;
               return (
@@ -385,46 +376,38 @@ export default function AtelierDissectionSection({
                   type="button"
                   suppressHydrationWarning
                   onClick={() => setActivePinIndex(idx)}
-                  aria-label={`Inspect callout ${pin.id}: ${pin.headline}`}
+                  aria-label={`Inspect detail ${pin.id}: ${pin.headline}`}
                   aria-pressed={isSelected}
                   style={{
                     left: `${pin.xPercent}%`,
                     top: `${pin.yPercent}%`,
                   }}
                   className={cn(
-                    "absolute z-20 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border font-mono text-[10px] font-bold transition-transform",
+                    "absolute z-20 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border font-mono text-[10px] font-bold shadow-sm transition-transform",
                     isSelected
-                      ? "scale-110 border-white bg-white text-[#0A0A0A] ring-4 ring-white/25"
-                      : "border-white/70 bg-black/80 text-white hover:scale-105 hover:bg-black"
+                      ? "scale-110 border-[#0A0A0A] bg-[#0A0A0A] text-white"
+                      : "border-black/20 bg-white/90 text-[#0A0A0A] hover:scale-105 hover:bg-white"
                   )}
                 >
-                  {!isSelected ? (
-                    <span
-                      aria-hidden="true"
-                      style={{ backgroundColor: accentColor }}
-                      className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 animate-pulse rounded-full border border-black"
-                    />
-                  ) : null}
                   <span>{pin.id}</span>
                 </button>
               );
             })}
 
-            <div className="pointer-events-none absolute bottom-4 left-4 z-20 font-mono text-[9px] uppercase tracking-[0.18em] text-white/70">
-              SELECT PIN 01–05 TO INSPECT CONSTRUCTION
+            <div className="pointer-events-none absolute bottom-4 left-4 z-20 font-mono text-[9px] uppercase tracking-[0.18em] text-white/85">
+              SELECT 01–05 FOR TEXTILE NOTES
             </div>
           </div>
 
-          {/* Right (5 cols): Live Telemetry Dossier + Animated GSM Comparator */}
+          {/* Right (5 cols): Editorial Textile Notes */}
           <div className="flex flex-col justify-between gap-6 p-6 sm:p-8 lg:col-span-5">
             <div>
-              {/* Quick Pin Stepper */}
               <div className="flex items-center justify-between gap-2 border-b pb-4" style={{ borderColor: resolvedPalette.border }}>
                 <span
                   style={{ color: resolvedPalette.muted }}
                   className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em]"
                 >
-                  CALLOUT NODE
+                  CONSTRUCTION NOTES
                 </span>
                 <div className="flex items-center gap-1.5">
                   {activeSilhouette.pins.map((pin, idx) => {
@@ -470,7 +453,7 @@ export default function AtelierDissectionSection({
                     style={{ color: accentColor }}
                     className="font-mono text-[10px] font-bold uppercase tracking-[0.2em]"
                   >
-                    PIN {activePin.id} · SPECIFICATION
+                    NOTE {activePin.id} · TEXTILE DETAIL
                   </span>
                   <h3 className="mt-1.5 font-syne text-xl leading-tight font-extrabold uppercase sm:text-2xl">
                     {activePin.headline}

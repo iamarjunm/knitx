@@ -20,6 +20,7 @@ import { useVault } from "@/context/VaultContext";
 import OfferGameWidget from "@/components/OfferGameWidget";
 import {
   coreGarmentToProduct,
+  resolveGarmentOrderMode,
   type CoreGarment,
   type CoreSwatch,
 } from "@/lib/core-catalog";
@@ -127,6 +128,19 @@ export default function FlagshipCoreProductClient({
     ? config.coreStore?.accessMode || config.coreAccessMode || "open"
     : "open";
   const bundleDiscountInr = config.coreStore?.bundleDiscountInr ?? 0;
+  const itemOrderMode = resolveGarmentOrderMode(garment, config.coreStore);
+  const preorderBadgeText =
+    config.coreStore?.preorderBadgeText?.trim() || "PRE-ORDER · FOUNDING BATCH";
+  const preorderShipDate = config.coreStore?.preorderShipDate?.trim() || "";
+  const preorderBatchCap = Math.max(1, config.coreStore?.preorderBatchCap || 100);
+  const preorderClaimedCount = Math.max(
+    0,
+    config.coreStore?.preorderClaimedCount || 0
+  );
+  const preorderProgressPct = Math.min(
+    100,
+    Math.round((preorderClaimedCount / preorderBatchCap) * 100)
+  );
   const safeUser = mounted ? user : null;
   const safeWaitlistPass = mounted ? waitlistPass : null;
   const safeDropAdmitted = mounted && isVaultUnlocked;
@@ -204,7 +218,7 @@ export default function FlagshipCoreProductClient({
   };
 
   const handleAddToBag = () => {
-    if (!hasCoreAccess || !garment.inStock) return;
+    if (!hasCoreAccess || itemOrderMode === "sold_out") return;
     setBagNotice(null);
     const productPayload = coreGarmentToProduct(garment, activeSwatch);
     const result = addToCart(productPayload, selectedSize);
@@ -689,14 +703,39 @@ export default function FlagshipCoreProductClient({
 
               {hasCoreAccess ? (
                 <div className="space-y-3">
+                  {itemOrderMode === "preorder" ? (
+                    <div className="border border-black/15 bg-[#F4F4F5] p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#000000]">
+                        <span>{preorderBadgeText}</span>
+                        <span>
+                          {preorderClaimedCount} / {preorderBatchCap} CLAIMED
+                        </span>
+                      </div>
+                      <div className="mt-2 h-1.5 w-full overflow-hidden bg-black/10">
+                        <div
+                          style={{
+                            width: `${preorderProgressPct}%`,
+                            backgroundColor: accentColor,
+                          }}
+                          className="h-full transition-all"
+                        />
+                      </div>
+                      {preorderShipDate ? (
+                        <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[#666666]">
+                          ESTIMATED DISPATCH: {preorderShipDate}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   <button
                     type="button"
                     suppressHydrationWarning
-                    disabled={!garment.inStock}
+                    disabled={itemOrderMode === "sold_out"}
                     onClick={handleAddToBag}
                     className="flex w-full cursor-pointer items-center justify-center gap-2.5 bg-[#000000] px-6 py-4 font-mono text-[11px] font-bold tracking-[0.18em] text-[#FFFFFF] uppercase transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    {!garment.inStock ? (
+                    {itemOrderMode === "sold_out" ? (
                       <span>CURRENTLY ALLOCATED</span>
                     ) : justAdded ? (
                       <>
@@ -704,7 +743,10 @@ export default function FlagshipCoreProductClient({
                         <span>ADDED TO BAG</span>
                       </>
                     ) : (
-                      <span>ADD TO BAG — {formatInr(garment.priceInr)}</span>
+                      <span>
+                        {itemOrderMode === "preorder" ? "PRE-ORDER NOW" : "ADD TO BAG"} —{" "}
+                        {formatInr(garment.priceInr)}
+                      </span>
                     )}
                   </button>
 
@@ -1055,11 +1097,11 @@ export default function FlagshipCoreProductClient({
             <button
               type="button"
               suppressHydrationWarning
-              disabled={!garment.inStock}
+              disabled={itemOrderMode === "sold_out"}
               onClick={handleAddToBag}
               className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 bg-[#000000] px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.16em] text-[#FFFFFF] uppercase transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-45"
             >
-              {!garment.inStock ? (
+              {itemOrderMode === "sold_out" ? (
                 <span>ALLOCATED</span>
               ) : justAdded ? (
                 <>
@@ -1067,7 +1109,9 @@ export default function FlagshipCoreProductClient({
                   <span>ADDED</span>
                 </>
               ) : (
-                <span>ADD TO BAG</span>
+                <span>
+                  {itemOrderMode === "preorder" ? "PRE-ORDER NOW" : "ADD TO BAG"}
+                </span>
               )}
             </button>
           ) : (

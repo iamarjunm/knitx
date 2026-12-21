@@ -26,6 +26,7 @@ import OfferGameWidget from "@/components/OfferGameWidget";
 import {
   CORE_COLLECTION_GARMENTS,
   coreGarmentToProduct,
+  resolveGarmentOrderMode,
   type CoreCollection,
   type CoreColor,
   type CoreGarment,
@@ -84,6 +85,9 @@ export default function FlagshipCoreClient({
   const [mounted, setMounted] = useState(false);
   const [activeToneFilter, setActiveToneFilter] = useState<string>("all");
   const [activeCategory, setActiveCategory] = useState<string>("ALL");
+  const [activeSeasonFilter, setActiveSeasonFilter] = useState<
+    "all" | "summer" | "winter" | "forever"
+  >("all");
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(
     null
   );
@@ -231,11 +235,21 @@ export default function FlagshipCoreClient({
 
   const accentColor =
     resolvedPalette.accent || config.accentColor || "#E11D2E";
+  const gsmRangeLabel =
+    config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM";
+  const preorderBadgeText =
+    config.coreStore?.preorderBadgeText?.trim() || "PRE-ORDER · FOUNDING BATCH";
+  const preorderShipDate = config.coreStore?.preorderShipDate?.trim() || "";
+  const preorderBatchCap = Math.max(1, config.coreStore?.preorderBatchCap || 100);
+  const preorderClaimedCount = Math.max(
+    0,
+    config.coreStore?.preorderClaimedCount || 0
+  );
   const coreTitle = config.coreStore?.title || config.coreTitle || "KNITX CORE";
   const coreSubtitle =
     config.coreStore?.subtitle ||
     config.coreSubtitle ||
-    "Heavyweight 400–460 GSM hoodies, sweatshirts, and joggers in curated mineral tones with subtle signature KNITX branding.";
+    `Heavyweight ${gsmRangeLabel} hoodies, sweatshirts, and joggers in curated mineral tones with subtle signature KNITX branding.`;
   const bundleDiscountInr = config.coreStore?.bundleDiscountInr ?? 0;
 
   const effectiveAccessMode = mounted
@@ -263,15 +277,24 @@ export default function FlagshipCoreClient({
     const list: Array<{ value: string; label: string }> = [
       { value: "ALL", label: "ALL" },
     ];
-    for (const cat of config.coreStore?.categories || []) {
-      if (cat && !seen.has(cat)) {
-        seen.add(cat);
-        list.push({ value: cat, label: cat.toUpperCase() });
+    for (const cat of [
+      "Tee",
+      "Cap",
+      "Sock",
+      "Hoodie",
+      "Sweatshirt",
+      "Jogger",
+      ...(config.coreStore?.categories || []),
+    ]) {
+      const normalized = cat.trim();
+      if (normalized && !seen.has(normalized.toLowerCase())) {
+        seen.add(normalized.toLowerCase());
+        list.push({ value: normalized, label: normalized.toUpperCase() });
       }
     }
     for (const garment of coreGarments) {
-      if (garment.category && !seen.has(garment.category)) {
-        seen.add(garment.category);
+      if (garment.category && !seen.has(garment.category.toLowerCase())) {
+        seen.add(garment.category.toLowerCase());
         list.push({
           value: garment.category,
           label: garment.category.toUpperCase(),
@@ -291,6 +314,9 @@ export default function FlagshipCoreClient({
       const matchesCategory =
         activeCategory === "ALL" ||
         garment.category.toLowerCase() === activeCategory.toLowerCase();
+      const matchesSeason =
+        activeSeasonFilter === "all" ||
+        (garment.season || "winter") === activeSeasonFilter;
       const matchesTone =
         activeToneFilter === "all" ||
         garment.swatches.some((s) => s.id === activeToneFilter);
@@ -301,7 +327,9 @@ export default function FlagshipCoreClient({
           : activeCollection.categories.some(
               (cat) => cat.toLowerCase() === garment.category.toLowerCase()
             ));
-      return matchesCategory && matchesTone && matchesCollection;
+      return (
+        matchesCategory && matchesSeason && matchesTone && matchesCollection
+      );
     });
 
     if (sortBy === "price_asc") {
@@ -316,7 +344,14 @@ export default function FlagshipCoreClient({
       );
     }
     return base;
-  }, [coreGarments, activeCategory, activeToneFilter, activeCollection, sortBy]);
+  }, [
+    coreGarments,
+    activeCategory,
+    activeSeasonFilter,
+    activeToneFilter,
+    activeCollection,
+    sortBy,
+  ]);
 
   const handleSelectGlobalTone = (toneId: string) => {
     setActiveToneFilter(toneId);
@@ -486,169 +521,66 @@ export default function FlagshipCoreClient({
         backgroundColor: resolvedPalette.bg,
         color: resolvedPalette.ink,
       }}
-      className="kx-surface-texture min-h-screen overflow-x-clip"
+      className="min-h-screen overflow-x-clip"
     >
       {/* ================================================================= */}
-      {/* SECTION 1 — 3-PART TOP BAR + UP-DOWN ASYMMETRIC EDITORIAL HERO    */}
+      {/* SECTION 1 — AIRY EDITORIAL LOOKBOOK HERO                          */}
       {/* ================================================================= */}
       <section
         style={{ borderColor: resolvedPalette.border }}
-        className="border-b pt-16 pb-12 sm:pt-20 sm:pb-16"
+        className="border-b pt-24 pb-12 sm:pt-28 sm:pb-16"
       >
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-          {/* Crisp 3-Part Architectural Top Meta Bar */}
-          <div
-            style={{
-              borderColor: resolvedPalette.border,
-              color: resolvedPalette.muted,
-            }}
-            className="mb-7 grid grid-cols-1 items-center gap-2 border-y py-2.5 font-mono text-[9px] tracking-[0.14em] uppercase sm:mb-9 sm:grid-cols-3 sm:py-3 sm:text-[10px] sm:tracking-[0.18em]"
-          >
-            <div
-              style={{ color: resolvedPalette.ink }}
-              className="flex items-center gap-2"
-            >
-              <span
-                aria-hidden="true"
-                className="inline-block h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: accentColor }}
-              />
-              <span className="font-bold">
-                {coreTitle} · ESSENTIAL WARDROBE
-              </span>
-            </div>
-
-            <div className="text-left sm:text-center">
-              <span>400–460 GSM · HOODIES · SWEATSHIRTS · JOGGERS</span>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-              <span style={{ color: resolvedPalette.ink }} className="font-semibold">
-                CURATED COLORWAYS
-                {bundleDiscountInr > 0
-                  ? ` · SETS SAVE ₹${bundleDiscountInr}`
-                  : ""}
-              </span>
-              <button
-                type="button"
-                suppressHydrationWarning
-                onClick={() => setFitGuideOpen(true)}
-                style={{
-                  borderColor: resolvedPalette.border,
-                  color: resolvedPalette.ink,
-                }}
-                className="inline-flex cursor-pointer items-center gap-1 border px-2 py-0.5 font-mono text-[9px] font-semibold uppercase hover:opacity-75"
-              >
-                <Ruler className="h-2.5 w-2.5" />
-                <span>FIT GUIDE</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Asymmetric "Up-Down" Split Editorial Hero (12 Columns) */}
-          <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
-            {/* LEFT (5 COLS): Stacked Monumental Display + Core Craft & Weight Spec Strip */}
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+            {/* LEFT (5 COLS): Quiet Editorial Typography & Fit Guide */}
             <div className="flex flex-col justify-between lg:col-span-5">
               <div>
-                <p
-                  style={{ color: resolvedPalette.muted }}
-                  className="font-mono text-[10px] font-semibold tracking-[0.2em] uppercase"
-                >
-                  PERMANENT STUDIO COLLECTION · INDIA
-                </p>
+                <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] font-medium tracking-[0.2em] uppercase">
+                  <span style={{ color: resolvedPalette.muted }}>
+                    {coreTitle} · {gsmRangeLabel}
+                  </span>
+                  <span className="opacity-30">/</span>
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() => setFitGuideOpen(true)}
+                    style={{ color: resolvedPalette.ink }}
+                    className="inline-flex cursor-pointer items-center gap-1 underline underline-offset-4 hover:opacity-70"
+                  >
+                    <Ruler className="h-3 w-3" />
+                    <span>FIT GUIDE</span>
+                  </button>
+                </div>
 
-                <h1 className="mt-3 font-syne text-5xl leading-[0.88] font-extrabold tracking-[-0.04em] uppercase sm:text-6xl xl:text-[68px]">
+                <h1 className="mt-4 font-syne text-5xl leading-[0.9] font-extrabold tracking-[-0.04em] uppercase sm:text-6xl xl:text-[68px]">
                   <span className="block">KNITX</span>
                   <span className="block">CORE</span>
                 </h1>
 
                 <p
                   style={{ color: resolvedPalette.muted }}
-                  className="mt-3 font-poster text-xl leading-none tracking-[0.04em] uppercase sm:text-2xl"
-                >
-                  COMMON SILHOUETTES · ELEVATED WEIGHT
-                </p>
-
-                <p
-                  style={{ color: resolvedPalette.muted }}
-                  className="mt-3 max-w-md text-sm leading-relaxed"
+                  className="mt-4 max-w-md text-sm leading-relaxed sm:text-[15px]"
                 >
                   {coreSubtitle}
                 </p>
 
-                {/* Core Craft & Weight Spec Strip */}
                 <div
-                  style={{
-                    backgroundColor: resolvedPalette.surface,
-                    borderColor: resolvedPalette.border,
-                  }}
-                  className="kx-card mt-6 border p-4 sm:p-5"
+                  style={{ borderColor: resolvedPalette.border }}
+                  className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-4 font-mono text-[10px] uppercase tracking-[0.16em]"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
-                      400–460 GSM HEAVYWEIGHT
-                    </span>
-                    <span
-                      style={{
-                        backgroundColor: resolvedPalette.ink,
-                        color: resolvedPalette.bg,
-                      }}
-                      className="px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.14em]"
-                    >
-                      {activePalette.length} ACTIVE COLORWAYS
-                    </span>
-                  </div>
-
-                  <p
-                    style={{ color: resolvedPalette.muted }}
-                    className="mt-2 font-mono text-[10px] leading-relaxed uppercase tracking-[0.14em]"
-                  >
-                    100% COMBED FRENCH TERRY · GARMENT-DYED IN INDIA
-                  </p>
-
-                  <div
-                    style={{ borderColor: resolvedPalette.border }}
-                    className="mt-3.5 grid grid-cols-3 gap-2 border-t pt-3 font-mono text-[9px] uppercase tracking-[0.14em]"
-                  >
-                    <div>
-                      <span
-                        style={{ color: resolvedPalette.muted }}
-                        className="block text-[8px]"
-                      >
-                        SILHOUETTES
-                      </span>
-                      <span className="mt-0.5 block font-bold">
-                        {coreGarments.length} CORE CUTS
-                      </span>
-                    </div>
-                    <div>
-                      <span
-                        style={{ color: resolvedPalette.muted }}
-                        className="block text-[8px]"
-                      >
-                        FINISH
-                      </span>
-                      <span className="mt-0.5 block font-bold">
-                        ENZYME WASHED
-                      </span>
-                    </div>
-                    <div>
-                      <span
-                        style={{ color: resolvedPalette.muted }}
-                        className="block text-[8px]"
-                      >
-                        SHIPPING
-                      </span>
-                      <span className="mt-0.5 block font-bold">
-                        READY TO SHIP
-                      </span>
-                    </div>
-                  </div>
+                  <span>{coreGarments.length} SILHOUETTES</span>
+                  <span className="opacity-30">·</span>
+                  <span>{activePalette.length} MINERAL TONES</span>
+                  {bundleDiscountInr > 0 ? (
+                    <>
+                      <span className="opacity-30">·</span>
+                      <span>SETS SAVE ₹{bundleDiscountInr}</span>
+                    </>
+                  ) : null}
                 </div>
               </div>
 
-              {/* Dual Action Buttons */}
-              <div className="mt-6 flex flex-col gap-2.5 sm:mt-7 sm:flex-row sm:gap-3">
+              <div className="mt-8 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
                 <button
                   type="button"
                   suppressHydrationWarning
@@ -657,7 +589,7 @@ export default function FlagshipCoreClient({
                     backgroundColor: resolvedPalette.ink,
                     color: resolvedPalette.bg,
                   }}
-                  className="kx-btn-primary inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 px-5 py-3.5 font-mono text-[11px] font-bold tracking-[0.16em] uppercase transition-opacity hover:opacity-85"
+                  className="inline-flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 px-5 py-3 font-mono text-[10px] font-bold tracking-[0.18em] uppercase transition-opacity hover:opacity-85"
                 >
                   <span>EXPLORE {coreGarments.length} SILHOUETTES</span>
                   <ArrowRight className="h-3.5 w-3.5 shrink-0" />
@@ -669,10 +601,9 @@ export default function FlagshipCoreClient({
                   onClick={() => scrollToElement("monochrome-set")}
                   style={{
                     borderColor: resolvedPalette.border,
-                    backgroundColor: resolvedPalette.surface,
                     color: resolvedPalette.ink,
                   }}
-                  className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 border px-5 py-3.5 font-mono text-[11px] font-bold tracking-[0.14em] uppercase transition-opacity hover:opacity-80"
+                  className="inline-flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 border px-5 py-3 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase transition-opacity hover:opacity-75"
                 >
                   <span>
                     {bundleDiscountInr > 0
@@ -683,13 +614,12 @@ export default function FlagshipCoreClient({
               </div>
             </div>
 
-            {/* RIGHT (7 COLS): EXACT "UP-DOWN" ASYMMETRIC EDITORIAL MOSAIC */}
+            {/* RIGHT (7 COLS): Refined 2-Photo Asymmetric Lookbook Plate */}
             <div className="flex flex-col gap-3 lg:col-span-7">
               <div
                 id="kx-core-hero-collections"
-                className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:gap-3.5"
+                className="grid grid-cols-1 gap-4 sm:grid-cols-12"
               >
-                {/* Left Tall Full-Height Portrait Card (7 cols on sm+) */}
                 {uniformCollection ? (
                   <button
                     type="button"
@@ -698,16 +628,10 @@ export default function FlagshipCoreClient({
                     onClick={() =>
                       handleSelectCollectionCard(uniformCollection.id)
                     }
-                    style={{
-                      borderColor:
-                        activeCollectionId === uniformCollection.id
-                          ? resolvedPalette.ink
-                          : resolvedPalette.border,
-                    }}
                     className={cn(
-                      "kx-card group relative min-h-[340px] cursor-pointer overflow-hidden border bg-[#0A0A0A] text-left sm:col-span-7 sm:min-h-[490px]",
+                      "group relative min-h-[340px] cursor-pointer overflow-hidden bg-[#F4F3F0] text-left sm:col-span-7 sm:min-h-[460px]",
                       activeCollectionId === uniformCollection.id
-                        ? "ring-2 ring-current"
+                        ? "ring-2 ring-[#0A0A0A]"
                         : ""
                     )}
                   >
@@ -718,122 +642,61 @@ export default function FlagshipCoreClient({
                       sizes="(max-width: 640px) 100vw, 42vw"
                       className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
                     />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
-                    <span className="absolute top-3 left-3 bg-[#0A0A0A]/90 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-white">
-                      {bundleDiscountInr > 0
-                        ? uniformCollection.badge || `SAVE ₹${bundleDiscountInr}`
-                        : uniformCollection.badge &&
-                            !/save/i.test(uniformCollection.badge)
-                          ? uniformCollection.badge
-                          : "04 · SETS"}
-                    </span>
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
                     <div className="relative z-10 flex h-full flex-col justify-end p-5 text-white">
                       <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-white/75">
-                        01 · CORE UNIFORM · DEEP ESPRESSO &amp; MINERAL SLATE
+                        01 · CORE SETS
                       </span>
-                      <h2 className="kx-display mt-1.5 text-xl sm:text-2xl">
+                      <h2 className="mt-1 font-syne text-xl font-extrabold uppercase sm:text-2xl">
                         {uniformCollection.title}
                       </h2>
                     </div>
                   </button>
                 ) : null}
 
-                {/* Right Stacked "Up-Down" Column (5 cols on sm+, 2 stacked plates) */}
-                <div className="grid grid-cols-1 gap-3 sm:col-span-5 sm:grid-rows-2 sm:gap-3.5">
-                  {/* Top ("Up") Plate */}
-                  {hoodiesCollection ? (
-                    <button
-                      type="button"
-                      suppressHydrationWarning
-                      data-collection-id={hoodiesCollection.id}
-                      onClick={() =>
-                        handleSelectCollectionCard(hoodiesCollection.id)
-                      }
-                      style={{
-                        borderColor:
-                          activeCollectionId === hoodiesCollection.id
-                            ? resolvedPalette.ink
-                            : resolvedPalette.border,
-                      }}
-                      className={cn(
-                        "kx-card group relative min-h-[210px] cursor-pointer overflow-hidden border bg-[#0A0A0A] text-left sm:min-h-[238px]",
-                        activeCollectionId === hoodiesCollection.id
-                          ? "ring-2 ring-current"
-                          : ""
-                      )}
-                    >
-                      <Image
-                        src={FLAGSHIP_MEDIA.coreHoodieObsidian}
-                        alt="460 GSM Heavyweight Hoodies"
-                        fill
-                        sizes="(max-width: 640px) 100vw, 28vw"
-                        className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.04]"
-                      />
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                      <div className="relative z-10 flex h-full flex-col justify-end p-4 text-white">
-                        <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-white/80">
-                          460 GSM · HOODIES
-                        </span>
-                        <h3 className="kx-display mt-1 text-base leading-tight">
-                          {hoodiesCollection.title}
-                        </h3>
-                      </div>
-                    </button>
-                  ) : null}
-
-                  {/* Bottom ("Down") Plate */}
-                  {sweatshirtsCollection ? (
-                    <button
-                      type="button"
-                      suppressHydrationWarning
-                      data-collection-id={sweatshirtsCollection.id}
-                      onClick={() =>
-                        handleSelectCollectionCard(sweatshirtsCollection.id)
-                      }
-                      style={{
-                        borderColor:
-                          activeCollectionId === sweatshirtsCollection.id
-                            ? resolvedPalette.ink
-                            : resolvedPalette.border,
-                      }}
-                      className={cn(
-                        "kx-card group relative min-h-[210px] cursor-pointer overflow-hidden border bg-[#0A0A0A] text-left sm:min-h-[238px]",
-                        activeCollectionId === sweatshirtsCollection.id
-                          ? "ring-2 ring-current"
-                          : ""
-                      )}
-                    >
-                      <Image
-                        src={FLAGSHIP_MEDIA.core8ColorMacro}
-                        alt="Garment-Dyed Sweatshirts"
-                        fill
-                        sizes="(max-width: 640px) 100vw, 28vw"
-                        className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.04]"
-                      />
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                      <div className="relative z-10 flex h-full flex-col justify-end p-4 text-white">
-                        <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-white/80">
-                          440 GSM · SWEATSHIRTS
-                        </span>
-                        <h3 className="kx-display mt-1 text-base leading-tight">
-                          {sweatshirtsCollection.title}
-                        </h3>
-                      </div>
-                    </button>
-                  ) : null}
-                </div>
+                {hoodiesCollection || sweatshirtsCollection ? (
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    data-collection-id={
+                      (hoodiesCollection || sweatshirtsCollection)!.id
+                    }
+                    onClick={() =>
+                      handleSelectCollectionCard(
+                        (hoodiesCollection || sweatshirtsCollection)!.id
+                      )
+                    }
+                    className={cn(
+                      "group relative min-h-[300px] cursor-pointer overflow-hidden bg-[#F4F3F0] text-left sm:col-span-5 sm:min-h-[460px]",
+                      activeCollectionId ===
+                        (hoodiesCollection || sweatshirtsCollection)!.id
+                        ? "ring-2 ring-[#0A0A0A]"
+                        : ""
+                    )}
+                  >
+                    <Image
+                      src={FLAGSHIP_MEDIA.coreHoodieObsidian}
+                      alt="Core Heavyweight Hoodies & Crewnecks"
+                      fill
+                      sizes="(max-width: 640px) 100vw, 28vw"
+                      className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+                    <div className="relative z-10 flex h-full flex-col justify-end p-5 text-white">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-white/75">
+                        02 · {gsmRangeLabel} FLEECE
+                      </span>
+                      <h2 className="mt-1 font-syne text-xl font-extrabold uppercase">
+                        {(hoodiesCollection || sweatshirtsCollection)!.title}
+                      </h2>
+                    </div>
+                  </button>
+                ) : null}
               </div>
 
-              {/* Multi-Tone Clickable Collection Switcher Strip Directly Beneath Mosaic */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {heroCollections.map((col, idx) => {
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {heroCollections.map((col) => {
                   const selected = activeCollectionId === col.id;
-                  const safeBadge =
-                    bundleDiscountInr > 0
-                      ? col.badge || `0${idx + 1}`
-                      : col.badge && !/save/i.test(col.badge)
-                        ? col.badge
-                        : `0${idx + 1}`;
                   return (
                     <button
                       key={col.id}
@@ -848,22 +711,14 @@ export default function FlagshipCoreClient({
                               borderColor: resolvedPalette.ink,
                             }
                           : {
-                              backgroundColor: resolvedPalette.surface,
-                              color: resolvedPalette.ink,
+                              backgroundColor: "transparent",
+                              color: resolvedPalette.muted,
                               borderColor: resolvedPalette.border,
                             }
                       }
-                      className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 border px-3 py-2 text-left transition-colors"
+                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 border px-3 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] transition-colors hover:opacity-80"
                     >
-                      <div className="min-w-0">
-                        <span className="block truncate font-mono text-[9px] font-bold uppercase tracking-[0.12em]">
-                          {col.title}
-                        </span>
-                        <span className="block truncate font-mono text-[8px] opacity-70 uppercase">
-                          {safeBadge}
-                        </span>
-                      </div>
-                      <ArrowRight className="h-3 w-3 shrink-0" />
+                      <span>{col.title}</span>
                     </button>
                   );
                 })}
@@ -1057,6 +912,71 @@ export default function FlagshipCoreClient({
             </p>
           </div>
 
+          {/* Season Filter Pills */}
+          <div
+            id="kx-core-season-bar"
+            className="mb-3 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { id: "all", label: "ALL SEASONS" },
+                  { id: "summer", label: "SUMMER" },
+                  { id: "winter", label: "WINTER" },
+                  { id: "forever", label: "FOREVER" },
+                ] as const
+              ).map((seasonOption) => {
+                const selected = activeSeasonFilter === seasonOption.id;
+                return (
+                  <button
+                    key={seasonOption.id}
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() => setActiveSeasonFilter(seasonOption.id)}
+                    style={
+                      selected
+                        ? {
+                            backgroundColor: resolvedPalette.ink,
+                            color: resolvedPalette.bg,
+                            borderColor: resolvedPalette.ink,
+                          }
+                        : {
+                            backgroundColor: resolvedPalette.surface,
+                            color: resolvedPalette.ink,
+                            borderColor: resolvedPalette.border,
+                          }
+                    }
+                    className="h-8 cursor-pointer border px-3 font-mono text-[10px] font-bold uppercase tracking-[0.14em] transition-colors"
+                  >
+                    {seasonOption.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {config.coreStore?.orderMode === "preorder" ? (
+              <div
+                style={{
+                  borderColor: resolvedPalette.border,
+                  backgroundColor: resolvedPalette.surface,
+                }}
+                className="inline-flex items-center gap-2.5 border px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em]"
+              >
+                <span
+                  aria-hidden="true"
+                  style={{ backgroundColor: accentColor }}
+                  className="h-1.5 w-1.5 shrink-0"
+                />
+                <span>{preorderBadgeText}</span>
+                {preorderShipDate ? (
+                  <span style={{ color: resolvedPalette.muted }}>
+                    · SHIPS {preorderShipDate}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
           {/* Single-Row E-Commerce Category, Color, Sort & Count Bar */}
           <div
             style={{
@@ -1145,6 +1065,7 @@ export default function FlagshipCoreClient({
               </span>
 
               {activeCategory !== "ALL" ||
+              activeSeasonFilter !== "all" ||
               activeToneFilter !== "all" ||
               activeCollectionId !== null ? (
                 <button
@@ -1152,6 +1073,7 @@ export default function FlagshipCoreClient({
                   suppressHydrationWarning
                   onClick={() => {
                     setActiveCategory("ALL");
+                    setActiveSeasonFilter("all");
                     handleSelectGlobalTone("all");
                     setActiveCollectionId(null);
                   }}
@@ -1184,6 +1106,7 @@ export default function FlagshipCoreClient({
                 suppressHydrationWarning
                 onClick={() => {
                   setActiveCategory("ALL");
+                  setActiveSeasonFilter("all");
                   setActiveToneFilter("all");
                   setActiveCollectionId(null);
                 }}
@@ -1212,6 +1135,14 @@ export default function FlagshipCoreClient({
                 const productHref = `/core/${garment._id}?color=${activeSwatch.id}`;
                 const canOpenCorePage =
                   effectiveAccessMode === "open" || (mounted && hasCoreAccess);
+                const itemOrderMode = resolveGarmentOrderMode(
+                  garment,
+                  config.coreStore
+                );
+                const batchProgressPct = Math.min(
+                  100,
+                  Math.round((preorderClaimedCount / preorderBatchCap) * 100)
+                );
 
                 const imageFrameContent = (
                   <>
@@ -1249,6 +1180,20 @@ export default function FlagshipCoreClient({
                         <Lock className="h-2.5 w-2.5" />
                         <span>PREVIEW</span>
                       </div>
+                    ) : itemOrderMode === "preorder" ? (
+                      <div
+                        style={{
+                          backgroundColor: accentColor,
+                          color: "#FFFFFF",
+                        }}
+                        className="pointer-events-none absolute top-3 left-3 px-2.5 py-1 font-mono text-[9px] font-bold tracking-[0.14em] uppercase"
+                      >
+                        PRE-ORDER
+                      </div>
+                    ) : itemOrderMode === "sold_out" ? (
+                      <div className="pointer-events-none absolute top-3 left-3 bg-[#18181B] px-2.5 py-1 font-mono text-[9px] font-bold tracking-[0.14em] text-white uppercase">
+                        ALLOCATED
+                      </div>
                     ) : null}
                   </>
                 );
@@ -1256,18 +1201,13 @@ export default function FlagshipCoreClient({
                 return (
                   <article
                     key={garment._id}
-                    style={{
-                      backgroundColor: resolvedPalette.surface,
-                      borderColor: resolvedPalette.border,
-                    }}
-                    className="kx-card group flex flex-col border p-3"
+                    className="group flex flex-col"
                   >
                     {canOpenCorePage ? (
                       <Link
                         href={productHref}
                         aria-label={`View ${garment.title} in ${activeSwatch.name}`}
-                        style={{ backgroundColor: resolvedPalette.bg }}
-                        className="kx-card-media relative block w-full overflow-hidden focus:outline-none focus-visible:ring-2"
+                        className="relative block aspect-[3/4] w-full overflow-hidden bg-[#F4F3F0] focus:outline-none focus-visible:ring-2"
                       >
                         {imageFrameContent}
                       </Link>
@@ -1277,17 +1217,16 @@ export default function FlagshipCoreClient({
                         suppressHydrationWarning
                         onClick={() => scrollToElement("core-access")}
                         aria-label={`${garment.title} — access required`}
-                        style={{ backgroundColor: resolvedPalette.bg }}
-                        className="kx-card-media relative block w-full cursor-pointer overflow-hidden text-left focus:outline-none"
+                        className="relative block aspect-[3/4] w-full cursor-pointer overflow-hidden bg-[#F4F3F0] text-left focus:outline-none"
                       >
                         {imageFrameContent}
                       </button>
                     )}
 
-                    {/* Quick-Add Size Strip (1-tap direct add to bag) */}
+                    {/* Subtle Quick-Add Size Strip */}
                     <div
                       style={{ borderColor: resolvedPalette.border }}
-                      className="mt-3 grid grid-cols-4 gap-1.5 border-b pb-3"
+                      className="mt-2.5 grid grid-cols-4 gap-1 border-b pb-2.5"
                     >
                       {garment.sizes.slice(0, 4).map((size) => {
                         const isJustAdded =
@@ -1297,6 +1236,7 @@ export default function FlagshipCoreClient({
                             key={size}
                             type="button"
                             suppressHydrationWarning
+                            disabled={itemOrderMode === "sold_out"}
                             onClick={() =>
                               handleQuickAddSize(garment, activeSwatch, size)
                             }
@@ -1385,6 +1325,33 @@ export default function FlagshipCoreClient({
                           <span>{garment.category}</span>
                         </div>
                       </Link>
+
+                      {itemOrderMode === "preorder" ? (
+                        <div
+                          style={{ borderColor: resolvedPalette.border }}
+                          className="mt-3 border-t pt-2.5"
+                        >
+                          <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.12em]">
+                            <span className="font-bold">
+                              PRE-ORDER NOW · {preorderClaimedCount}/{preorderBatchCap}
+                            </span>
+                            {preorderShipDate ? (
+                              <span style={{ color: resolvedPalette.muted }}>
+                                SHIPS {preorderShipDate}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="mt-1.5 h-1 w-full overflow-hidden bg-black/10">
+                            <div
+                              style={{
+                                width: `${batchProgressPct}%`,
+                                backgroundColor: accentColor,
+                              }}
+                              className="h-full transition-all"
+                            />
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   </article>
                 );
@@ -1752,7 +1719,7 @@ export default function FlagshipCoreClient({
                     }}
                     className="px-2.5 py-0.5 font-mono text-[9px] font-semibold tracking-[0.12em] uppercase"
                   >
-                    400–460 GSM
+                    {gsmRangeLabel}
                   </span>
                 </div>
 

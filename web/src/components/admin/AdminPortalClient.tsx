@@ -5,13 +5,15 @@ import Link from "next/link";
 import {
   Activity,
   ArrowUpRight,
+  BookOpen,
   Check,
   CheckCircle2,
+  Command,
+  Copy,
   Download,
   Eye,
   EyeOff,
-  Gift,
-  Globe,
+  Film,
   Layers,
   LayoutDashboard,
   Lock,
@@ -20,36 +22,51 @@ import {
   Palette,
   Plus,
   RefreshCw,
+  Rocket,
   RotateCcw,
   Scissors,
   Search,
   Shirt,
-  Sliders,
-  Sparkles,
   Users,
-  Vote,
   X,
 } from "lucide-react";
 import {
   applyThemeVisualsToDocument,
   useStorefrontConfig,
 } from "@/context/StorefrontConfigContext";
+import {
+  AdminCard,
+  AdminSectionHeader,
+  AdminSegmentedTabs,
+  AdminSwitch,
+} from "@/components/admin/AdminUi";
+import AdminCommandPalette, {
+  type AdminSectionId,
+} from "@/components/admin/AdminCommandPalette";
 import ThemesTab from "@/components/admin/tabs/ThemesTab";
-import PagesComingSoonTab from "@/components/admin/tabs/PagesComingSoonTab";
+import PagesComingSoonTab, {
+  type PagesGatesSubTab,
+} from "@/components/admin/tabs/PagesComingSoonTab";
 import CoreCatalogTab from "@/components/admin/tabs/CoreCatalogTab";
 import OffersGamesTab from "@/components/admin/tabs/OffersGamesTab";
+import AnalyticsTab from "@/components/admin/tabs/AnalyticsTab";
+import AdminGuideTab from "@/components/admin/tabs/AdminGuideTab";
 import {
+  DEFAULT_LAUNCH_SEQUENCE,
+  DEFAULT_PREVIEW_ACCESS,
   DEFAULT_STOREFRONT_CONFIG,
+  DEFAULT_SUB_BRANDS_CONFIG,
+  applyLaunchPhasePreset,
   resolveThemeVisuals,
   type CoreAccessMode,
   type CoreGarment,
+  type LaunchPhaseId,
   type StoreDropPhase,
   type StorefrontConfig,
 } from "@/lib/core-catalog";
 import {
   FALLBACK_DROP,
   FALLBACK_PRODUCTS,
-  FALLBACK_SUBMISSIONS,
   FALLBACK_VOTE_CANDIDATES,
 } from "@/lib/fallback-data";
 import type {
@@ -64,17 +81,10 @@ import type {
 const SESSION_CODE_KEY = "knitx_admin_code";
 const DEFAULT_PREVIEW_PASSCODE = "KNITX-ADMIN";
 
-type AdminTab =
-  | "overview"
-  | "themes"
-  | "pages"
-  | "core"
-  | "offers"
-  | "customizer"
-  | "catalog"
-  | "waitlist"
-  | "vote"
-  | "orders";
+type AdminTab = AdminSectionId;
+type DesignSubTab = "homepage" | "brand" | "film";
+type CatalogSubTab = "core" | "drops";
+type AudienceSubTab = "analytics" | "waitlist" | "ballot";
 
 type ProductionStage =
   | "Confirmed"
@@ -208,7 +218,7 @@ const ACCENT_PRESETS = [
   { name: "Jet Black", hex: "#000000" },
   { name: "Electric Cobalt", hex: "#1A4BFF" },
   { name: "Hunter Green", hex: "#143628" },
-  { name: "Couture Garnet", hex: "#8C1D18" },
+  { name: "Atelier Garnet", hex: "#8C1D18" },
 ] as const;
 
 const IMAGE_PRESETS = [
@@ -218,171 +228,6 @@ const IMAGE_PRESETS = [
   { label: "Batch Tee", url: "/images/look-batch-tee.jpg" },
   { label: "Core Slate Hoodie", url: "/images/v12-core-hoodie-slate.jpg" },
   { label: "Core Duo", url: "/images/v12-core-campaign-duo.jpg" },
-];
-
-const FALLBACK_WAITLIST: AdminWaitlistEntry[] = [
-  {
-    _id: "wl-001",
-    name: "Aarav Sharma",
-    email: "aarav.sharma@studio.in",
-    position: 101,
-    status: "admitted",
-    accessCode: "KX-A19F",
-    joinedAt: "2026-11-18T09:15:00.000Z",
-  },
-  {
-    _id: "wl-002",
-    name: "Diya Menon",
-    email: "diya.menon@archive.co",
-    position: 102,
-    status: "admitted",
-    accessCode: "KX-B42C",
-    joinedAt: "2026-11-18T11:40:00.000Z",
-  },
-  {
-    _id: "wl-003",
-    name: "Kabir Malhotra",
-    email: "kabir.m@designhouse.in",
-    position: 103,
-    status: "queued",
-    accessCode: "KX-C88E",
-    joinedAt: "2026-11-19T08:05:00.000Z",
-  },
-  {
-    _id: "wl-004",
-    name: "Meera Nair",
-    email: "meera.nair@atelier.in",
-    position: 104,
-    status: "queued",
-    accessCode: "KX-D31A",
-    joinedAt: "2026-11-19T14:22:00.000Z",
-  },
-  {
-    _id: "wl-005",
-    name: "Rohan Kulkarni",
-    email: "rohan.k@craftlab.in",
-    position: 105,
-    status: "queued",
-    accessCode: "KX-E74B",
-    joinedAt: "2026-11-20T06:50:00.000Z",
-  },
-  {
-    _id: "wl-006",
-    name: "Zoya Khan",
-    email: "zoya.khan@textile.in",
-    position: 106,
-    status: "queued",
-    accessCode: "KX-F29D",
-    joinedAt: "2026-11-20T17:10:00.000Z",
-  },
-  {
-    _id: "wl-007",
-    name: "Siddharth Rao",
-    email: "siddharth.rao@collectors.in",
-    position: 107,
-    status: "queued",
-    accessCode: "KX-G63C",
-    joinedAt: "2026-11-21T10:30:00.000Z",
-  },
-  {
-    _id: "wl-008",
-    name: "Ananya Verma",
-    email: "ananya.v@minimal.in",
-    position: 108,
-    status: "queued",
-    accessCode: "KX-H95E",
-    joinedAt: "2026-11-22T12:45:00.000Z",
-  },
-];
-
-const FALLBACK_ORDERS: AdminOrder[] = [
-  {
-    _id: "ord-001",
-    orderNumber: "KX-2026-0104",
-    customerName: "Aarav Sharma",
-    customerEmail: "aarav.sharma@studio.in",
-    items: [
-      {
-        title: "KALI ARCHIVE BOMBER 01/01",
-        serialCode: "KX-1O1-01",
-        size: "ONE SIZE",
-        quantity: 1,
-        priceInr: 9800,
-      },
-    ],
-    totalAmountInr: 9800,
-    shippingAddress: "14 Indiranagar 100ft Rd, Bengaluru, Karnataka 560038",
-    status: "In Stitching",
-    createdAt: "2026-11-21T11:20:00.000Z",
-    paymentId: "pay_kx_984210",
-  },
-  {
-    _id: "ord-002",
-    orderNumber: "KX-2026-0105",
-    customerName: "Diya Menon",
-    customerEmail: "diya.menon@archive.co",
-    items: [
-      {
-        title: "MONOLITH 420GSM PUFF HOODIE",
-        serialCode: "KX-SB-01",
-        size: "L",
-        quantity: 1,
-        priceInr: 3850,
-      },
-      {
-        title: "STEPWELL GRID CHAIN-STITCH TEE",
-        serialCode: "KX-SB-02",
-        size: "M",
-        quantity: 1,
-        priceInr: 2550,
-      },
-    ],
-    totalAmountInr: 6400,
-    shippingAddress: "28 Hauz Khas Enclave, New Delhi 110016",
-    status: "Pattern Cut",
-    createdAt: "2026-11-22T09:10:00.000Z",
-    paymentId: "pay_kx_984315",
-  },
-  {
-    _id: "ord-003",
-    orderNumber: "KX-2026-0106",
-    customerName: "Vikramaditya Sen",
-    customerEmail: "vikram.sen@gallery.in",
-    items: [
-      {
-        title: "RAW SEAM SLUB OVERSHIRT",
-        serialCode: "KX-SB-04",
-        size: "XL",
-        quantity: 1,
-        priceInr: 3950,
-      },
-    ],
-    totalAmountInr: 3950,
-    shippingAddress: "82 Jubilee Hills Rd 36, Hyderabad, Telangana 500033",
-    status: "Quality Check",
-    createdAt: "2026-11-23T15:40:00.000Z",
-    paymentId: "pay_kx_984488",
-  },
-  {
-    _id: "ord-004",
-    orderNumber: "KX-2026-0107",
-    customerName: "Nandini Bose",
-    customerEmail: "nandini.b@atelier.co",
-    items: [
-      {
-        title: "CONCRETE REBAR HEAVY CREWNECK",
-        serialCode: "KX-SB-03",
-        size: "M",
-        quantity: 1,
-        priceInr: 3450,
-      },
-    ],
-    totalAmountInr: 3450,
-    shippingAddress: "19 Park Street, Kolkata, West Bengal 700016",
-    status: "Confirmed",
-    createdAt: "2026-11-24T07:35:00.000Z",
-    paymentId: "pay_kx_984602",
-  },
 ];
 
 function formatInr(amount: number): string {
@@ -487,7 +332,7 @@ const EMPTY_GARMENT_FORM: GarmentFormState = {
 
 export default function AdminPortalClient() {
   const {
-    config,
+    rawConfig: config,
     resolvedVisuals,
     saving: configSaving,
     updateConfig,
@@ -502,6 +347,12 @@ export default function AdminPortalClient() {
   const [authError, setAuthError] = useState("");
 
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [gatesSubTab, setGatesSubTab] = useState<PagesGatesSubTab>("launch");
+  const [designSubTab, setDesignSubTab] = useState<DesignSubTab>("homepage");
+  const [catalogSubTab, setCatalogSubTab] = useState<CatalogSubTab>("core");
+  const [audienceSubTab, setAudienceSubTab] = useState<AudienceSubTab>("analytics");
+  const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
+  const [previewCopied, setPreviewCopied] = useState(false);
   const [liveSync, setLiveSync] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -518,14 +369,12 @@ export default function AdminPortalClient() {
   const [coreGarments, setCoreGarments] = useState<CoreGarment[]>([]);
   const [integrations, setIntegrations] =
     useState<AdminOverviewResponse["integrations"] | null>(null);
-  const [waitlist, setWaitlist] =
-    useState<AdminWaitlistEntry[]>(FALLBACK_WAITLIST);
-  const [orders, setOrders] = useState<AdminOrder[]>(FALLBACK_ORDERS);
+  const [waitlist, setWaitlist] = useState<AdminWaitlistEntry[]>([]);
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [voteCandidates, setVoteCandidates] = useState<VoteCandidate[]>(
     FALLBACK_VOTE_CANDIDATES
   );
-  const [submissions, setSubmissions] =
-    useState<CreatorSubmissionItem[]>(FALLBACK_SUBMISSIONS);
+  const [submissions, setSubmissions] = useState<CreatorSubmissionItem[]>([]);
 
   // Customizer draft state
   const [draft, setDraft] = useState<StorefrontConfig>(
@@ -600,6 +449,47 @@ export default function AdminPortalClient() {
     draft.coreStore.collections,
     resolvedVisuals,
   ]);
+
+  // Global Cmd/Ctrl+K Command Palette shortcut
+  useEffect(() => {
+    if (!authenticated) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCmdPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [authenticated]);
+
+  const navigateToSection = useCallback(
+    (section: AdminTab, subTab?: string) => {
+      setActiveTab(section);
+      if (section === "pages" && subTab) {
+        if (subTab === "launch" || subTab === "houses" || subTab === "preview") {
+          setGatesSubTab(subTab);
+        }
+      } else if (section === "design" && subTab) {
+        if (subTab === "homepage" || subTab === "brand" || subTab === "film") {
+          setDesignSubTab(subTab);
+        }
+      } else if (section === "catalog" && subTab) {
+        if (subTab === "core" || subTab === "drops") {
+          setCatalogSubTab(subTab);
+        }
+      } else if (section === "audience" && subTab) {
+        if (
+          subTab === "analytics" ||
+          subTab === "waitlist" ||
+          subTab === "ballot"
+        ) {
+          setAudienceSubTab(subTab);
+        }
+      }
+    },
+    []
+  );
 
   const fetchOverview = useCallback(
     async (code: string, isSignIn = false): Promise<boolean> => {
@@ -689,11 +579,9 @@ export default function AdminPortalClient() {
           setIntegrations(data.integrations);
         }
 
-        if (Array.isArray(data.waitlist) && data.waitlist.length > 0) {
-          setWaitlist(data.waitlist);
-        }
+        setWaitlist(Array.isArray(data.waitlist) ? data.waitlist : []);
 
-        if (Array.isArray(data.orders) && data.orders.length > 0) {
+        if (Array.isArray(data.orders)) {
           const normalizedOrders: AdminOrder[] = data.orders.map((o, idx) => ({
             _id: o._id || `ord-live-${idx}`,
             orderNumber: o.orderNumber || `KX-2026-0${100 + idx}`,
@@ -730,6 +618,8 @@ export default function AdminPortalClient() {
             paymentId: o.paymentId,
           }));
           setOrders(normalizedOrders);
+        } else {
+          setOrders([]);
         }
 
         const incomingVotes = data.voteCandidates || data.candidates;
@@ -737,9 +627,7 @@ export default function AdminPortalClient() {
           setVoteCandidates(incomingVotes);
         }
 
-        if (Array.isArray(data.submissions) && data.submissions.length > 0) {
-          setSubmissions(data.submissions);
-        }
+        setSubmissions(Array.isArray(data.submissions) ? data.submissions : []);
 
         setAdminCode(code.trim());
         setAuthenticated(true);
@@ -917,6 +805,77 @@ export default function AdminPortalClient() {
       pushToast("error", result.error || "Unable to reset configuration.");
     }
   };
+
+  const handleActivateLaunchPhase = useCallback(
+    (phaseId: LaunchPhaseId) => {
+      const next = applyLaunchPhasePreset(draft, phaseId);
+      setDraft(next);
+      setDraftDirty(false);
+      void updateConfig(next, adminCode).then((result) => {
+        if (result.ok) {
+          setLastSavedInfo({
+            via: result.persistedToStudio ? "sanity_disk" : "disk",
+            studioError: result.studioError,
+            timestamp: Date.now(),
+          });
+          const phaseLabel =
+            (next.launchSequence || DEFAULT_LAUNCH_SEQUENCE).phases.find(
+              (p) => p.id === phaseId
+            )?.label || phaseId;
+          pushToast("success", `Activated ${phaseLabel} and saved live.`);
+        } else {
+          pushToast("error", result.error || "Unable to update launch phase.");
+        }
+      });
+    },
+    [adminCode, draft, pushToast, updateConfig]
+  );
+
+  const handleToggleSiteGateFromBar = useCallback(() => {
+    const nextDraft: StorefrontConfig = {
+      ...draft,
+      siteAccess: {
+        ...draft.siteAccess,
+        siteWideComingSoon: !draft.siteAccess.siteWideComingSoon,
+      },
+    };
+    setDraft(nextDraft);
+    setDraftDirty(false);
+    void updateConfig(nextDraft, adminCode).then((result) => {
+      if (result.ok) {
+        setLastSavedInfo({
+          via: result.persistedToStudio ? "sanity_disk" : "disk",
+          studioError: result.studioError,
+          timestamp: Date.now(),
+        });
+        pushToast(
+          "success",
+          nextDraft.siteAccess.siteWideComingSoon
+            ? "Whole-Site Coming Soon gate enabled."
+            : "Whole-Site Coming Soon gate unlocked."
+        );
+      } else {
+        pushToast("error", result.error || "Unable to toggle site gate.");
+      }
+    });
+  }, [adminCode, draft, pushToast, updateConfig]);
+
+  const handleCopyPreviewUrl = useCallback(async () => {
+    const code = (
+      draft.previewAccess?.previewCode || DEFAULT_PREVIEW_ACCESS.previewCode
+    ).trim();
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "https://knitx.in";
+    const url = `${origin}/?preview=${encodeURIComponent(code || "KNITX-PREVIEW")}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setPreviewCopied(true);
+      pushToast("success", `Copied Secret Preview URL (/?preview=${code}).`);
+      window.setTimeout(() => setPreviewCopied(false), 1800);
+    } catch {
+      pushToast("error", "Clipboard permission blocked — copy preview URL from Launch & Gates.");
+    }
+  }, [draft.previewAccess?.previewCode, pushToast]);
 
   // --- Drop & Catalog Handlers ---
   const handleUpdateActiveDrop = async (e: React.FormEvent) => {
@@ -1392,78 +1351,84 @@ export default function AdminPortalClient() {
     return orders.filter((o) => o.status === orderStageFilter);
   }, [orders, orderStageFilter]);
 
-  const navItems: Array<{
+  type NavItemDef = {
     id: AdminTab;
     label: string;
     subtitle: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: string | number;
-  }> = [
+    badgeTone?: "default" | "danger" | "emerald";
+  };
+
+  const navGroups: Array<{ groupLabel: string; items: NavItemDef[] }> = [
     {
-      id: "overview",
-      label: "Overview",
-      subtitle: "Live house telemetry, queue pulse & quick switches",
-      icon: LayoutDashboard,
+      groupLabel: "Workspace",
+      items: [
+        {
+          id: "overview",
+          label: "Overview",
+          subtitle: "Launch posture, live house pulse & quick actions",
+          icon: LayoutDashboard,
+        },
+        {
+          id: "pages",
+          label: "Launch & Gates",
+          subtitle: "5-phase rollout, site lock, Two Houses & secret preview",
+          icon: Rocket,
+          badge: draft.siteAccess.siteWideComingSoon ? "LOCKED" : undefined,
+          badgeTone: "danger",
+        },
+        {
+          id: "design",
+          label: "Design Studio",
+          subtitle: "Homepage blocks, brand copy, theme DNA & campaign film",
+          icon: Palette,
+        },
+      ],
     },
     {
-      id: "themes",
-      label: "Themes & Studio",
-      subtitle: "Seasonal presets, custom CSS palette, ambient & Campaign Studio",
-      icon: Palette,
+      groupLabel: "Commerce",
+      items: [
+        {
+          id: "catalog",
+          label: "Catalog",
+          subtitle: "Core Wardrobe GSM/palette & Privé Drop pieces",
+          icon: Shirt,
+          badge: coreGarments.length + products.length,
+        },
+        {
+          id: "orders",
+          label: "Orders",
+          subtitle: "Confirmed checkout fulfillment & atelier production stages",
+          icon: Scissors,
+          badge: orders.length,
+        },
+      ],
     },
     {
-      id: "pages",
-      label: "Pages & Gates",
-      subtitle: "Site-wide & per-page Coming Soon gates, nav order & home focus",
-      icon: Globe,
+      groupLabel: "Audience",
+      items: [
+        {
+          id: "audience",
+          label: "Audience & CRM",
+          subtitle: "First-party insights, collector waitlist, offers & ballot",
+          icon: Users,
+          badge: metrics.queuedCount || undefined,
+        },
+      ],
     },
-    {
-      id: "core",
-      label: "Core Catalog",
-      subtitle: "Color palette, Core products, Hero cards & Complete-the-Set bundle",
-      icon: Shirt,
-      badge: draft.coreStore.palette.filter((c) => c.active).length,
-    },
-    {
-      id: "offers",
-      label: "Offers & Leads",
-      subtitle: "Promo bar, optional offer mini-game, reward tiers & leads CSV",
-      icon: Gift,
-    },
-    {
-      id: "customizer",
-      label: "Customizer",
-      subtitle: "Brand wordmark, hero copy, grid columns & drop rules",
-      icon: Sliders,
-    },
-    {
-      id: "catalog",
-      label: "Drops & Catalog",
-      subtitle: "Active drop campaign, inventory stock & mystery veils",
-      icon: Package,
-      badge: products.length,
-    },
-    {
-      id: "waitlist",
-      label: "Waitlist & Queue",
-      subtitle: "Collector intake, batch admission & CSV ledger export",
-      icon: Users,
-      badge: metrics.queuedCount,
-    },
-    {
-      id: "vote",
-      label: "Vote & Submit",
-      subtitle: "Community ballot standings & creator moderation queue",
-      icon: Vote,
-      badge: metrics.pendingSubmissions || undefined,
-    },
-    {
-      id: "orders",
-      label: "Orders & Atelier",
-      subtitle: "Cut-to-order fulfillment board & studio production stages",
-      icon: Scissors,
-      badge: orders.length,
-    },
+  ];
+
+  const guideNavItem: NavItemDef = {
+    id: "guide",
+    label: "Founder Playbook",
+    subtitle: "5-phase operating guide, quick workflows & stack checklist",
+    icon: BookOpen,
+  };
+
+  const navItems: NavItemDef[] = [
+    ...navGroups.flatMap((g) => g.items),
+    guideNavItem,
   ];
 
   const currentNav =
@@ -1598,185 +1563,224 @@ export default function AdminPortalClient() {
     );
   }
 
+  const activeLaunchSequence = draft.launchSequence || DEFAULT_LAUNCH_SEQUENCE;
+  const activePreviewAccess = draft.previewAccess || DEFAULT_PREVIEW_ACCESS;
+  const activeSubBrands = draft.subBrands || DEFAULT_SUB_BRANDS_CONFIG;
+  const activeLaunchPhaseObj =
+    activeLaunchSequence.phases.find(
+      (p) => p.id === activeLaunchSequence.activePhase
+    ) || activeLaunchSequence.phases[0];
+  const storePreviewHref = draft.siteAccess.siteWideComingSoon
+    ? `/?preview=${encodeURIComponent((activePreviewAccess.previewCode || "KNITX-PREVIEW").trim())}`
+    : "/";
+  const priveModeLabel =
+    activeSubBrands.prive?.glimpseMode === "handmade_glimpses"
+      ? "Handmade Glimpses"
+      : activeSubBrands.prive?.glimpseMode === "live" ||
+          activeSubBrands.prive?.status === "live"
+        ? "Live"
+        : "Sealed";
+
   // ============================================================================
-  // 2. AUTHENTICATED COMMAND CENTER SHELL
+  // 2. AUTHENTICATED EXECUTIVE COMMAND CENTER
   // ============================================================================
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F8F8F9] text-[#000000] flex selection:bg-[#000000] selection:text-[#FFFFFF]">
-      {/* Architectural Left Sidebar (Desktop) */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-[252px] lg:shrink-0 bg-[#FFFFFF] border-r border-[#E5E5E7] sticky top-0 h-screen">
-        <div className="h-16 px-6 border-b border-[#E5E5E7] flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="font-syne text-[18px] font-extrabold tracking-tight uppercase">
+    <div className="min-h-screen overflow-x-clip bg-[#FAFAFB] text-[#111114] flex selection:bg-[#0A0A0A] selection:text-[#FFFFFF]">
+      {/* Executive Left Sidebar (Desktop) */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-[236px] lg:shrink-0 bg-[#FFFFFF] border-r border-[#E8E8EC] sticky top-0 h-screen">
+        <div className="h-14 px-5 border-b border-[#ECECF0] flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="font-syne text-[16px] font-extrabold tracking-tight uppercase text-[#111114]">
               {draft.brandName || "KNITX"}
             </span>
-            <span className="font-mono text-[9px] uppercase tracking-[0.18em] px-1.5 py-0.5 border border-[#E5E5E7] bg-[#F8F8F9] text-[#666666] rounded-[2px]">
-              ADMIN
+            <span className="text-[11px] font-medium text-[#6B6B73]">
+              Studio
             </span>
           </div>
           <span
-            className="w-2.5 h-2.5 rounded-full border border-black/10"
+            className="w-2 h-2 rounded-full ring-2 ring-[#F4F4F6]"
             style={{ backgroundColor: draft.accentColor }}
             title={`Active accent: ${draft.accentColor}`}
           />
         </div>
 
-        {/* Active Drop Pulse */}
-        <div className="px-5 py-4 border-b border-[#E5E5E7] bg-[#F8F8F9]/60">
-          <div className="flex items-center justify-between mb-1">
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#666666]">
-              {draft.activeDropNumber}
+        {/* Quick Command Search Bar */}
+        <div className="px-3.5 pt-3.5 pb-1">
+          <button
+            id="kx-admin-cmd-trigger"
+            type="button"
+            suppressHydrationWarning
+            onClick={() => setCmdPaletteOpen(true)}
+            className="w-full h-9 px-3 rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] hover:border-[#111114]/30 flex items-center justify-between text-xs text-[#6B6B73] transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2">
+              <Search className="w-3.5 h-3.5" />
+              <span>Quick jump...</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#000000]">
-              <span
-                className="w-1.5 h-1.5 rounded-full"
-                style={{
-                  backgroundColor:
-                    draft.dropPhase === "live"
-                      ? "#15803D"
-                      : draft.dropPhase === "sold_out"
-                        ? "#666666"
-                        : draft.accentColor,
-                }}
-              />
-              {draft.dropPhase.replace("_", " ")}
-            </span>
-          </div>
-          <div className="font-syne text-[13px] font-bold uppercase tracking-tight truncate">
-            {draft.activeDropTitle}
-          </div>
+            <kbd className="inline-flex items-center gap-0.5 rounded border border-[#E8E8EC] bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#6B6B73]">
+              <Command className="w-2.5 h-2.5" />K
+            </kbd>
+          </button>
         </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                suppressHydrationWarning
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-[3px] text-left transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[#000000] text-[#FFFFFF]"
-                    : "text-[#666666] hover:bg-[#F8F8F9] hover:text-[#000000]"
-                }`}
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      active ? "text-[#FFFFFF]" : "text-[#666666]"
-                    }`}
-                  />
-                  <span className="text-[13px] font-medium truncate">
-                    {item.label}
-                  </span>
-                </span>
-                {item.badge !== undefined && (
-                  <span
-                    className={`font-mono text-[10px] tabular-nums px-1.5 py-0.5 rounded-[2px] ${
-                      active
-                        ? "bg-white/15 text-[#FFFFFF]"
-                        : "bg-[#F8F8F9] text-[#666666] border border-[#E5E5E7]"
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        {/* Grouped Navigation */}
+        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
+          {navGroups.map((group) => (
+            <div key={group.groupLabel}>
+              <div className="px-2.5 mb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-[#8E8E96]">
+                {group.groupLabel}
+              </div>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveTab(item.id)}
+                      suppressHydrationWarning
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                        active
+                          ? "bg-[#111114] text-[#FFFFFF] shadow-xs"
+                          : "text-[#55555C] hover:bg-[#F4F4F6] hover:text-[#111114]"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            active ? "text-[#FFFFFF]" : "text-[#6B6B73]"
+                          }`}
+                        />
+                        <span className="text-[13px] font-medium truncate">
+                          {item.label}
+                        </span>
+                      </span>
+                      {item.badge !== undefined && (
+                        <span
+                          className={`font-mono text-[10px] tabular-nums px-1.5 py-0.5 rounded-full ${
+                            active
+                              ? "bg-white/15 text-[#FFFFFF]"
+                              : item.badgeTone === "danger"
+                                ? "bg-red-50 text-[#DC2626] border border-red-200"
+                                : "bg-[#F4F4F6] text-[#6B6B73]"
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        {/* Bottom Sidebar Actions */}
-        <div className="p-4 border-t border-[#E5E5E7] space-y-2">
-          <Link
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full h-9 px-3 border border-[#E5E5E7] bg-[#FFFFFF] hover:border-[#000000] rounded-[2px] flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#000000] transition-colors"
-          >
-            <span>OPEN LIVE STORE</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
-          </Link>
+        {/* Pinned Playbook & Session Footer */}
+        <div className="p-3 border-t border-[#ECECF0] space-y-1.5">
           <button
             type="button"
-            onClick={handleSignOut}
+            onClick={() => setActiveTab("guide")}
             suppressHydrationWarning
-            className="w-full h-9 px-3 bg-[#F8F8F9] hover:bg-[#EFEFF1] rounded-[2px] flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] text-[#666666] hover:text-[#000000] transition-colors cursor-pointer"
+            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+              activeTab === "guide"
+                ? "bg-[#111114] text-[#FFFFFF]"
+                : "text-[#55555C] hover:bg-[#F4F4F6] hover:text-[#111114]"
+            }`}
           >
-            <span>SIGN OUT</span>
-            <LogOut className="w-3.5 h-3.5" />
+            <span className="flex items-center gap-2.5 min-w-0">
+              <BookOpen
+                className={`w-4 h-4 shrink-0 ${
+                  activeTab === "guide" ? "text-[#FFFFFF]" : "text-[#6B6B73]"
+                }`}
+              />
+              <span className="text-[13px] font-medium truncate">
+                Founder Playbook
+              </span>
+            </span>
           </button>
+
+          <div className="pt-1.5 flex items-center gap-1.5">
+            <Link
+              href={storePreviewHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 h-8 px-2.5 border border-[#E8E8EC] bg-[#FFFFFF] hover:border-[#111114] rounded-lg flex items-center justify-between text-[11px] font-medium text-[#111114] transition-colors"
+            >
+              <span>Open Store</span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-[#6B6B73]" />
+            </Link>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              title="Sign out"
+              suppressHydrationWarning
+              className="h-8 w-8 bg-[#F4F4F6] hover:bg-[#E8E8EC] rounded-lg flex items-center justify-center text-[#6B6B73] hover:text-[#111114] transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </aside>
 
       {/* Main Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Architectural Header */}
-        <header className="sticky top-0 z-30 h-16 bg-[#FFFFFF]/95 backdrop-blur-sm border-b border-[#E5E5E7] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5">
-              <span className="lg:hidden font-syne text-sm font-extrabold uppercase">
-                {draft.brandName || "KNITX"}
-              </span>
-              <span className="lg:hidden text-[#E5E5E7]">/</span>
-              <h1 className="font-syne text-[16px] sm:text-[18px] font-extrabold uppercase tracking-tight truncate">
-                {currentNav.label}
-              </h1>
-            </div>
-            <p className="hidden sm:block text-[12px] text-[#666666] truncate">
+        {/* Sticky 56px Executive Header */}
+        <header className="sticky top-0 z-30 h-14 bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#ECECF0] px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2.5 sm:gap-4">
+          <div className="min-w-0 flex items-center gap-2 sm:gap-2.5">
+            <span className="lg:hidden shrink-0 font-syne text-sm font-extrabold uppercase text-[#111114]">
+              {draft.brandName || "KNITX"}
+            </span>
+            <span className="lg:hidden shrink-0 text-[#D4D4D8]">/</span>
+            <h1 className="text-[14px] sm:text-[16px] font-semibold tracking-tight text-[#111114] truncate">
+              {currentNav.label}
+            </h1>
+            <span className="hidden xl:inline-block text-[#D4D4D8]">·</span>
+            <p className="hidden xl:block text-[12px] text-[#6B6B73] truncate">
               {currentNav.subtitle}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Studio Sync Status Badge */}
-            <div
-              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] border font-mono text-[10px] font-semibold uppercase tracking-[0.14em] ${
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <span
+              className={`hidden md:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-[11px] font-medium ${
                 liveSync
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                  : "border-[#E5E5E7] bg-[#F8F8F9] text-[#666666]"
+                  ? "border-emerald-200 bg-emerald-50/70 text-emerald-800"
+                  : "border-[#E8E8EC] bg-[#FAFAFB] text-[#6B6B73]"
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  liveSync ? "bg-emerald-600" : "bg-[#666666]"
+                  liveSync ? "bg-emerald-600" : "bg-[#9CA3AF]"
                 }`}
               />
-              <span>{liveSync ? "LIVE SYNC" : "PREVIEW MODE"}</span>
-            </div>
+              <span>{liveSync ? "Live Sync" : "Preview"}</span>
+            </span>
 
             <button
               id="kx-admin-header-site-gate"
               type="button"
-              onClick={() => {
-                const nextDraft: StorefrontConfig = {
-                  ...draft,
-                  siteAccess: {
-                    ...draft.siteAccess,
-                    siteWideComingSoon: !draft.siteAccess.siteWideComingSoon,
-                  },
-                };
-                setDraft(nextDraft);
-                void handlePublishConfig(nextDraft);
-              }}
+              onClick={handleToggleSiteGateFromBar}
               disabled={configSaving}
               suppressHydrationWarning
-              title="Toggle Whole Website Coming Soon gate and save immediately"
-              className={`h-8 px-3 rounded-[2px] border inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors cursor-pointer disabled:opacity-50 ${
+              title="Toggle Whole-Website Coming Soon gate and save immediately"
+              aria-label={
                 draft.siteAccess.siteWideComingSoon
-                  ? "border-[#E11D2E] bg-[#E11D2E] text-[#FFFFFF] hover:opacity-90"
-                  : "border-[#E5E5E7] bg-[#FFFFFF] text-[#000000] hover:border-[#000000]"
+                  ? "Whole-Site Gate Locked"
+                  : "Whole-Site Gate Open"
+              }
+              className={`h-8 px-2.5 sm:px-3 rounded-lg border inline-flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                draft.siteAccess.siteWideComingSoon
+                  ? "border-[#DC2626] bg-[#DC2626] text-[#FFFFFF] hover:opacity-90"
+                  : "border-[#E8E8EC] bg-[#FFFFFF] text-[#111114] hover:border-[#111114]"
               }`}
             >
-              <Lock className="w-3.5 h-3.5" />
-              <span>
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">
                 {draft.siteAccess.siteWideComingSoon
-                  ? "WHOLE SITE: COMING SOON"
-                  : "SITE COMING SOON: OFF"}
+                  ? "Site Gate: Locked"
+                  : "Site Gate: Open"}
               </span>
             </button>
 
@@ -1786,10 +1790,23 @@ export default function AdminPortalClient() {
               onClick={() => void handlePublishConfig()}
               disabled={configSaving}
               suppressHydrationWarning
-              className="h-8 px-3 bg-[#000000] text-[#FFFFFF] hover:bg-[#1E1E1E] rounded-[2px] inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors cursor-pointer disabled:opacity-50"
+              className="h-8 px-2.5 sm:px-3.5 bg-[#0A0A0A] text-[#FFFFFF] hover:bg-[#1E1E22] rounded-lg inline-flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
             >
-              <Check className="w-3.5 h-3.5" />
-              <span>{configSaving ? "SAVING..." : "SAVE CONFIG"}</span>
+              {draftDirty ? (
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+              ) : (
+                <Check className="w-3.5 h-3.5" />
+              )}
+              <span className="sm:hidden">
+                {configSaving ? "..." : "Save"}
+              </span>
+              <span className="hidden sm:inline">
+                {configSaving
+                  ? "Saving..."
+                  : draftDirty
+                    ? "Publish Changes"
+                    : "Save Config"}
+              </span>
             </button>
 
             <button
@@ -1798,7 +1815,7 @@ export default function AdminPortalClient() {
               disabled={refreshing}
               title="Refresh live studio data"
               suppressHydrationWarning
-              className="h-8 w-8 border border-[#E5E5E7] bg-[#FFFFFF] hover:border-[#000000] rounded-[2px] flex items-center justify-center text-[#000000] transition-colors cursor-pointer disabled:opacity-50"
+              className="hidden sm:flex h-8 w-8 border border-[#E8E8EC] bg-[#FFFFFF] hover:border-[#111114] rounded-lg items-center justify-center text-[#111114] transition-colors cursor-pointer disabled:opacity-50"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
@@ -1806,28 +1823,41 @@ export default function AdminPortalClient() {
             </button>
 
             <Link
-              href="/"
+              href={storePreviewHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 h-8 px-3 bg-[#000000] text-[#FFFFFF] hover:bg-[#1E1E1E] rounded-[2px] font-mono text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors"
+              className="hidden sm:inline-flex items-center gap-1 h-8 px-3 border border-[#E8E8EC] bg-[#FFFFFF] hover:border-[#111114] rounded-lg text-xs font-medium text-[#111114] transition-colors"
             >
-              <span>OPEN LIVE STORE</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
+              <span>{draft.siteAccess.siteWideComingSoon ? "Preview" : "Store"}</span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-[#6B6B73]" />
             </Link>
 
             <button
               type="button"
-              onClick={handleSignOut}
+              onClick={() => setCmdPaletteOpen(true)}
+              title="Quick Command Search (Cmd/Ctrl+K)"
+              aria-label="Quick Command Search"
               suppressHydrationWarning
-              className="h-8 px-2.5 border border-[#E5E5E7] bg-[#FFFFFF] hover:border-[#000000] rounded-[2px] font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666] hover:text-[#000000] transition-colors cursor-pointer"
+              className="lg:hidden h-8 w-8 border border-[#E8E8EC] bg-[#FFFFFF] rounded-lg flex items-center justify-center text-[#111114] cursor-pointer"
             >
-              SIGN OUT
+              <Search className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              title="Sign out"
+              aria-label="Sign out"
+              suppressHydrationWarning
+              className="lg:hidden h-8 w-8 border border-[#E8E8EC] bg-[#FFFFFF] rounded-lg flex items-center justify-center text-[#6B6B73] hover:text-[#111114] cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
             </button>
           </div>
         </header>
 
         {/* Mobile / Tablet Horizontal Tab Bar */}
-        <div className="lg:hidden sticky top-16 z-20 bg-[#FFFFFF] border-b border-[#E5E5E7] overflow-x-auto">
+        <div className="lg:hidden sticky top-14 z-20 bg-[#FFFFFF] border-b border-[#ECECF0] overflow-x-auto">
           <div className="flex items-center px-3 py-2 gap-1.5 min-w-max">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -1838,10 +1868,10 @@ export default function AdminPortalClient() {
                   type="button"
                   onClick={() => setActiveTab(item.id)}
                   suppressHydrationWarning
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] font-mono text-[11px] uppercase tracking-[0.1em] transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                     active
-                      ? "bg-[#000000] text-[#FFFFFF]"
-                      : "bg-[#F8F8F9] text-[#666666] border border-[#E5E5E7]"
+                      ? "bg-[#111114] text-[#FFFFFF]"
+                      : "bg-[#FAFAFB] text-[#6B6B73] border border-[#E8E8EC]"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -1853,109 +1883,353 @@ export default function AdminPortalClient() {
         </div>
 
         {/* Main Content Canvas */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1520px] w-full mx-auto">
-          {activeTab === "themes" && (
-            <ThemesTab draft={draft} patchDraft={patchDraft} />
-          )}
-
-          {activeTab === "pages" && (
-            <PagesComingSoonTab
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+          {activeTab === "guide" && (
+            <AdminGuideTab
               draft={draft}
-              patchDraft={patchDraft}
-              onSaveNow={() => void handlePublishConfig()}
-              saving={configSaving}
-              draftDirty={draftDirty}
-              lastSavedInfo={lastSavedInfo}
-            />
-          )}
-
-          {activeTab === "offers" && (
-            <OffersGamesTab
-              draft={draft}
-              adminCode={adminCode}
-              patchDraft={patchDraft}
+              integrations={integrations}
+              onNavigateTab={(tab, subTab) => navigateToSection(tab, subTab)}
             />
           )}
 
           {/* ================================================================ */}
-          {/* TAB 1: OVERVIEW                                                  */}
+          {/* LAUNCH & GATES WORKSPACE                                         */}
+          {/* ================================================================ */}
+          {activeTab === "pages" && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <AdminSegmentedTabs
+                  value={gatesSubTab}
+                  onChange={setGatesSubTab}
+                  tabs={[
+                    { id: "launch", label: "Launch Sequence" },
+                    { id: "houses", label: "Two Houses & GSM" },
+                    { id: "preview", label: "Preview & Access" },
+                  ]}
+                />
+                <span className="text-xs text-[#6B6B73]">
+                  Active phase:{" "}
+                  <strong className="font-medium text-[#111114]">
+                    {activeLaunchPhaseObj.label}
+                  </strong>
+                </span>
+              </div>
+
+              <PagesComingSoonTab
+                draft={draft}
+                patchDraft={patchDraft}
+                mode="gates"
+                subTab={gatesSubTab}
+                onSubTabChange={setGatesSubTab}
+                onApplyLaunchPhase={handleActivateLaunchPhase}
+                onSaveNow={() => void handlePublishConfig()}
+                saving={configSaving}
+                draftDirty={draftDirty}
+                lastSavedInfo={lastSavedInfo}
+              />
+            </div>
+          )}
+
+          {/* ================================================================ */}
+          {/* DESIGN STUDIO WORKSPACE                                          */}
+          {/* ================================================================ */}
+          {activeTab === "design" && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <AdminSegmentedTabs
+                  value={designSubTab}
+                  onChange={setDesignSubTab}
+                  tabs={[
+                    { id: "homepage", label: "Homepage & Cards" },
+                    { id: "brand", label: "Brand & Themes" },
+                    { id: "film", label: "Campaign Film" },
+                  ]}
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleResetConfig()}
+                    disabled={configSaving}
+                    suppressHydrationWarning
+                    className="h-8 px-3 border border-[#E8E8EC] bg-white hover:border-[#111114] rounded-lg inline-flex items-center gap-1.5 text-xs font-medium text-[#111114] transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Defaults</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handlePublishConfig()}
+                    disabled={configSaving}
+                    suppressHydrationWarning
+                    className="h-8 px-3.5 bg-[#0A0A0A] text-white hover:bg-[#1E1E22] rounded-lg inline-flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{configSaving ? "Publishing..." : "Publish Live"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {designSubTab === "homepage" && (
+                <PagesComingSoonTab
+                  draft={draft}
+                  patchDraft={patchDraft}
+                  mode="studio"
+                  onSaveNow={() => void handlePublishConfig()}
+                  saving={configSaving}
+                  draftDirty={draftDirty}
+                  lastSavedInfo={lastSavedInfo}
+                />
+              )}
+
+              {designSubTab === "film" && (
+                <AdminCard className="space-y-5">
+                  <AdminSectionHeader
+                    title="Campaign Film & Trailer Studio"
+                    description="Render 5-cut 16:9, 9:16, and 1:1 campaign films in the browser — automatically synced to your Global Fabric & GSM label, active palette swatches, and Theme DNA."
+                    icon={<Film className="h-4 w-4 text-[#111114]" />}
+                    action={
+                      <Link
+                        href="/trailer"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#0A0A0A] px-4 text-xs font-medium text-white hover:opacity-90"
+                      >
+                        <span>Open Trailer Studio</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </Link>
+                    }
+                  />
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="rounded-xl border border-[#E8E8EC] bg-[#FAFAFB] p-4">
+                      <span className="text-[11px] font-medium text-[#6B6B73]">
+                        Synced Global GSM
+                      </span>
+                      <p className="mt-1 font-mono text-sm font-semibold text-[#111114]">
+                        {draft.coreStore?.gsmRangeLabel || "240–460 GSM"}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[#E8E8EC] bg-[#FAFAFB] p-4">
+                      <span className="text-[11px] font-medium text-[#6B6B73]">
+                        Active Colorways
+                      </span>
+                      <p className="mt-1 font-mono text-sm font-semibold text-[#111114]">
+                        {draft.coreStore.palette.filter((c) => c.active).length} Active Shades
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[#E8E8EC] bg-[#FAFAFB] p-4">
+                      <span className="text-[11px] font-medium text-[#6B6B73]">
+                        Export Formats
+                      </span>
+                      <p className="mt-1 text-sm font-semibold text-[#111114]">
+                        16:9 · 9:16 · 1:1 WebM
+                      </p>
+                    </div>
+                  </div>
+                </AdminCard>
+              )}
+            </div>
+          )}
+
+          {/* ================================================================ */}
+          {/* OVERVIEW WORKSPACE                                               */}
           {/* ================================================================ */}
           {activeTab === "overview" && (
             <div className="space-y-6">
-              {/* 4 Crisp KPI Tiles */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <div className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-5">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#666666]">
-                      WAITLIST QUEUE
-                    </span>
-                    <Users className="w-4 h-4 text-[#666666]" />
+              {/* Executive Launch Posture Hero Banner */}
+              <AdminCard className="p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#111114] px-2.5 py-0.5 text-[11px] font-medium text-white">
+                        {activeLaunchPhaseObj.label}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                          draft.siteAccess.siteWideComingSoon
+                            ? "bg-red-50 text-[#DC2626] border border-red-200"
+                            : "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            draft.siteAccess.siteWideComingSoon
+                              ? "bg-[#DC2626]"
+                              : "bg-emerald-600"
+                          }`}
+                        />
+                        {draft.siteAccess.siteWideComingSoon
+                          ? "Coming Soon Gate Active"
+                          : "Storefront Open"}
+                      </span>
+                      <span className="inline-flex items-center rounded-full border border-[#E8E8EC] bg-[#FAFAFB] px-2.5 py-0.5 text-[11px] font-medium text-[#111114]">
+                        Core:{" "}
+                        {draft.coreStore?.orderMode === "preorder"
+                          ? "Pre-Order"
+                          : "In-Stock"}
+                      </span>
+                      <span className="inline-flex items-center rounded-full border border-[#262320] bg-[#0B0B0D] px-2.5 py-0.5 text-[11px] font-medium text-[#C9A96E]">
+                        Privé: {priveModeLabel}
+                      </span>
+                    </div>
+                    <h2 className="text-lg font-semibold tracking-tight text-[#111114]">
+                      {activeLaunchPhaseObj.label} — {draft.brandName}
+                    </h2>
+                    <p className="max-w-2xl text-[13px] text-[#6B6B73]">
+                      {activeLaunchPhaseObj.subtitle}
+                    </p>
                   </div>
-                  <div className="font-mono text-3xl font-semibold tabular-nums text-[#000000]">
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() => void handleCopyPreviewUrl()}
+                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E8E8EC] bg-white px-3 text-xs font-medium text-[#111114] hover:border-[#111114]"
+                    >
+                      {previewCopied ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-700" />
+                          <span>Preview URL Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5 text-[#6B6B73]" />
+                          <span>Copy Preview URL</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() => navigateToSection("pages", "launch")}
+                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3.5 text-xs font-medium text-white hover:opacity-90"
+                    >
+                      <span>Configure Gates</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Interactive 5-Step Horizontal Launch Stepper */}
+                <div className="mt-6 border-t border-[#ECECF0] pt-5">
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-xs font-medium text-[#6B6B73]">
+                      5-Phase Rollout Stepper (click any phase to switch immediately)
+                    </span>
+                    <span className="font-mono text-[11px] text-[#6B6B73]">
+                      GSM: {draft.coreStore?.gsmRangeLabel || "240–460 GSM"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                    {activeLaunchSequence.phases.map((phase, index) => {
+                      const active = activeLaunchSequence.activePhase === phase.id;
+                      return (
+                        <button
+                          key={phase.id}
+                          type="button"
+                          suppressHydrationWarning
+                          onClick={() => handleActivateLaunchPhase(phase.id)}
+                          className={`group rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                            active
+                              ? "border-[#0A0A0A] bg-[#0A0A0A] text-white shadow-xs"
+                              : "border-[#E8E8EC] bg-[#FAFAFB] text-[#111114] hover:border-[#111114]/40 hover:bg-white"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`font-mono text-[10px] font-semibold ${
+                                active ? "text-[#C9A96E]" : "text-[#6B6B73]"
+                              }`}
+                            >
+                              0{index + 1}
+                            </span>
+                            {active ? (
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                            ) : null}
+                          </div>
+                          <div className="mt-1.5 text-xs font-semibold leading-snug">
+                            {phase.label.replace(/^Phase \d+\s*[·-]\s*/i, "")}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </AdminCard>
+
+              {/* 4 Executive KPI Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="bg-[#FFFFFF] border border-[#E8E8EC] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <div className="flex items-center justify-between mb-2.5">
+                    <span className="text-xs font-medium text-[#6B6B73]">
+                      Waitlist Queue
+                    </span>
+                    <Users className="w-4 h-4 text-[#8E8E96]" />
+                  </div>
+                  <div className="font-mono text-3xl font-semibold tabular-nums text-[#111114]">
                     {metrics.queuedCount}
                   </div>
-                  <div className="mt-2 flex items-center justify-between text-[12px] text-[#666666]">
+                  <div className="mt-2 flex items-center justify-between text-xs text-[#6B6B73]">
                     <span>Awaiting admission</span>
-                    <span className="font-mono text-[11px] tabular-nums text-[#000000]">
+                    <span className="font-mono text-[11px] tabular-nums text-[#111114]">
                       {metrics.totalWaitlist} total
                     </span>
                   </div>
                 </div>
 
-                <div className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-5">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#666666]">
-                      ADMITTED COLLECTORS
+                <div className="bg-[#FFFFFF] border border-[#E8E8EC] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <div className="flex items-center justify-between mb-2.5">
+                    <span className="text-xs font-medium text-[#6B6B73]">
+                      Admitted Collectors
                     </span>
-                    <CheckCircle2 className="w-4 h-4 text-[#000000]" />
+                    <CheckCircle2 className="w-4 h-4 text-[#8E8E96]" />
                   </div>
-                  <div className="font-mono text-3xl font-semibold tabular-nums text-[#000000]">
+                  <div className="font-mono text-3xl font-semibold tabular-nums text-[#111114]">
                     {metrics.admittedCount}
                   </div>
-                  <div className="mt-2 flex items-center justify-between text-[12px] text-[#666666]">
-                    <span>Auto-unlocked on sign-in</span>
-                    <span className="font-mono text-[11px] tabular-nums text-[#000000]">
+                  <div className="mt-2 flex items-center justify-between text-xs text-[#6B6B73]">
+                    <span>Unlocked on sign-in</span>
+                    <span className="font-mono text-[11px] tabular-nums text-[#111114]">
                       {metrics.admitRate}% rate
                     </span>
                   </div>
                 </div>
 
-                <div className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-5">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#666666]">
-                      ORDERS & REVENUE
+                <div className="bg-[#FFFFFF] border border-[#E8E8EC] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <div className="flex items-center justify-between mb-2.5">
+                    <span className="text-xs font-medium text-[#6B6B73]">
+                      Confirmed Revenue
                     </span>
-                    <Activity className="w-4 h-4 text-[#666666]" />
+                    <Activity className="w-4 h-4 text-[#8E8E96]" />
                   </div>
-                  <div className="font-mono text-3xl font-semibold tabular-nums text-[#000000]">
+                  <div className="font-mono text-3xl font-semibold tabular-nums text-[#111114]">
                     {formatInr(metrics.totalRevenueInr)}
                   </div>
-                  <div className="mt-2 flex items-center justify-between text-[12px] text-[#666666]">
-                    <span>Confirmed checkout volume</span>
-                    <span className="font-mono text-[11px] tabular-nums text-[#000000]">
+                  <div className="mt-2 flex items-center justify-between text-xs text-[#6B6B73]">
+                    <span>Verified volume</span>
+                    <span className="font-mono text-[11px] tabular-nums text-[#111114]">
                       {metrics.totalOrders} orders
                     </span>
                   </div>
                 </div>
 
-                <div className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-5">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#666666]">
-                      REMAINING DROP STOCK
+                <div className="bg-[#FFFFFF] border border-[#E8E8EC] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <div className="flex items-center justify-between mb-2.5">
+                    <span className="text-xs font-medium text-[#6B6B73]">
+                      Remaining Drop Stock
                     </span>
-                    <Package className="w-4 h-4 text-[#666666]" />
+                    <Package className="w-4 h-4 text-[#8E8E96]" />
                   </div>
                   <div className="flex items-baseline gap-2">
-                    <span className="font-mono text-3xl font-semibold tabular-nums text-[#000000]">
+                    <span className="font-mono text-3xl font-semibold tabular-nums text-[#111114]">
                       {metrics.remainingUnits}
                     </span>
-                    <span className="font-mono text-sm tabular-nums text-[#666666]">
+                    <span className="font-mono text-sm tabular-nums text-[#6B6B73]">
                       / {metrics.totalUnits} units
                     </span>
                   </div>
-                  <div className="mt-3 h-1.5 w-full bg-[#F8F8F9] border border-[#E5E5E7] overflow-hidden">
+                  <div className="mt-3 h-1.5 w-full rounded-full bg-[#F4F4F6] overflow-hidden">
                     <div
-                      className="h-full transition-all"
+                      className="h-full rounded-full transition-all"
                       style={{
                         width: `${
                           metrics.totalUnits > 0
@@ -1972,17 +2246,17 @@ export default function AdminPortalClient() {
                 </div>
               </div>
 
-              {/* System & Sanity CMS Status Panel */}
+              {/* System & Integration Status */}
               <div
                 id="kx-admin-system-status"
-                className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-5 space-y-4"
+                className="bg-[#FFFFFF] border border-[#E8E8EC] rounded-xl p-5 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
               >
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECECF0] pb-3.5">
                   <div>
-                    <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#666666]">
-                      SYSTEM &amp; SANITY STATUS
-                    </div>
-                    <p className="mt-0.5 text-[12px] text-[#666666]">
+                    <h3 className="text-sm font-semibold text-[#111114]">
+                      System &amp; Integration Health
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#6B6B73]">
                       Live connection telemetry for Sanity CMS, Firebase Auth, and Razorpay Checkout.
                     </p>
                   </div>
@@ -1991,168 +2265,161 @@ export default function AdminPortalClient() {
                     suppressHydrationWarning
                     onClick={() => void fetchOverview(adminCode)}
                     disabled={refreshing}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#000000] hover:border-[#000000] disabled:opacity-40"
+                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E8E8EC] bg-white px-3 text-xs font-medium text-[#111114] hover:border-[#111114] disabled:opacity-40"
                   >
                     <RefreshCw
-                      className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`}
+                      className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
                     />
-                    <span>REFRESH STATUS</span>
+                    <span>Refresh Status</span>
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   {/* Sanity Card */}
-                  <div className="rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] p-4">
+                  <div className="rounded-xl border border-[#E8E8EC] bg-[#FAFAFB] p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#000000]">
-                        SANITY CMS
+                      <span className="text-xs font-semibold text-[#111114]">
+                        Sanity CMS
                       </span>
                       <span
-                        className={`border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                           integrations?.sanity.configured
-                            ? "border-[#000000] bg-[#000000] text-[#FFFFFF]"
-                            : "border-[#E5E5E7] bg-white text-[#666666]"
+                            ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                            : "border border-[#E8E8EC] bg-white text-[#6B6B73]"
                         }`}
                       >
                         {integrations?.sanity.configured
                           ? integrations.sanity.hasWriteToken
-                            ? "READ + WRITE"
-                            : "READ-ONLY"
-                          : "FALLBACK"}
+                            ? "Read + Write"
+                            : "Read-Only"
+                          : "Local Fallback"}
                       </span>
                     </div>
-                    <div className="mt-2 font-mono text-[11px] text-[#666666]">
+                    <div className="mt-2 font-mono text-[11px] text-[#6B6B73]">
                       Project:{" "}
-                      <span className="font-semibold text-[#000000]">
+                      <span className="font-semibold text-[#111114]">
                         {integrations?.sanity.projectId || "unconfigured"}
                       </span>{" "}
                       /{" "}
-                      <span className="font-semibold text-[#000000]">
+                      <span className="font-semibold text-[#111114]">
                         {integrations?.sanity.dataset || "production"}
                       </span>
                     </div>
-                    <div className="mt-1 font-mono text-[10px] text-[#666666]">
-                      Site Settings Doc:{" "}
-                      <span className="font-semibold text-[#000000]">
+                    <div className="mt-1 text-[11px] text-[#6B6B73]">
+                      Settings Doc:{" "}
+                      <span className="font-medium text-[#111114]">
                         {integrations?.sanity.docCounts.hasSiteSettings
-                          ? "PRESENT"
-                          : "FALLBACK DEFAULT"}
+                          ? "Active"
+                          : "Fallback Default"}
                       </span>
                     </div>
                   </div>
 
                   {/* Firebase Card */}
-                  <div className="rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] p-4">
+                  <div className="rounded-xl border border-[#E8E8EC] bg-[#FAFAFB] p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#000000]">
-                        FIREBASE AUTH
+                      <span className="text-xs font-semibold text-[#111114]">
+                        Firebase Auth
                       </span>
                       <span
-                        className={`border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                           integrations?.firebase.configured
-                            ? "border-[#000000] bg-[#000000] text-[#FFFFFF]"
-                            : "border-[#E5E5E7] bg-white text-[#666666]"
+                            ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                            : "border border-[#E8E8EC] bg-white text-[#6B6B73]"
                         }`}
                       >
                         {integrations?.firebase.configured
-                          ? "CONFIGURED"
-                          : "LOCAL DEMO"}
+                          ? "Connected"
+                          : "Local Demo"}
                       </span>
                     </div>
-                    <p className="mt-2 text-[11px] text-[#666666]">
+                    <p className="mt-2 text-xs text-[#6B6B73]">
                       Handles collector Google Sign-In, email/password sessions, and UID-verified community votes.
                     </p>
                   </div>
 
                   {/* Razorpay Card */}
-                  <div className="rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] p-4">
+                  <div className="rounded-xl border border-[#E8E8EC] bg-[#FAFAFB] p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#000000]">
-                        RAZORPAY CHECKOUT
+                      <span className="text-xs font-semibold text-[#111114]">
+                        Razorpay Checkout
                       </span>
                       <span
-                        className={`border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                           integrations?.razorpay.configured
-                            ? "border-[#000000] bg-[#000000] text-[#FFFFFF]"
-                            : "border-[#E5E5E7] bg-white text-[#666666]"
+                            ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                            : "border border-[#E8E8EC] bg-white text-[#6B6B73]"
                         }`}
                       >
                         {integrations?.razorpay.configured
-                          ? "KEYS LOADED"
-                          : "SANDBOX DEMO"}
+                          ? "Keys Loaded"
+                          : "Test Mode"}
                       </span>
                     </div>
-                    <p className="mt-2 text-[11px] text-[#666666]">
-                      Server-recomputed bundle &amp; promo totals enforced on /api/razorpay/verify.
+                    <p className="mt-2 text-xs text-[#6B6B73]">
+                      Server-recomputed bundle &amp; promo totals enforced on checkout verification.
                     </p>
                   </div>
                 </div>
 
                 {integrations?.sanity.docCounts ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-[#E5E5E7] bg-white px-3.5 py-2.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#666666]">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E8E8EC] bg-white px-3.5 py-2.5 text-xs text-[#6B6B73]">
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
                       <span>
-                        DROPS:{" "}
-                        <strong className="text-[#000000]">
+                        Drops:{" "}
+                        <strong className="font-mono text-[#111114]">
                           {integrations.sanity.docCounts.drops}
                         </strong>
                       </span>
                       <span>
-                        DROP PIECES:{" "}
-                        <strong className="text-[#000000]">
+                        Drop Pieces:{" "}
+                        <strong className="font-mono text-[#111114]">
                           {integrations.sanity.docCounts.products}
                         </strong>
                       </span>
                       <span>
-                        CORE GARMENTS:{" "}
-                        <strong className="text-[#000000]">
+                        Core Garments:{" "}
+                        <strong className="font-mono text-[#111114]">
                           {integrations.sanity.docCounts.coreGarments}
                         </strong>
                       </span>
                       <span>
-                        WAITLIST:{" "}
-                        <strong className="text-[#000000]">
+                        Waitlist:{" "}
+                        <strong className="font-mono text-[#111114]">
                           {integrations.sanity.docCounts.waitlist}
                         </strong>
                       </span>
                       <span>
-                        ORDERS:{" "}
-                        <strong className="text-[#000000]">
+                        Orders:{" "}
+                        <strong className="font-mono text-[#111114]">
                           {integrations.sanity.docCounts.orders}
                         </strong>
                       </span>
                       <span>
-                        LEADS:{" "}
-                        <strong className="text-[#000000]">
+                        Leads:{" "}
+                        <strong className="font-mono text-[#111114]">
                           {integrations.sanity.docCounts.leads}
                         </strong>
                       </span>
                     </div>
-                    <span className="text-[9px] text-[#666666]">
-                      LOCAL STUDIO: RUN{" "}
-                      <code className="bg-[#F8F8F9] px-1 text-[#000000]">
-                        pnpm run dev:studio
-                      </code>{" "}
-                      (PORT 3333)
-                    </span>
                   </div>
                 ) : null}
               </div>
 
               {/* Live Quick-Toggles Control Strip */}
-              <div className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-5">
+              <div className="bg-[#FFFFFF] border border-[#E8E8EC] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
                   <div>
-                    <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#666666] mb-2">
-                      LIVE DROP PHASE SWITCHER
+                    <div className="text-xs font-medium text-[#6B6B73] mb-2">
+                      Live Drop Phase Switcher
                     </div>
-                    <div className="inline-flex flex-wrap border border-[#E5E5E7] bg-[#F8F8F9] p-1 rounded-[2px] gap-1">
+                    <div className="inline-flex flex-wrap border border-[#E8E8EC] bg-[#F4F4F6] p-1 rounded-lg gap-1">
                       {(
                         [
-                          { id: "waitlist", label: "WAITLIST" },
-                          { id: "live", label: "LIVE DROP" },
-                          { id: "core_early", label: "CORE EARLY" },
-                          { id: "sold_out", label: "SOLD OUT" },
+                          { id: "waitlist", label: "Waitlist" },
+                          { id: "live", label: "Live Drop" },
+                          { id: "core_early", label: "Core Early" },
+                          { id: "sold_out", label: "Sold Out" },
                         ] as const
                       ).map((phase) => {
                         const active = draft.dropPhase === phase.id;
@@ -2164,10 +2431,10 @@ export default function AdminPortalClient() {
                               void handlePublishConfig({ dropPhase: phase.id })
                             }
                             suppressHydrationWarning
-                            className={`px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] rounded-[2px] transition-colors cursor-pointer ${
+                            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                               active
-                                ? "bg-[#000000] text-[#FFFFFF]"
-                                : "text-[#666666] hover:text-[#000000]"
+                                ? "bg-[#FFFFFF] text-[#111114] shadow-xs"
+                                : "text-[#6B6B73] hover:text-[#111114]"
                             }`}
                           >
                             {phase.label}
@@ -2178,57 +2445,20 @@ export default function AdminPortalClient() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handlePublishConfig({
-                          announcementEnabled: !draft.announcementEnabled,
-                        })
+                    <AdminSwitch
+                      checked={draft.announcementEnabled}
+                      onCheckedChange={(next) =>
+                        void handlePublishConfig({ announcementEnabled: next })
                       }
-                      suppressHydrationWarning
-                      className={`h-10 px-4 border rounded-[2px] flex items-center gap-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors cursor-pointer ${
-                        draft.announcementEnabled
-                          ? "bg-[#000000] text-[#FFFFFF] border-[#000000]"
-                          : "bg-[#FFFFFF] text-[#000000] border-[#E5E5E7] hover:border-[#000000]"
-                      }`}
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{
-                          backgroundColor: draft.announcementEnabled
-                            ? draft.accentColor
-                            : "#D4D4D8",
-                        }}
-                      />
-                      <span>
-                        ANNOUNCEMENT BAR:{" "}
-                        {draft.announcementEnabled ? "ON" : "OFF"}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handlePublishConfig({
-                          coreEnabled: !draft.coreEnabled,
-                        })
+                      label="Announcement Bar"
+                    />
+                    <AdminSwitch
+                      checked={draft.coreEnabled}
+                      onCheckedChange={(next) =>
+                        void handlePublishConfig({ coreEnabled: next })
                       }
-                      suppressHydrationWarning
-                      className={`h-10 px-4 border rounded-[2px] flex items-center gap-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors cursor-pointer ${
-                        draft.coreEnabled
-                          ? "bg-[#000000] text-[#FFFFFF] border-[#000000]"
-                          : "bg-[#FFFFFF] text-[#000000] border-[#E5E5E7] hover:border-[#000000]"
-                      }`}
-                    >
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          draft.coreEnabled ? "bg-emerald-400" : "bg-[#D4D4D8]"
-                        }`}
-                      />
-                      <span>
-                        CORE WARDROBE: {draft.coreEnabled ? "ON" : "OFF"}
-                      </span>
-                    </button>
+                      label="Core Wardrobe"
+                    />
                   </div>
                 </div>
               </div>
@@ -2236,13 +2466,13 @@ export default function AdminPortalClient() {
               {/* Operational Two-Column Overview */}
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
                 {/* Recent Waitlist Arrivals */}
-                <div className="xl:col-span-7 bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] overflow-hidden">
-                  <div className="px-5 py-4 border-b border-[#E5E5E7] flex flex-wrap items-center justify-between gap-3">
+                <div className="xl:col-span-7 bg-[#FFFFFF] border border-[#E8E8EC] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <div className="px-5 py-4 border-b border-[#ECECF0] flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
-                        RECENT WAITLIST ARRIVALS
+                      <h2 className="text-sm font-semibold text-[#111114]">
+                        Recent Waitlist Arrivals
                       </h2>
-                      <p className="text-[12px] text-[#666666]">
+                      <p className="text-xs text-[#6B6B73]">
                         Latest collector queue registrations
                       </p>
                     </div>
@@ -2252,17 +2482,17 @@ export default function AdminPortalClient() {
                         onClick={() => void handleAdmitBatch(5)}
                         disabled={busyAction === "admit_batch"}
                         suppressHydrationWarning
-                        className="h-8 px-3 bg-[#000000] text-[#FFFFFF] hover:bg-[#1E1E1E] rounded-[2px] font-mono text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors cursor-pointer disabled:opacity-50"
+                        className="h-8 px-3 bg-[#0A0A0A] text-[#FFFFFF] hover:bg-[#1E1E22] rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        GRANT ACCESS TO NEXT 5
+                        Admit Next 5
                       </button>
                       <button
                         type="button"
-                        onClick={() => setActiveTab("waitlist")}
+                        onClick={() => navigateToSection("audience", "waitlist")}
                         suppressHydrationWarning
-                        className="h-8 px-3 border border-[#E5E5E7] hover:border-[#000000] rounded-[2px] font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#000000] transition-colors cursor-pointer"
+                        className="h-8 px-3 border border-[#E8E8EC] hover:border-[#111114] rounded-lg text-xs font-medium text-[#111114] transition-colors cursor-pointer"
                       >
-                        FULL QUEUE
+                        Full Queue
                       </button>
                     </div>
                   </div>
@@ -2270,63 +2500,61 @@ export default function AdminPortalClient() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
-                        <tr className="border-b border-[#E5E5E7] bg-[#F8F8F9] font-mono text-[10px] uppercase tracking-[0.14em] text-[#666666]">
+                        <tr className="border-b border-[#ECECF0] bg-[#FAFAFB] text-[11px] font-medium text-[#6B6B73]">
                           <th className="py-2.5 px-4 font-medium">#</th>
-                          <th className="py-2.5 px-4 font-medium">COLLECTOR</th>
-                          <th className="py-2.5 px-4 font-medium">STATUS</th>
-                          <th className="py-2.5 px-4 font-medium">
-                            ACCOUNT ACCESS
-                          </th>
+                          <th className="py-2.5 px-4 font-medium">Collector</th>
+                          <th className="py-2.5 px-4 font-medium">Status</th>
+                          <th className="py-2.5 px-4 font-medium">Access</th>
                           <th className="py-2.5 px-4 font-medium text-right">
-                            ACTION
+                            Action
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E5E5E7] text-[13px]">
+                      <tbody className="divide-y divide-[#ECECF0] text-[13px]">
                         {waitlist.slice(0, 6).map((entry) => {
                           const admitted = isAdmittedStatus(entry.status);
                           return (
                             <tr
                               key={entry._id}
-                              className="hover:bg-[#F8F8F9]/60 transition-colors"
+                              className="hover:bg-[#FAFAFB] transition-colors"
                             >
-                              <td className="py-3 px-4 font-mono text-[12px] tabular-nums text-[#666666]">
+                              <td className="py-3 px-4 font-mono text-xs tabular-nums text-[#6B6B73]">
                                 #{entry.position}
                               </td>
                               <td className="py-3 px-4">
-                                <div className="font-medium text-[#000000]">
+                                <div className="font-medium text-[#111114]">
                                   {entry.name}
                                 </div>
-                                <div className="font-mono text-[11px] text-[#666666]">
+                                <div className="font-mono text-[11px] text-[#6B6B73]">
                                   {entry.email}
                                 </div>
                               </td>
                               <td className="py-3 px-4">
                                 <span
-                                  className={`inline-flex items-center px-2 py-0.5 rounded-[2px] font-mono text-[10px] uppercase tracking-[0.12em] ${
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
                                     admitted
-                                      ? "bg-[#000000] text-[#FFFFFF]"
-                                      : "bg-[#F8F8F9] text-[#666666] border border-[#E5E5E7]"
+                                      ? "bg-[#111114] text-[#FFFFFF]"
+                                      : "bg-[#F4F4F6] text-[#6B6B73]"
                                   }`}
                                 >
-                                  {admitted ? "ADMITTED" : "QUEUED"}
+                                  {admitted ? "Admitted" : "Queued"}
                                 </span>
                               </td>
                               <td className="py-3 px-4">
                                 <span
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-semibold uppercase tracking-[0.1em] ${
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${
                                     admitted
                                       ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                                      : "bg-[#F8F8F9] text-[#666666] border border-[#E5E5E7]"
+                                      : "bg-[#FAFAFB] text-[#6B6B73] border border-[#E8E8EC]"
                                   }`}
                                 >
-                                  {admitted ? "AUTO-UNLOCKED" : "PENDING ACCESS"}
+                                  {admitted ? "Unlocked" : "Pending"}
                                 </span>
                               </td>
                               <td className="py-3 px-4 text-right">
                                 {admitted ? (
-                                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#666666]">
-                                    ACCESS GRANTED
+                                  <span className="text-xs text-[#6B6B73]">
+                                    Access granted
                                   </span>
                                 ) : (
                                   <button
@@ -2336,9 +2564,9 @@ export default function AdminPortalClient() {
                                       busyAction === `admit-${entry._id}`
                                     }
                                     suppressHydrationWarning
-                                    className="px-2.5 py-1 border border-[#000000] text-[#000000] hover:bg-[#000000] hover:text-[#FFFFFF] rounded-[2px] font-mono text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors cursor-pointer"
+                                    className="px-2.5 py-1 border border-[#111114] text-[#111114] hover:bg-[#111114] hover:text-[#FFFFFF] rounded-lg text-xs font-medium transition-colors cursor-pointer"
                                   >
-                                    GRANT ACCOUNT ACCESS
+                                    Admit
                                   </button>
                                 )}
                               </td>
@@ -2350,112 +2578,112 @@ export default function AdminPortalClient() {
                   </div>
                 </div>
 
-                {/* Studio Pulse & Shortcuts */}
+                {/* House Snapshot & Production Queue */}
                 <div className="xl:col-span-5 space-y-4">
-                  <div className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-5">
-                    <div className="flex items-center justify-between mb-4">
-                      <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
-                        STUDIO SNAPSHOT
+                  <div className="bg-[#FFFFFF] border border-[#E8E8EC] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                    <div className="flex items-center justify-between mb-3">
+                      <h2 className="text-sm font-semibold text-[#111114]">
+                        House Snapshot
                       </h2>
-                      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#666666]">
+                      <span className="font-mono text-[11px] text-[#6B6B73]">
                         {draft.activeDropNumber}
                       </span>
                     </div>
 
-                    <div className="divide-y divide-[#E5E5E7] text-[13px]">
+                    <div className="divide-y divide-[#ECECF0] text-[13px]">
                       <div className="py-3 flex items-center justify-between">
-                        <span className="text-[#666666]">
+                        <span className="text-[#6B6B73]">
                           Mystery Veiled Pieces
                         </span>
-                        <span className="font-mono font-semibold tabular-nums">
+                        <span className="font-mono font-semibold tabular-nums text-[#111114]">
                           {metrics.veiledCount} / {products.length}
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between">
-                        <span className="text-[#666666]">
+                        <span className="text-[#6B6B73]">
                           Core Wardrobe Access
                         </span>
-                        <span className="font-mono text-[11px] uppercase tracking-[0.12em] px-2 py-0.5 bg-[#F8F8F9] border border-[#E5E5E7] rounded-[2px]">
+                        <span className="text-xs font-medium px-2.5 py-0.5 bg-[#FAFAFB] border border-[#E8E8EC] rounded-full text-[#111114]">
                           {formatCoreAccessModeLabel(draft.coreAccessMode)}
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between">
-                        <span className="text-[#666666]">
+                        <span className="text-[#6B6B73]">
                           Core Wardrobe Status
                         </span>
-                        <span className="font-mono text-[12px] tabular-nums">
-                          {draft.coreStore.enabled ? "LIVE STANDALONE" : "DISABLED"} ·{" "}
-                          {draft.coreStore.palette.filter((c) => c.active).length} COLORS
+                        <span className="font-mono text-xs tabular-nums text-[#111114]">
+                          {draft.coreStore.enabled ? "Live" : "Hidden"} ·{" "}
+                          {draft.coreStore.palette.filter((c) => c.active).length} colors
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between">
-                        <span className="text-[#666666]">
+                        <span className="text-[#6B6B73]">
                           Pending Creator Submissions
                         </span>
-                        <span className="font-mono font-semibold tabular-nums">
+                        <span className="font-mono font-semibold tabular-nums text-[#111114]">
                           {metrics.pendingSubmissions}
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between">
-                        <span className="text-[#666666]">
+                        <span className="text-[#6B6B73]">
                           Community Ballot Votes
                         </span>
-                        <span className="font-mono font-semibold tabular-nums">
+                        <span className="font-mono font-semibold tabular-nums text-[#111114]">
                           {metrics.totalVotes.toLocaleString("en-IN")}
                         </span>
                       </div>
                     </div>
 
-                    <div className="mt-4 pt-4 border-t border-[#E5E5E7] grid grid-cols-2 gap-2">
+                    <div className="mt-4 pt-4 border-t border-[#ECECF0] grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => setActiveTab("customizer")}
+                        onClick={() => navigateToSection("design", "homepage")}
                         suppressHydrationWarning
-                        className="h-9 px-3 bg-[#000000] text-[#FFFFFF] hover:bg-[#1E1E1E] rounded-[2px] font-mono text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors cursor-pointer"
+                        className="h-9 px-3 bg-[#0A0A0A] text-[#FFFFFF] hover:bg-[#1E1E22] rounded-lg text-xs font-medium transition-colors cursor-pointer"
                       >
-                        OPEN CUSTOMIZER
+                        Design Studio
                       </button>
                       <button
                         type="button"
-                        onClick={() => setActiveTab("orders")}
+                        onClick={() => navigateToSection("orders")}
                         suppressHydrationWarning
-                        className="h-9 px-3 border border-[#E5E5E7] hover:border-[#000000] rounded-[2px] font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#000000] transition-colors cursor-pointer"
+                        className="h-9 px-3 border border-[#E8E8EC] hover:border-[#111114] rounded-lg text-xs font-medium text-[#111114] transition-colors cursor-pointer"
                       >
-                        ATELIER BOARD
+                        Orders Board
                       </button>
                     </div>
                   </div>
 
                   {/* Latest Orders Mini Feed */}
-                  <div className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-5">
+                  <div className="bg-[#FFFFFF] border border-[#E8E8EC] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
                     <div className="flex items-center justify-between mb-3">
-                      <h3 className="font-syne text-[13px] font-extrabold uppercase tracking-tight">
-                        ACTIVE PRODUCTION QUEUE
+                      <h3 className="text-sm font-semibold text-[#111114]">
+                        Active Production Queue
                       </h3>
-                      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#666666]">
-                        {orders.length} ORDERS
+                      <span className="font-mono text-[11px] text-[#6B6B73]">
+                        {orders.length} orders
                       </span>
                     </div>
                     <div className="space-y-2.5">
                       {orders.slice(0, 3).map((ord) => (
                         <div
                           key={ord._id}
-                          className="p-3 bg-[#F8F8F9] border border-[#E5E5E7] rounded-[2px] flex items-center justify-between gap-3"
+                          className="p-3 bg-[#FAFAFB] border border-[#E8E8EC] rounded-lg flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
-                            <div className="font-mono text-[11px] font-semibold text-[#000000]">
+                            <div className="font-mono text-xs font-semibold text-[#111114]">
                               {ord.orderNumber}
                             </div>
-                            <div className="text-[12px] text-[#666666] truncate">
+                            <div className="text-xs text-[#6B6B73] truncate">
                               {ord.customerName} · {ord.items.length} item
                               {ord.items.length === 1 ? "" : "s"}
                             </div>
                           </div>
                           <div className="text-right shrink-0">
-                            <div className="font-mono text-[12px] font-semibold tabular-nums">
+                            <div className="font-mono text-xs font-semibold tabular-nums text-[#111114]">
                               {formatInr(ord.totalAmountInr)}
                             </div>
-                            <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#666666]">
+                            <div className="text-[11px] capitalize text-[#6B6B73]">
                               {ord.status}
                             </div>
                           </div>
@@ -2469,63 +2697,10 @@ export default function AdminPortalClient() {
           )}
 
           {/* ================================================================ */}
-          {/* TAB 2: CUSTOMIZER (LIVE STOREFRONT STUDIO)                       */}
+          {/* DESIGN STUDIO -> BRAND & THEMES                                  */}
           {/* ================================================================ */}
-          {activeTab === "customizer" && (
+          {activeTab === "design" && designSubTab === "brand" && (
             <div className="space-y-6">
-              {/* Top Publish Action Bar */}
-              <div className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <Sparkles className="w-4 h-4 text-[#000000]" />
-                  <div>
-                    <div className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
-                      LIVE STOREFRONT STUDIO
-                    </div>
-                    <div className="font-mono text-[11px] text-[#666666]">
-                      {draftDirty ? (
-                        <span className="text-[#E11D2E] font-semibold">
-                          UNSAVED EDITS READY TO PUBLISH
-                        </span>
-                      ) : (
-                        <span>SYNCED WITH ACTIVE STOREFRONT CONFIG</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => void handleResetConfig()}
-                    disabled={configSaving}
-                    suppressHydrationWarning
-                    className="h-10 px-4 border border-[#E5E5E7] bg-[#FFFFFF] hover:border-[#000000] rounded-[2px] inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#000000] transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>RESET TO DEFAULTS</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handlePublishConfig()}
-                    disabled={configSaving}
-                    suppressHydrationWarning
-                    className="h-10 px-5 bg-[#000000] text-[#FFFFFF] hover:bg-[#1E1E1E] rounded-[2px] inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    {configSaving ? (
-                      <>
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        <span>PUBLISHING...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>PUBLISH CHANGES TO LIVE STORE</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
               {/* Split Controls + Live Interactive Mini-Preview */}
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                 {/* Left Controls */}
@@ -3321,19 +3496,81 @@ export default function AdminPortalClient() {
                   </div>
                 </div>
               </div>
+
+              <div className="pt-2">
+                <ThemesTab draft={draft} patchDraft={patchDraft} />
+              </div>
             </div>
           )}
 
           {/* ================================================================ */}
-          {/* TAB 3: DROPS & CATALOG                                           */}
+          {/* CATALOG WORKSPACE (CORE WARDROBE + DROPS & PRIVÉ)                */}
           {/* ================================================================ */}
           {activeTab === "catalog" && (
             <div className="space-y-6">
-              {/* Active Drop Editor Bar */}
-              <form
-                onSubmit={handleUpdateActiveDrop}
-                className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-5"
-              >
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <AdminSegmentedTabs
+                  value={catalogSubTab}
+                  onChange={setCatalogSubTab}
+                  tabs={[
+                    {
+                      id: "core",
+                      label: "Core Wardrobe",
+                      count: coreGarments.length,
+                    },
+                    {
+                      id: "drops",
+                      label: "Drops & Privé",
+                      count: products.length,
+                    },
+                  ]}
+                />
+                <span className="font-mono text-xs text-[#6B6B73]">
+                  Global GSM: {draft.coreStore?.gsmRangeLabel || "240–460 GSM"}
+                </span>
+              </div>
+
+              {catalogSubTab === "core" && (
+                <CoreCatalogTab
+                  draft={draft}
+                  patchDraft={patchDraft}
+                  initialGarments={coreGarments}
+                  onSyncCoreGarment={async (mode, payload) => {
+                    const action =
+                      mode === "create"
+                        ? "create_core_garment"
+                        : mode === "delete"
+                          ? "delete_core_garment"
+                          : "update_core_garment";
+                    const res = await postAdminAction(action, payload);
+                    if (res.ok) {
+                      pushToast(
+                        "success",
+                        mode === "delete"
+                          ? "Core garment deleted."
+                          : res.data.persistedToStudio
+                            ? "Core garment synced to Sanity CMS."
+                            : "Core garment updated in storefront config."
+                      );
+                    } else {
+                      pushToast("error", res.data.error || "Core garment sync failed.");
+                    }
+                    return {
+                      ok: res.ok,
+                      persistedToStudio: res.data.persistedToStudio,
+                      garment: (res.data as { garment?: CoreGarment }).garment,
+                    };
+                  }}
+                />
+              )}
+
+              {catalogSubTab === "drops" && (
+                <div className="space-y-6">
+                  {/* Active Drop Editor Bar */}
+                  <form
+                    onSubmit={handleUpdateActiveDrop}
+                    className="bg-[#FFFFFF] border border-[#E8E8EC] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                  >
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
@@ -3614,58 +3851,52 @@ export default function AdminPortalClient() {
                   </table>
                 </div>
               </div>
+                </div>
+              )}
             </div>
           )}
 
           {/* ================================================================ */}
-          {/* TAB 4: CORE CATALOG (MODULAR TAB)                                */}
+          {/* AUDIENCE & CRM WORKSPACE                                         */}
           {/* ================================================================ */}
-          {activeTab === "core" && (
-            <CoreCatalogTab
-              draft={draft}
-              patchDraft={patchDraft}
-              initialGarments={coreGarments}
-              onSyncCoreGarment={async (mode, payload) => {
-                const action =
-                  mode === "create"
-                    ? "create_core_garment"
-                    : mode === "delete"
-                      ? "delete_core_garment"
-                      : "update_core_garment";
-                const res = await postAdminAction(action, payload);
-                if (res.ok) {
-                  pushToast(
-                    "success",
-                    mode === "delete"
-                      ? "Core garment deleted."
-                      : res.data.persistedToStudio
-                        ? "Core garment synced to Sanity CMS."
-                        : "Core garment updated in storefront config."
-                  );
-                } else {
-                  pushToast("error", res.data.error || "Core garment sync failed.");
-                }
-                return {
-                  ok: res.ok,
-                  persistedToStudio: res.data.persistedToStudio,
-                  garment: (res.data as { garment?: CoreGarment }).garment,
-                };
-              }}
-            />
-          )}
+          {activeTab === "audience" && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <AdminSegmentedTabs
+                  value={audienceSubTab}
+                  onChange={setAudienceSubTab}
+                  tabs={[
+                    { id: "analytics", label: "Insights & CRM" },
+                    {
+                      id: "waitlist",
+                      label: "Waitlist & Offers",
+                      count: metrics.totalWaitlist,
+                    },
+                    {
+                      id: "ballot",
+                      label: "Ballot & Residency",
+                      count: metrics.pendingSubmissions || undefined,
+                    },
+                  ]}
+                />
+                <span className="text-xs text-[#6B6B73]">
+                  {metrics.admittedCount} admitted · {metrics.queuedCount} queued
+                </span>
+              </div>
 
-          {/* ================================================================ */}
-          {/* TAB 5: WAITLIST & QUEUE                                          */}
-          {/* ================================================================ */}
-          {activeTab === "waitlist" && (
-            <div className="space-y-5">
-              {/* Summary Strip */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-4">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#666666]">
-                    TOTAL REGISTERED
-                  </div>
-                  <div className="font-mono text-2xl font-semibold tabular-nums mt-1">
+              {audienceSubTab === "analytics" && (
+                <AnalyticsTab adminCode={adminCode} />
+              )}
+
+              {audienceSubTab === "waitlist" && (
+                <div className="space-y-6">
+                  {/* Summary Strip */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="bg-[#FFFFFF] border border-[#E8E8EC] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                      <div className="text-xs font-medium text-[#6B6B73]">
+                        Total Registered
+                      </div>
+                      <div className="font-mono text-2xl font-semibold tabular-nums mt-1 text-[#111114]">
                     {metrics.totalWaitlist}
                   </div>
                 </div>
@@ -3864,23 +4095,28 @@ export default function AdminPortalClient() {
                   </table>
                 </div>
               </div>
-            </div>
-          )}
 
-          {/* ================================================================ */}
-          {/* TAB 6: VOTE & SUBMIT                                             */}
-          {/* ================================================================ */}
-          {activeTab === "vote" && (
-            <div className="space-y-6">
-              {/* Top: Live Community Ballot Standings */}
-              <div className="bg-[#FFFFFF] border border-[#E5E5E7] rounded-[3px] p-6">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-[#E5E5E7]">
-                  <div>
-                    <h2 className="font-syne text-[15px] font-extrabold uppercase tracking-tight">
-                      LIVE COMMUNITY BALLOT STANDINGS
-                    </h2>
-                    <p className="text-[12px] text-[#666666]">
-                      Real-time tallies determining the next Drop production
+                  <div className="pt-2">
+                    <OffersGamesTab
+                      draft={draft}
+                      adminCode={adminCode}
+                      patchDraft={patchDraft}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {audienceSubTab === "ballot" && (
+                <div className="space-y-6">
+                  {/* Top: Live Community Ballot Standings */}
+                  <div className="bg-[#FFFFFF] border border-[#E8E8EC] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-[#ECECF0]">
+                      <div>
+                        <h2 className="text-sm font-semibold text-[#111114]">
+                          Live Community Ballot Standings
+                        </h2>
+                        <p className="text-xs text-[#6B6B73]">
+                          Real-time tallies determining the next Drop production
                       slate
                     </p>
                   </div>
@@ -4088,11 +4324,13 @@ export default function AdminPortalClient() {
                   ))}
                 </div>
               </div>
+                </div>
+              )}
             </div>
           )}
 
           {/* ================================================================ */}
-          {/* TAB 7: ORDERS & ATELIER                                          */}
+          {/* ORDERS WORKSPACE                                                 */}
           {/* ================================================================ */}
           {activeTab === "orders" && (
             <div className="space-y-6">
@@ -4616,14 +4854,34 @@ export default function AdminPortalClient() {
       )}
 
       {/* ==================================================================== */}
-      {/* ARCHITECTURAL TOAST NOTIFICATION                                     */}
+      {/* EXECUTIVE COMMAND PALETTE (CMD/CTRL + K)                             */}
+      {/* ==================================================================== */}
+      <AdminCommandPalette
+        open={cmdPaletteOpen}
+        onClose={() => setCmdPaletteOpen(false)}
+        siteWideComingSoon={draft.siteAccess.siteWideComingSoon}
+        previewCode={activePreviewAccess.previewCode || "KNITX-PREVIEW"}
+        onNavigate={(section, subTab) => navigateToSection(section, subTab)}
+        onToggleSiteGate={handleToggleSiteGateFromBar}
+        onActivatePhase={handleActivateLaunchPhase}
+        onCopyPreviewUrl={() => void handleCopyPreviewUrl()}
+        onOpenStore={(withPreview) => {
+          const targetUrl = withPreview
+            ? `/?preview=${encodeURIComponent((activePreviewAccess.previewCode || "KNITX-PREVIEW").trim())}`
+            : "/";
+          window.open(targetUrl, "_blank", "noopener,noreferrer");
+        }}
+      />
+
+      {/* ==================================================================== */}
+      {/* EXECUTIVE TOAST NOTIFICATION                                         */}
       {/* ==================================================================== */}
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-[2px] border shadow-lg flex items-center gap-2.5 font-mono text-[11px] tracking-[0.04em] ${
+          className={`fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-xl border shadow-lg flex items-center gap-2.5 text-xs font-medium ${
             toast.tone === "error"
-              ? "bg-[#E11D2E] text-[#FFFFFF] border-[#E11D2E]"
-              : "bg-[#000000] text-[#FFFFFF] border-[#000000]"
+              ? "bg-[#DC2626] text-[#FFFFFF] border-[#DC2626]"
+              : "bg-[#111114] text-[#FFFFFF] border-[#111114]"
           }`}
         >
           <CheckCircle2 className="w-4 h-4 shrink-0" />

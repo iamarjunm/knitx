@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Lock, Unlock } from "lucide-react";
+import { ArrowRight, Check, Lock, Unlock } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useVault } from "@/context/VaultContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
@@ -35,6 +35,15 @@ export default function FlagshipDropsClient({
 
   const [mounted, setMounted] = useState(false);
   const [activeFilter, setActiveFilter] = useState<CatalogFilter>("all");
+  const [glimpseEmail, setGlimpseEmail] = useState("");
+  const [glimpseName, setGlimpseName] = useState("");
+  const [glimpseStatus, setGlimpseStatus] = useState<string | null>(null);
+  const [glimpseError, setGlimpseError] = useState<string | null>(null);
+  const [glimpseSubmitting, setGlimpseSubmitting] = useState(false);
+  const [notifiedIds, setNotifiedIds] = useState<Record<string, boolean>>({});
+  const [spotCard, setSpotCard] = useState<
+    Record<string, { x: number; y: number; active: boolean }>
+  >({});
 
   useEffect(() => {
     setMounted(true);
@@ -72,6 +81,8 @@ export default function FlagshipDropsClient({
     (mounted && config.dropPhase === "live") ||
     drop.phase === "live" ||
     priveConfig?.status === "live";
+  const isHandmadeGlimpses =
+    priveConfig?.glimpseMode === "handmade_glimpses" && !isDropLive;
   const canOpenDropProducts = showUnlocked || isDropLive;
   const showUser = mounted ? user : null;
   const showPass = mounted ? waitlistPass : null;
@@ -133,10 +144,301 @@ export default function FlagshipDropsClient({
       });
   }, [products, activeFilter]);
 
+  const handleGlimpseApplication = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGlimpseError(null);
+    setGlimpseStatus(null);
+    const trimmed = (glimpseEmail || showUser?.email || "").trim();
+    if (!trimmed) {
+      setGlimpseError("Enter your email to apply for KNITX Privé.");
+      return;
+    }
+    setGlimpseSubmitting(true);
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: trimmed,
+          ...(glimpseName.trim() ? { name: glimpseName.trim() } : {}),
+          source: "prive_application",
+          pageKey: "prive",
+        }),
+      });
+      if (!res.ok) {
+        setGlimpseError("Unable to register application right now.");
+      } else {
+        setGlimpseStatus("Privé community application received.");
+        setGlimpseEmail("");
+        setGlimpseName("");
+      }
+    } catch {
+      setGlimpseError("Network error while submitting.");
+    } finally {
+      setGlimpseSubmitting(false);
+    }
+  };
+
+  const handleNotifyPiece = async (productId: string, title: string) => {
+    const emailCandidate = (glimpseEmail || showUser?.email || "").trim();
+    if (!emailCandidate) {
+      setGlimpseError(
+        `Enter your email below to receive an unveil notice for ${title}.`
+      );
+      return;
+    }
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: emailCandidate,
+          ...(glimpseName.trim() ? { name: glimpseName.trim() } : {}),
+          source: "prive_glimpse",
+          pageKey: "drops",
+        }),
+      });
+      if (res.ok) {
+        setNotifiedIds((prev) => ({ ...prev, [productId]: true }));
+      }
+    } catch {
+      // Ignore transient network error
+    }
+  };
+
   // =========================================================================
-  // LOCKED STATE: ULTRA-CLEAN ACCOUNT-BASED PRIVATE DROP ACCESS GATE
+  // LOCKED STATE: ACCOUNT ACCESS OR HANDMADE ATELIER GLIMPSES
   // =========================================================================
   if (!canOpenDropProducts) {
+    if (isHandmadeGlimpses) {
+      return (
+        <section
+          style={{
+            backgroundColor: privePalette.bg,
+            color: privePalette.ink,
+          }}
+          className="min-h-[calc(100svh-3.75rem)] px-4 py-10 sm:px-8 sm:py-14"
+        >
+          <div className="mx-auto max-w-[1600px]">
+            <div className="max-w-2xl">
+              <div
+                style={{ color: privePalette.accent }}
+                className="inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.22em]"
+              >
+                <span
+                  aria-hidden="true"
+                  style={{ backgroundColor: accentColor }}
+                  className="h-2 w-2 shrink-0"
+                />
+                <span>
+                  {priveConfig?.name || "KNITX PRIVÉ"} · HANDMADE ATELIER GLIMPSES
+                </span>
+              </div>
+              <h1 className="mt-3 font-editorial text-4xl leading-[0.94] italic sm:text-6xl">
+                {editionLabel} — Handmade Glimpses
+              </h1>
+              <p
+                style={{ color: privePalette.muted }}
+                className="mt-3 text-sm leading-relaxed"
+              >
+                Move across each studio plate to spotlight handmade archival works in progress and request priority unveil notifications.
+              </p>
+            </div>
+
+            <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {products.map((product, index) => {
+                const title = cleanFlagshipText(product.title);
+                const spot = spotCard[product._id];
+                const isNotified = Boolean(notifiedIds[product._id]);
+                return (
+                  <article
+                    key={product._id}
+                    onPointerMove={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      if (rect.width > 0 && rect.height > 0) {
+                        setSpotCard((prev) => ({
+                          ...prev,
+                          [product._id]: {
+                            x: ((e.clientX - rect.left) / rect.width) * 100,
+                            y: ((e.clientY - rect.top) / rect.height) * 100,
+                            active: true,
+                          },
+                        }));
+                      }
+                    }}
+                    onPointerLeave={() =>
+                      setSpotCard((prev) => ({
+                        ...prev,
+                        [product._id]: {
+                          x: prev[product._id]?.x ?? 50,
+                          y: prev[product._id]?.y ?? 50,
+                          active: false,
+                        },
+                      }))
+                    }
+                    style={{
+                      backgroundColor: privePalette.surface,
+                      borderColor: privePalette.border,
+                    }}
+                    className="flex flex-col justify-between border"
+                  >
+                    <div>
+                      <div className="relative aspect-[3/4] overflow-hidden bg-black">
+                        <img
+                          src={getFlagshipProductImage(
+                            product,
+                            index,
+                            !product.isMystery
+                          )}
+                          alt={title}
+                          className={cn(
+                            "h-full w-full object-cover object-center transition-all duration-500",
+                            spot?.active ? "opacity-95" : "opacity-65 blur-[2px]"
+                          )}
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0"
+                          style={{
+                            background: spot?.active
+                              ? `radial-gradient(220px circle at ${spot.x}% ${spot.y}%, rgba(201,169,110,0.16), rgba(7,7,9,0.72) 70%)`
+                              : "radial-gradient(220px circle at 50% 45%, rgba(201,169,110,0.08), rgba(7,7,9,0.78) 70%)",
+                          }}
+                        />
+                        <span
+                          style={{
+                            backgroundColor: privePalette.bg,
+                            borderColor: privePalette.border,
+                            color: privePalette.accent,
+                          }}
+                          className="absolute top-3 left-3 border px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.16em]"
+                        >
+                          {product.tier === "one-of-one"
+                            ? "1-OF-1 HANDMADE"
+                            : "SMALL BATCH"}
+                        </span>
+                      </div>
+                      <div className="p-5">
+                        <span
+                          style={{ color: privePalette.muted }}
+                          className="font-mono text-[10px] uppercase tracking-[0.16em]"
+                        >
+                          {product.serialCode} · {product.gsmWeight}
+                        </span>
+                        <h2 className="mt-1.5 font-editorial text-2xl italic">
+                          {title}
+                        </h2>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{ borderColor: privePalette.border }}
+                      className="flex items-center justify-between gap-2 border-t px-5 py-3.5"
+                    >
+                      <span
+                        style={{ color: privePalette.accent }}
+                        className="font-mono text-xs font-bold tabular-nums"
+                      >
+                        {formatInr(product.priceInr)}
+                      </span>
+                      <button
+                        type="button"
+                        suppressHydrationWarning
+                        onClick={() => void handleNotifyPiece(product._id, title)}
+                        style={{
+                          borderColor: privePalette.accent,
+                          backgroundColor: isNotified
+                            ? privePalette.accent
+                            : "transparent",
+                          color: isNotified
+                            ? privePalette.accentForeground
+                            : privePalette.accent,
+                        }}
+                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 border px-3 font-mono text-[9px] font-bold uppercase tracking-[0.14em]"
+                      >
+                        <span>
+                          {isNotified ? "NOTIFIED" : "NOTIFY WHEN UNVEILED"}
+                        </span>
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            <form
+              onSubmit={handleGlimpseApplication}
+              style={{
+                backgroundColor: privePalette.surface,
+                borderColor: privePalette.border,
+              }}
+              className="mt-10 border p-6 sm:p-8"
+              noValidate
+            >
+              <span
+                style={{ color: privePalette.accent }}
+                className="font-mono text-[10px] font-bold uppercase tracking-[0.2em]"
+              >
+                APPLY FOR KNITX PRIVÉ COMMUNITY
+              </span>
+              <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+                <input
+                  type="text"
+                  suppressHydrationWarning
+                  value={glimpseName}
+                  onChange={(e) => setGlimpseName(e.target.value)}
+                  placeholder="Name or @instagram (optional)"
+                  aria-label="Name or Instagram handle"
+                  style={{
+                    backgroundColor: privePalette.bg,
+                    borderColor: privePalette.border,
+                    color: privePalette.ink,
+                  }}
+                  className="min-h-[44px] border px-3.5 text-sm focus:outline-none sm:w-52"
+                />
+                <input
+                  type="email"
+                  suppressHydrationWarning
+                  value={glimpseEmail}
+                  onChange={(e) => setGlimpseEmail(e.target.value)}
+                  placeholder="you@domain.com"
+                  aria-label="Email for Privé community application"
+                  style={{
+                    backgroundColor: privePalette.bg,
+                    borderColor: privePalette.border,
+                    color: privePalette.ink,
+                  }}
+                  className="min-h-[44px] flex-1 border px-4 text-sm focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  suppressHydrationWarning
+                  disabled={glimpseSubmitting}
+                  style={{
+                    backgroundColor: privePalette.accent,
+                    color: privePalette.accentForeground,
+                  }}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 px-6 font-mono text-[10px] font-bold uppercase tracking-[0.18em]"
+                >
+                  <span>{glimpseSubmitting ? "SAVING..." : "APPLY TO PRIVÉ"}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {glimpseStatus || glimpseError ? (
+                <p
+                  style={{ color: glimpseError ? "#F87171" : privePalette.accent }}
+                  className="mt-2.5 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em]"
+                >
+                  {glimpseStatus ? <Check className="h-3.5 w-3.5" /> : null}
+                  <span>{glimpseError || glimpseStatus}</span>
+                </p>
+              ) : null}
+            </form>
+          </div>
+        </section>
+      );
+    }
+
     const memberEmail = showUser?.email || showPass?.email || "";
     const isQueuedOrSignedIn = Boolean(showUser || showPass);
 

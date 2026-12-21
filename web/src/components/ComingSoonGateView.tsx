@@ -5,6 +5,8 @@ import Link from "next/link";
 import {
   ArrowRight,
   Check,
+  Copy,
+  Gift,
   KeyRound,
   Pause,
   Play,
@@ -37,6 +39,15 @@ interface ComingSoonGateViewProps {
   gate: ComingSoonGate;
   pageKey: ManagedPageKey;
   onBypassGranted?: () => void;
+}
+
+function computeFoundingPassSerial(email: string): string {
+  const clean = email.trim().toLowerCase();
+  let hash = 5381;
+  for (let i = 0; i < clean.length; i += 1) {
+    hash = (hash * 31 + clean.charCodeAt(i)) >>> 0;
+  }
+  return `KX-${hash.toString(16).toUpperCase().padStart(4, "0").slice(0, 4)}`;
 }
 
 interface CountdownParts {
@@ -176,6 +187,7 @@ export function EmbeddedTrailerModal({
       }
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      const gsmLabel = config.coreStore?.gsmRangeLabel || "240–460 GSM";
       renderTrailerFrame(ctx, dims.width, dims.height, t, imagesRef.current, {
         brandName: config.brandName || "KNITX",
         accentColor,
@@ -183,8 +195,9 @@ export function EmbeddedTrailerModal({
         dropTitle: config.activeDropTitle || "MONSOON CONCRETE",
         dropSubtitle:
           config.heroSubtitle ||
-          "Exclusive numbered drops and heavyweight 400–460 GSM essentials.",
+          `Exclusive numbered drops and heavyweight ${gsmLabel} essentials.`,
         coreTitle: config.coreStore?.title || config.coreTitle || "KNITX CORE",
+        gsmRangeLabel: gsmLabel,
         cutId,
         backgroundStyle: "editorial_photo",
         corePalette: config.coreStore?.palette,
@@ -247,6 +260,7 @@ export function EmbeddedTrailerModal({
       const ctx = canvas?.getContext("2d");
       if (canvas && ctx) {
         const dims = getTrailerCanvasDimensions("16:9");
+        const gsmLabel = config.coreStore?.gsmRangeLabel || "240–460 GSM";
         renderTrailerFrame(ctx, dims.width, dims.height, nextVal, imagesRef.current, {
           brandName: config.brandName || "KNITX",
           accentColor,
@@ -254,8 +268,9 @@ export function EmbeddedTrailerModal({
           dropTitle: config.activeDropTitle || "MONSOON CONCRETE",
           dropSubtitle:
             config.heroSubtitle ||
-            "Exclusive numbered drops and heavyweight 400–460 GSM essentials.",
+            `Exclusive numbered drops and heavyweight ${gsmLabel} essentials.`,
           coreTitle: config.coreStore?.title || config.coreTitle || "KNITX CORE",
+          gsmRangeLabel: gsmLabel,
           cutId,
           backgroundStyle: "editorial_photo",
           corePalette: config.coreStore?.palette,
@@ -414,10 +429,19 @@ export default function ComingSoonGateView({
   const [mounted, setMounted] = useState(false);
   const [countdown, setCountdown] = useState<CountdownParts | null>(null);
   const [trailerOpen, setTrailerOpen] = useState(false);
+  const [offerModalOpen, setOfferModalOpen] = useState(false);
+  const [spotlight, setSpotlight] = useState<{
+    x: number;
+    y: number;
+    visible: boolean;
+  }>({ x: 50, y: 35, visible: false });
 
   const [email, setEmail] = useState("");
+  const [applicantName, setApplicantName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submittedMsg, setSubmittedMsg] = useState<string | null>(null);
+  const [foundingSerial, setFoundingSerial] = useState<string | null>(null);
+  const [refCopied, setRefCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [showPasscodeBox, setShowPasscodeBox] = useState(false);
@@ -428,6 +452,11 @@ export default function ComingSoonGateView({
   const isPriveMood = !isSiteWideGate && isPriveRouteKey(pageKey);
   const coreConfig = config.subBrands?.core;
   const priveConfig = config.subBrands?.prive;
+  const gsmRangeLabel =
+    config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM";
+  const showOfferWheelTrigger =
+    Boolean(gate.showOfferWidget || config.engagement?.gameEnabled) &&
+    config.engagement?.gameType !== "none";
 
   const isDated =
     gate.status === "coming_soon_dated" && isFutureLaunchDate(gate.launchDate);
@@ -465,15 +494,16 @@ export default function ComingSoonGateView({
   }, []);
 
   useEffect(() => {
-    if (!showPasscodeBox) return;
+    if (!showPasscodeBox && !offerModalOpen) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setShowPasscodeBox(false);
+        setOfferModalOpen(false);
       }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [showPasscodeBox]);
+  }, [showPasscodeBox, offerModalOpen]);
 
   useEffect(() => {
     if (!mounted || !isDated) {
@@ -508,6 +538,9 @@ export default function ComingSoonGateView({
       return;
     }
 
+    const effectiveSource = isPriveMood ? "prive_application" : sourceKey;
+    const effectivePageKey = isPriveMood ? "prive" : pageKey;
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/leads", {
@@ -515,8 +548,9 @@ export default function ComingSoonGateView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: trimmed,
-          source: sourceKey,
-          pageKey,
+          ...(applicantName.trim() ? { name: applicantName.trim() } : {}),
+          source: effectiveSource,
+          pageKey: effectivePageKey,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -527,17 +561,41 @@ export default function ComingSoonGateView({
       if (!res.ok || !data.ok) {
         setErrorMsg(data.error || "Unable to register your email right now.");
       } else {
+        setFoundingSerial(computeFoundingPassSerial(trimmed));
         setSubmittedMsg(
-          data.alreadyRegistered
-            ? "You are already on the priority notice list."
-            : "You are on the list. We will notify you first."
+          isPriveMood
+            ? data.alreadyRegistered
+              ? "Your Privé community application is already on file."
+              : "Privé community application received."
+            : data.alreadyRegistered
+              ? "Already on the Founding Notice list."
+              : "Founding Pass issued. We will notify you first."
         );
         setEmail("");
+        setApplicantName("");
       }
     } catch {
       setErrorMsg("Network error. Please try again.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleCopyReferral = async () => {
+    if (
+      !foundingSerial ||
+      typeof window === "undefined" ||
+      !navigator.clipboard
+    ) {
+      return;
+    }
+    try {
+      const refUrl = `${window.location.origin}/?ref=${encodeURIComponent(foundingSerial)}`;
+      await navigator.clipboard.writeText(refUrl);
+      setRefCopied(true);
+      window.setTimeout(() => setRefCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures
     }
   };
 
@@ -576,13 +634,26 @@ export default function ComingSoonGateView({
     <section
       id="kx-coming-soon-gate"
       data-page-key={pageKey}
+      onPointerMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          setSpotlight({
+            x: ((e.clientX - rect.left) / rect.width) * 100,
+            y: ((e.clientY - rect.top) / rect.height) * 100,
+            visible: true,
+          });
+        }
+      }}
+      onPointerLeave={() =>
+        setSpotlight((prev) => ({ ...prev, visible: false }))
+      }
       style={{
         backgroundColor: isPriveMood
           ? priveConfig?.palette?.bg || "#070709"
           : "#0A0A0A",
         color: inkColor,
       }}
-      className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip px-4 py-5 sm:px-8 lg:h-[100svh] lg:max-h-[100svh] lg:overflow-hidden lg:py-5 xl:py-7"
+      className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip px-4 py-5 transition-colors sm:px-8 lg:h-[100svh] lg:max-h-[100svh] lg:overflow-hidden lg:py-5 xl:py-7"
     >
       {/* Full-Bleed Atmospheric Photography + Scrim */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
@@ -597,6 +668,13 @@ export default function ComingSoonGateView({
             background: isPriveMood
               ? "linear-gradient(180deg, rgba(7,7,9,0.82) 0%, rgba(7,7,9,0.52) 45%, rgba(7,7,9,0.94) 100%)"
               : "linear-gradient(180deg, rgba(10,10,10,0.80) 0%, rgba(10,10,10,0.55) 45%, rgba(10,10,10,0.92) 100%)",
+          }}
+        />
+        <div
+          className="absolute inset-0 transition-opacity duration-500"
+          style={{
+            opacity: spotlight.visible ? 1 : 0.45,
+            background: `radial-gradient(520px circle at ${spotlight.x}% ${spotlight.y}%, rgba(201, 169, 110, 0.14), transparent 65%)`,
           }}
         />
       </div>
@@ -703,21 +781,40 @@ export default function ComingSoonGateView({
             ) : null}
 
             <div className="mt-5 flex w-full max-w-lg flex-col items-start gap-3">
-              {showTrailerButton ? (
-                <button
-                  type="button"
-                  suppressHydrationWarning
-                  onClick={() => setTrailerOpen(true)}
-                  style={{
-                    borderColor: accentColor,
-                    color: inkColor,
-                  }}
-                  className="inline-flex min-h-[42px] cursor-pointer items-center gap-2.5 border bg-black/60 px-6 font-mono text-[10px] font-bold uppercase tracking-[0.2em] backdrop-blur-md transition-colors hover:bg-white hover:text-[#070709]"
-                >
-                  <Play className="h-3.5 w-3.5 fill-current" />
-                  <span>WATCH CAMPAIGN FILM</span>
-                </button>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-2.5">
+                {showTrailerButton ? (
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() => setTrailerOpen(true)}
+                    style={{
+                      borderColor: accentColor,
+                      color: inkColor,
+                    }}
+                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2.5 border bg-black/60 px-5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] backdrop-blur-md transition-colors hover:bg-white hover:text-[#070709]"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    <span>WATCH CAMPAIGN FILM</span>
+                  </button>
+                ) : null}
+
+                {showOfferWheelTrigger ? (
+                  <button
+                    id="kx-gate-offer-trigger"
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() => setOfferModalOpen(true)}
+                    style={{
+                      borderColor: "#C9A96E",
+                      color: "#F5F0E8",
+                    }}
+                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 border bg-[#111114]/85 px-4 font-mono text-[10px] font-bold uppercase tracking-[0.18em] backdrop-blur-md transition-colors hover:bg-[#C9A96E] hover:text-[#070709]"
+                  >
+                    <Gift className="h-3.5 w-3.5 text-[#C9A96E]" />
+                    <span>SPIN LAUNCH WHEEL</span>
+                  </button>
+                ) : null}
+              </div>
 
               {gate.showEmailSignup ? (
                 <form
@@ -755,15 +852,36 @@ export default function ComingSoonGateView({
                   </div>
 
                   {submittedMsg || errorMsg ? (
-                    <p
-                      id="kx-gate-status"
-                      aria-live="polite"
-                      style={{ color: errorMsg ? accentColor : "#A7F3D0" }}
-                      className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em]"
-                    >
-                      {submittedMsg ? <Check className="h-3.5 w-3.5" /> : null}
-                      <span>{errorMsg || submittedMsg}</span>
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                      <p
+                        id="kx-gate-status"
+                        aria-live="polite"
+                        style={{ color: errorMsg ? accentColor : "#A7F3D0" }}
+                        className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em]"
+                      >
+                        {submittedMsg ? <Check className="h-3.5 w-3.5 shrink-0" /> : null}
+                        <span>{errorMsg || submittedMsg}</span>
+                      </p>
+
+                      {foundingSerial && !errorMsg ? (
+                        <div className="flex items-center gap-2">
+                          <span className="border border-[#C9A96E]/50 bg-[#070709] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#C9A96E]">
+                            PASS {foundingSerial}
+                          </span>
+                          <button
+                            type="button"
+                            suppressHydrationWarning
+                            onClick={() => void handleCopyReferral()}
+                            className="inline-flex cursor-pointer items-center gap-1 border border-white/25 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-white/90 hover:border-white"
+                          >
+                            <Copy className="h-2.5 w-2.5" />
+                            <span>
+                              {refCopied ? "COPIED" : `/?ref=${foundingSerial}`}
+                            </span>
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
                   ) : null}
                 </form>
               ) : null}
@@ -777,8 +895,8 @@ export default function ComingSoonGateView({
           >
             {/* 01 · KNITX CORE */}
             <article
-              style={{ borderColor: "rgba(255, 255, 255, 0.22)" }}
-              className="flex flex-col overflow-hidden border bg-black/60 backdrop-blur-md"
+              style={{ borderColor: "rgba(255, 255, 255, 0.2)" }}
+              className="flex flex-col overflow-hidden border bg-black/55 backdrop-blur-md transition-colors hover:border-white/35"
             >
               <div className="relative h-36 w-full shrink-0 overflow-hidden border-b border-white/15 bg-[#121214] sm:h-32 xl:h-44">
                 <img
@@ -809,7 +927,7 @@ export default function ComingSoonGateView({
                 <ul className="mt-3 space-y-1.5 border-t border-white/15 pt-2.5 font-mono text-[9px] uppercase tracking-[0.12em] text-white/85 xl:text-[10px]">
                   <li className="flex items-center gap-2">
                     <span className="h-1 w-1 shrink-0 bg-white" />
-                    <span>400–460 GSM Combed French Terry</span>
+                    <span>{gsmRangeLabel} Combed French Terry</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <span className="h-1 w-1 shrink-0 bg-white" />
@@ -831,7 +949,7 @@ export default function ComingSoonGateView({
                 backgroundColor: priveConfig?.palette?.bg || "#070709",
                 color: priveConfig?.palette?.ink || "#F5F0E8",
               }}
-              className="flex flex-col overflow-hidden border"
+              className="flex flex-col overflow-hidden border transition-colors hover:border-[#C9A96E]/60"
             >
               <div
                 style={{
@@ -980,21 +1098,40 @@ export default function ComingSoonGateView({
           ) : null}
 
           <div className="mt-6 flex w-full max-w-xl flex-col items-center gap-4">
-            {showTrailerButton ? (
-              <button
-                type="button"
-                suppressHydrationWarning
-                onClick={() => setTrailerOpen(true)}
-                style={{
-                  borderColor: accentColor,
-                  color: inkColor,
-                }}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 border bg-black/55 px-7 font-mono text-[11px] font-bold uppercase tracking-[0.2em] backdrop-blur-md transition-colors hover:bg-white hover:text-[#070709]"
-              >
-                <Play className="h-3.5 w-3.5 fill-current" />
-                <span>WATCH FILM</span>
-              </button>
-            ) : null}
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {showTrailerButton ? (
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() => setTrailerOpen(true)}
+                  style={{
+                    borderColor: accentColor,
+                    color: inkColor,
+                  }}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 border bg-black/55 px-6 font-mono text-[11px] font-bold uppercase tracking-[0.2em] backdrop-blur-md transition-colors hover:bg-white hover:text-[#070709]"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  <span>WATCH FILM</span>
+                </button>
+              ) : null}
+
+              {showOfferWheelTrigger ? (
+                <button
+                  id="kx-gate-offer-trigger"
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() => setOfferModalOpen(true)}
+                  style={{
+                    borderColor: "#C9A96E",
+                    color: "#F5F0E8",
+                  }}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 border bg-[#111114]/85 px-5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] backdrop-blur-md transition-colors hover:bg-[#C9A96E] hover:text-[#070709]"
+                >
+                  <Gift className="h-3.5 w-3.5 text-[#C9A96E]" />
+                  <span>SPIN LAUNCH WHEEL</span>
+                </button>
+              ) : null}
+            </div>
 
             {gate.showEmailSignup ? (
               <form
@@ -1004,7 +1141,26 @@ export default function ComingSoonGateView({
                 className="w-full space-y-2 border bg-black/50 p-3.5 backdrop-blur-md"
                 noValidate
               >
-                <div className="flex flex-col gap-2.5 sm:flex-row">
+                {isPriveMood ? (
+                  <p
+                    style={{ color: accentColor }}
+                    className="text-left font-mono text-[9px] font-bold uppercase tracking-[0.2em]"
+                  >
+                    APPLY FOR KNITX PRIVÉ COMMUNITY
+                  </p>
+                ) : null}
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  {isPriveMood ? (
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={applicantName}
+                      onChange={(e) => setApplicantName(e.target.value)}
+                      placeholder="Name or @instagram"
+                      aria-label="Name or Instagram handle"
+                      className="min-h-[44px] border border-white/20 bg-black/60 px-3.5 font-sans text-sm text-white placeholder:text-white/45 focus:border-white focus:outline-none sm:w-44"
+                    />
+                  ) : null}
                   <input
                     id="kx-gate-email-input"
                     type="email"
@@ -1026,29 +1182,46 @@ export default function ComingSoonGateView({
                     }}
                     className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 px-6 font-mono text-[11px] font-bold uppercase tracking-[0.18em] transition-opacity hover:opacity-90 disabled:opacity-60"
                   >
-                    <span>{submitting ? "SAVING..." : "NOTIFY ME"}</span>
+                    <span>
+                      {submitting
+                        ? "SAVING..."
+                        : isPriveMood
+                          ? "APPLY"
+                          : "NOTIFY ME"}
+                    </span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
 
                 {submittedMsg || errorMsg ? (
-                  <p
-                    id="kx-gate-status"
-                    aria-live="polite"
-                    style={{ color: errorMsg ? accentColor : "#A7F3D0" }}
-                    className="inline-flex items-center justify-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em]"
-                  >
-                    {submittedMsg ? <Check className="h-3.5 w-3.5" /> : null}
-                    <span>{errorMsg || submittedMsg}</span>
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <p
+                      id="kx-gate-status"
+                      aria-live="polite"
+                      style={{ color: errorMsg ? accentColor : "#A7F3D0" }}
+                      className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em]"
+                    >
+                      {submittedMsg ? <Check className="h-3.5 w-3.5 shrink-0" /> : null}
+                      <span>{errorMsg || submittedMsg}</span>
+                    </p>
+                    {foundingSerial && !errorMsg ? (
+                      <button
+                        type="button"
+                        suppressHydrationWarning
+                        onClick={() => void handleCopyReferral()}
+                        className="inline-flex cursor-pointer items-center gap-1 border border-white/25 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-white/90 hover:border-white"
+                      >
+                        <Copy className="h-2.5 w-2.5" />
+                        <span>
+                          {refCopied
+                            ? "REF COPIED"
+                            : `PASS ${foundingSerial}`}
+                        </span>
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
               </form>
-            ) : null}
-
-            {gate.showOfferWidget && config.engagement.gameEnabled ? (
-              <div className="w-full text-left">
-                <OfferGameWidget pageKey={pageKey} source={sourceKey} />
-              </div>
             ) : null}
           </div>
         </div>
@@ -1059,7 +1232,7 @@ export default function ComingSoonGateView({
         {isSiteWideGate ? (
           <div className="grid grid-cols-1 gap-px border border-white/20 bg-white/20 sm:grid-cols-3">
             {[
-              "400–460 GSM COMBED INDIAN TERRY",
+              `${gsmRangeLabel.toUpperCase()} COMBED INDIAN TERRY`,
               "0% DEADSTOCK · CUT TO ORDER",
               "TWO HOUSES · ONE ATELIER",
             ].map((item) => (
@@ -1074,10 +1247,49 @@ export default function ComingSoonGateView({
         ) : (
           <div className="flex items-center justify-between border-t border-white/15 pt-2.5 font-mono text-[9px] uppercase tracking-[0.2em] text-white/50">
             <span>{displayBrandWordmark}</span>
-            <span>400–460 GSM · CUT TO ORDER</span>
+            <span>{gsmRangeLabel.toUpperCase()} · CUT TO ORDER</span>
           </div>
         )}
       </div>
+
+      {/* Floating Spin Launch Wheel / Offer Modal Overlay (never alters viewport height) */}
+      {offerModalOpen && showOfferWheelTrigger ? (
+        <div
+          id="kx-gate-offer-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Spin launch wheel"
+          onClick={() => setOfferModalOpen(false)}
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg border border-[#C9A96E]/35 bg-[#070709] shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-[#C9A96E]/25 bg-[#111114] px-4 py-2.5">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#C9A96E]">
+                KNITX LAUNCH OFFER
+              </span>
+              <button
+                type="button"
+                suppressHydrationWarning
+                aria-label="Close launch wheel"
+                onClick={() => setOfferModalOpen(false)}
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center border border-white/25 bg-black/80 text-white/80 hover:border-white hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <OfferGameWidget
+              pageKey={pageKey}
+              source={sourceKey}
+              darkSurface
+              forceMount
+              className="border-0"
+            />
+          </div>
+        </div>
+      ) : null}
 
       {/* Floating Early Access Passcode Modal Overlay (never increases viewport height) */}
       {showPasscodeBox && gate.allowWaitlistAccessCode ? (

@@ -49,6 +49,8 @@ const CORE_CATEGORIES = [
   "Sweatshirt",
   "Jogger",
   "Tee",
+  "Cap",
+  "Sock",
   "Zip",
   "Crewneck",
   "Trouser",
@@ -243,6 +245,8 @@ export default function CoreCatalogTab({
       defaultSwatchId: swatches[0]?.id || "washed-obsidian",
       swatches,
       inStock: true,
+      season: "winter",
+      orderMode: "inherit",
     };
 
     commitGarments([...garments, newGarment]);
@@ -399,7 +403,7 @@ export default function CoreCatalogTab({
   return (
     <div id="kx-admin-core-tab" className="space-y-6">
       {/* 1. Core Store Policy */}
-      <section className="space-y-5 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
+      <section className="space-y-5 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-4">
           <div className="flex items-center gap-2.5">
             <Shirt className="h-4 w-4 text-[#000000]" />
@@ -496,10 +500,122 @@ export default function CoreCatalogTab({
             />
           </div>
         </div>
+
+        {/* Global Fabric GSM Range + Core Order Mode (Pre-Order vs In-Stock) */}
+        <div className="grid grid-cols-1 gap-4 border-t border-[#E5E5E7] pt-4 md:grid-cols-3">
+          <div>
+            <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              GLOBAL FABRIC &amp; GSM RANGE
+            </label>
+            <input
+              id="kx-admin-global-gsm-input"
+              type="text"
+              suppressHydrationWarning
+              value={coreStore.gsmRangeLabel || ""}
+              onChange={(e) =>
+                updateCoreStore({ gsmRangeLabel: e.target.value })
+              }
+              placeholder="240–460 GSM"
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#FFFFFF] px-3 font-mono text-[12px] font-bold"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              CORE ORDER MODE
+            </label>
+            <select
+              suppressHydrationWarning
+              value={coreStore.orderMode || "in_stock"}
+              onChange={(e) =>
+                updateCoreStore({
+                  orderMode: e.target.value as CoreStoreConfig["orderMode"],
+                })
+              }
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#FFFFFF] px-3 font-mono text-[11px] uppercase"
+            >
+              <option value="in_stock">In-Stock (Immediate Dispatch)</option>
+              <option value="preorder">Pre-Order (Founding Batch)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              PRE-ORDER BADGE TEXT
+            </label>
+            <input
+              type="text"
+              suppressHydrationWarning
+              value={coreStore.preorderBadgeText || ""}
+              onChange={(e) =>
+                updateCoreStore({ preorderBadgeText: e.target.value })
+              }
+              placeholder="PRE-ORDER · FOUNDING BATCH"
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#FFFFFF] px-3 font-mono text-[11px] uppercase"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div>
+            <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              PRE-ORDER SHIP DATE
+            </label>
+            <input
+              type="text"
+              suppressHydrationWarning
+              value={coreStore.preorderShipDate || ""}
+              onChange={(e) =>
+                updateCoreStore({ preorderShipDate: e.target.value })
+              }
+              placeholder="e.g. Jan 18, 2027"
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#FFFFFF] px-3 font-mono text-[12px]"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              BATCH CAP (UNITS)
+            </label>
+            <input
+              type="number"
+              suppressHydrationWarning
+              min={1}
+              value={coreStore.preorderBatchCap ?? 100}
+              onChange={(e) =>
+                updateCoreStore({
+                  preorderBatchCap: Math.max(1, Number(e.target.value) || 1),
+                })
+              }
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#FFFFFF] px-3 font-mono text-[12px] tabular-nums"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              CLAIMED PRE-ORDERS
+            </label>
+            <input
+              type="number"
+              suppressHydrationWarning
+              min={0}
+              value={coreStore.preorderClaimedCount ?? 0}
+              onChange={(e) =>
+                updateCoreStore({
+                  preorderClaimedCount: Math.max(
+                    0,
+                    Number(e.target.value) || 0
+                  ),
+                })
+              }
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#FFFFFF] px-3 font-mono text-[12px] tabular-nums"
+            />
+          </div>
+        </div>
       </section>
 
       {/* 2. Set Builder & Complete-the-Set Bundle Card */}
-      <section className="space-y-4 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
+      <section className="space-y-4 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-4">
           <div className="flex items-center gap-2.5">
             <Sparkles className="h-4 w-4 text-[#000000]" />
@@ -621,7 +737,7 @@ export default function CoreCatalogTab({
       </section>
 
       {/* 3. Dynamic Color Palette Editor + Reorder + Sync */}
-      <section className="space-y-4 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
+      <section className="space-y-4 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-4">
           <div className="flex items-center gap-2.5">
             <Palette className="h-4 w-4 text-[#000000]" />
@@ -791,7 +907,7 @@ export default function CoreCatalogTab({
       {/* 4. Core Products & Per-Color Image Manager */}
       <section
         id="kx-admin-core-products"
-        className="space-y-4 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6"
+        className="space-y-4 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-4">
           <div className="flex items-center gap-2.5">
@@ -1052,6 +1168,47 @@ export default function CoreCatalogTab({
                         >
                           {garment.inStock ? "IN STOCK" : "OUT OF STOCK"}
                         </button>
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+                          SEASON COLLECTION
+                        </label>
+                        <select
+                          suppressHydrationWarning
+                          value={garment.season || "winter"}
+                          onChange={(e) =>
+                            handleUpdateGarment(garment._id, {
+                              season: e.target.value as CoreGarment["season"],
+                            })
+                          }
+                          className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-mono text-[11px] uppercase"
+                        >
+                          <option value="summer">Summer (Light)</option>
+                          <option value="winter">Winter (Heavyweight)</option>
+                          <option value="forever">Forever (All-Season)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+                          GARMENT ORDER MODE
+                        </label>
+                        <select
+                          suppressHydrationWarning
+                          value={garment.orderMode || "inherit"}
+                          onChange={(e) =>
+                            handleUpdateGarment(garment._id, {
+                              orderMode: e.target.value as CoreGarment["orderMode"],
+                            })
+                          }
+                          className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-mono text-[11px] uppercase"
+                        >
+                          <option value="inherit">Inherit Global Core</option>
+                          <option value="preorder">Pre-Order</option>
+                          <option value="in_stock">In-Stock</option>
+                          <option value="sold_out">Sold Out / Allocated</option>
+                        </select>
                       </div>
                     </div>
 
@@ -1314,7 +1471,7 @@ export default function CoreCatalogTab({
       </section>
 
       {/* 5. Core Hero Collection Cards */}
-      <section className="space-y-4 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
+      <section className="space-y-4 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-4">
           <div className="flex items-center gap-2.5">
             <Layers className="h-4 w-4 text-[#000000]" />

@@ -97,6 +97,9 @@ export default function FlagshipHomeClient({
   const [email, setEmail] = useState("");
   const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
   const [waitlistError, setWaitlistError] = useState<string | null>(null);
+  const [spotlightSwatches, setSpotlightSwatches] = useState<
+    Record<string, string>
+  >({});
 
   const dropsGate = config.siteAccess?.pages?.drops;
   const effectiveLaunchDate = useMemo(() => {
@@ -187,10 +190,12 @@ export default function FlagshipHomeClient({
       ? config.heroSubtitle.trim()
       : "Heavyweight Indian hoodies, sweatshirts, and joggers alongside strictly limited editions.";
 
+  const gsmRangeLabel =
+    config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM";
   const coreSubtitleText =
     config.coreStore?.subtitle?.trim() ||
     config.coreSubtitle?.trim() ||
-    "400–460 GSM hoodies, sweatshirts, and joggers in curated mineral tones.";
+    `${gsmRangeLabel} hoodies, sweatshirts, and joggers in curated mineral tones.`;
 
   const spotlightGarments = useMemo<CoreGarment[]>(() => {
     const custom = config.coreStore?.garments;
@@ -291,7 +296,7 @@ export default function FlagshipHomeClient({
               <span>{heroEyebrow}</span>
             </div>
 
-            <h1 className="mt-3 font-poster text-5xl leading-[0.88] tracking-[0.01em] text-white uppercase sm:text-7xl lg:text-8xl">
+            <h1 className="mt-3 font-syne text-4xl leading-[0.94] font-extrabold tracking-[-0.03em] text-white uppercase sm:text-6xl lg:text-7xl">
               {section.customTitle?.trim() || heroTitle}
             </h1>
 
@@ -299,12 +304,12 @@ export default function FlagshipHomeClient({
               {section.customSubtitle?.trim() || heroSubtitle}
             </p>
 
-            {/* Exact 3-CTA Row */}
-            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+            {/* Calm Editorial 3-CTA Row */}
+            <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               {coreEnabled ? (
                 <Link
                   href="/core"
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 bg-[#FFFFFF] px-6 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0A0A0A] transition-opacity hover:opacity-90"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 bg-[#FFFFFF] px-6 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#0A0A0A] transition-opacity hover:opacity-90"
                 >
                   <span>EXPLORE CORE</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -313,22 +318,27 @@ export default function FlagshipHomeClient({
               {priveEnabled ? (
                 <Link
                   href={section.customCtaHref?.trim() || "/prive"}
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 border border-white/40 bg-black/35 px-6 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-sm transition-colors hover:border-white hover:bg-black/60"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 border border-white/35 bg-black/30 px-6 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-sm transition-colors hover:border-white hover:bg-black/55"
                 >
                   <span>
                     {section.customCtaLabel?.trim() ||
-                      (dropsIsLive ? "ENTER PRIVÉ" : "KNITX PRIVÉ · SOON")}
+                      (dropsIsLive ? "ENTER KNITX PRIVÉ" : "KNITX PRIVÉ")}
                   </span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               ) : null}
               <Link
                 href="/trailer"
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 border border-white/30 bg-black/25 px-5 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-sm transition-colors hover:border-white hover:bg-black/55"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 px-4 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white/85 transition-colors hover:text-white"
               >
                 <Play className="h-3 w-3 fill-current" />
                 <span>WATCH FILM</span>
               </Link>
+            </div>
+
+            <div className="mt-8 hidden items-center gap-3 font-mono text-[9px] uppercase tracking-[0.22em] text-white/55 sm:inline-flex">
+              <span className="h-px w-8 bg-white/40" />
+              <span>SCROLL TO EXPLORE</span>
             </div>
           </div>
 
@@ -563,7 +573,7 @@ export default function FlagshipHomeClient({
                   className="h-1.5 w-1.5 shrink-0"
                 />
                 <span style={{ color: resolvedPalette.muted }}>
-                  KNITX CORE · 400–460 GSM
+                  KNITX CORE · {gsmRangeLabel}
                 </span>
               </div>
 
@@ -810,7 +820,7 @@ export default function FlagshipHomeClient({
         borderColor: resolvedPalette.border,
         color: resolvedPalette.ink,
       }}
-      className="overflow-x-clip border-t py-14 sm:py-20"
+      className="overflow-x-clip border-t py-16 sm:py-24"
     >
       <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
@@ -1279,7 +1289,7 @@ export default function FlagshipHomeClient({
           borderColor: resolvedPalette.border,
           color: resolvedPalette.ink,
         }}
-        className="overflow-x-clip border-t py-14 sm:py-20"
+        className="overflow-x-clip border-t py-16 sm:py-24"
       >
         <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -1390,7 +1400,7 @@ export default function FlagshipHomeClient({
         />
         <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] sm:text-[11px]">
           {section.customTitle?.trim() ||
-            "CRAFTED IN INDIA · 400–460 GSM HEAVYWEIGHT · ZERO DEADSTOCK · CURATED COLORWAYS · NUMBERED EDITIONS"}
+            `CRAFTED IN INDIA · ${gsmRangeLabel} HEAVYWEIGHT · ZERO DEADSTOCK · CURATED COLORWAYS · NUMBERED EDITIONS`}
         </p>
       </div>
     </section>
@@ -1451,7 +1461,7 @@ export default function FlagshipHomeClient({
       {
         num: "02",
         title: "MATCHED DYE-LOT CORE",
-        body: "400–460 GSM hoodies, sweatshirts, and joggers enzyme-dyed across curated mineral tones.",
+        body: `${gsmRangeLabel} hoodies, sweatshirts, and joggers enzyme-dyed across curated mineral tones.`,
         ctaLabel: "EXPLORE CORE",
         href: "/core",
       },
@@ -1633,19 +1643,19 @@ export default function FlagshipHomeClient({
           borderColor: resolvedPalette.border,
           color: resolvedPalette.ink,
         }}
-        className="overflow-x-clip border-t py-14 sm:py-20"
+        className="overflow-x-clip border-t py-16 sm:py-24"
       >
         <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
-          <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
               <span
                 style={{ color: resolvedPalette.muted }}
-                className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
+                className="font-mono text-[10px] font-medium uppercase tracking-[0.22em]"
               >
-                CORE BEST-SELLERS · 400–460 GSM
+                CORE WARDROBE · {gsmRangeLabel}
               </span>
-              <h2 className="kx-display mt-2 font-syne text-3xl font-extrabold uppercase sm:text-5xl">
-                {section.customTitle?.trim() || "CORE SILHOUETTE SPOTLIGHT"}
+              <h2 className="kx-display mt-2 font-syne text-3xl font-extrabold uppercase tracking-[-0.02em] sm:text-5xl">
+                {section.customTitle?.trim() || "CORE WARDROBE LOOKBOOK"}
               </h2>
               {section.customSubtitle?.trim() ? (
                 <p
@@ -1663,68 +1673,99 @@ export default function FlagshipHomeClient({
                 borderColor: resolvedPalette.border,
                 color: resolvedPalette.ink,
               }}
-              className="inline-flex min-h-[42px] items-center gap-2 self-start border px-5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] hover:opacity-75 md:self-auto"
+              className="inline-flex min-h-[42px] items-center gap-2 self-start border px-5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] transition-opacity hover:opacity-70 md:self-auto"
             >
               <span>{section.customCtaLabel?.trim() || "SHOP ALL CORE"}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+          <div className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
             {featured.map((garment) => {
+              const selectedSwatchId =
+                spotlightSwatches[garment._id] || garment.defaultSwatchId;
               const swatch =
-                garment.swatches.find(
-                  (s) => s.id === garment.defaultSwatchId
-                ) || garment.swatches[0];
+                garment.swatches.find((s) => s.id === selectedSwatchId) ||
+                garment.swatches[0];
               if (!swatch) return null;
+              const href = `/core/${garment._id}?color=${swatch.id}`;
               return (
-                <Link
-                  key={garment._id}
-                  href={`/core/${garment._id}?color=${swatch.id}`}
-                  style={{
-                    backgroundColor: resolvedPalette.surface,
-                    borderColor: resolvedPalette.border,
-                  }}
-                  className="kx-card group block overflow-hidden border transition-opacity hover:opacity-95"
-                >
-                  <div className="relative aspect-[3/4] overflow-hidden bg-black/5">
+                <article key={garment._id} className="group flex flex-col">
+                  <Link
+                    href={href}
+                    className="relative block aspect-[3/4] w-full overflow-hidden bg-[#F4F3F0]"
+                  >
                     <img
                       src={swatch.imageUrl}
-                      alt={garment.title}
+                      alt={`${garment.title} — ${swatch.name}`}
                       className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
                     />
-                  </div>
-                  <div className="p-4">
-                    <div
-                      style={{ color: resolvedPalette.muted }}
-                      className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em]"
-                    >
-                      <span>{garment.serialCode}</span>
-                      <span>{garment.gsmWeight}</span>
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/60 via-black/15 to-transparent px-3.5 pt-8 pb-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                      <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-white">
+                        {swatch.name}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-white">
+                        <span>VIEW</span>
+                        <ArrowRight className="h-2.5 w-2.5" />
+                      </span>
                     </div>
-                    <h3 className="mt-1.5 truncate font-syne text-sm font-extrabold uppercase">
-                      {garment.title}
-                    </h3>
-                    <div className="mt-2.5 flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-bold tabular-nums">
+                  </Link>
+
+                  <div className="mt-3.5 flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        {garment.swatches.slice(0, 6).map((sw) => {
+                          const isSelected = sw.id === swatch.id;
+                          return (
+                            <button
+                              key={sw.id}
+                              type="button"
+                              suppressHydrationWarning
+                              aria-label={`Preview ${sw.name} for ${garment.title}`}
+                              aria-pressed={isSelected}
+                              title={sw.name}
+                              onClick={() =>
+                                setSpotlightSwatches((prev) => ({
+                                  ...prev,
+                                  [garment._id]: sw.id,
+                                }))
+                              }
+                              style={{
+                                backgroundColor: sw.hex,
+                                borderColor:
+                                  sw.borderHex || "rgba(0,0,0,0.22)",
+                              }}
+                              className={cn(
+                                "h-3.5 w-3.5 cursor-pointer rounded-full border transition-transform hover:scale-110",
+                                isSelected
+                                  ? "ring-1 ring-[#0A0A0A] ring-offset-2"
+                                  : "opacity-80 hover:opacity-100"
+                              )}
+                            />
+                          );
+                        })}
+                      </div>
+                      <span
+                        style={{ color: resolvedPalette.muted }}
+                        className="font-mono text-[9px] uppercase tracking-[0.14em]"
+                      >
+                        {garment.gsmWeight}
+                      </span>
+                    </div>
+
+                    <Link
+                      href={href}
+                      className="flex items-baseline justify-between gap-3 pt-0.5"
+                    >
+                      <h3 className="truncate font-sans text-[13px] font-semibold tracking-[0.01em] uppercase group-hover:underline group-hover:underline-offset-4">
+                        {garment.title}
+                      </h3>
+                      <span className="shrink-0 font-mono text-[12px] font-medium tabular-nums">
                         {formatInr(garment.priceInr)}
                       </span>
-                      <div className="flex items-center gap-1">
-                        {garment.swatches.slice(0, 5).map((sw) => (
-                          <span
-                            key={sw.id}
-                            title={sw.name}
-                            style={{
-                              backgroundColor: sw.hex,
-                              borderColor: sw.borderHex || "rgba(0,0,0,0.2)",
-                            }}
-                            className="h-2.5 w-2.5 rounded-full border"
-                          />
-                        ))}
-                      </div>
-                    </div>
+                    </Link>
                   </div>
-                </Link>
+                </article>
               );
             })}
           </div>
@@ -1749,7 +1790,7 @@ export default function FlagshipHomeClient({
           borderColor: resolvedPalette.border,
           color: resolvedPalette.ink,
         }}
-        className="overflow-x-clip border-t py-14 sm:py-20"
+        className="overflow-x-clip border-t py-16 sm:py-24"
       >
         <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
           <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -1834,121 +1875,95 @@ export default function FlagshipHomeClient({
     );
   };
 
-  const renderSplitCampaignFeatureSection = (section: HomeSectionItem) => (
-    <section
-      key={section.id}
-      style={{
-        backgroundColor: resolvedPalette.bg,
-        borderColor: resolvedPalette.border,
-        color: resolvedPalette.ink,
-      }}
-      className="overflow-x-clip border-t py-14 sm:py-20"
-    >
-      <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
-        <div
-          style={{
-            backgroundColor: resolvedPalette.surface,
-            borderColor: resolvedPalette.border,
-          }}
-          className="kx-card grid grid-cols-1 overflow-hidden border lg:grid-cols-12"
-        >
-          <div className="relative min-h-[300px] overflow-hidden bg-black/5 lg:col-span-6 lg:min-h-[460px]">
+  const renderSplitCampaignFeatureSection = (section: HomeSectionItem) => {
+    const priveOpen =
+      dropsIsLive || config.subBrands?.prive?.glimpseMode === "handmade_glimpses";
+    return (
+      <section
+        key={section.id}
+        style={{
+          backgroundColor: resolvedPalette.bg,
+          borderColor: resolvedPalette.border,
+          color: resolvedPalette.ink,
+        }}
+        className="overflow-x-clip border-t"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-2">
+          {/* 01 · KNITX CORE (Sunlit Permanent Wardrobe) */}
+          <div className="group relative flex min-h-[520px] flex-col justify-end overflow-hidden bg-[#F4F3F0] sm:min-h-[600px]">
             <img
               src={FLAGSHIP_MEDIA.coreCampaignDuo}
-              alt={section.customTitle?.trim() || "KNITX Studio Feature"}
-              className="h-full w-full object-cover object-center"
+              alt="KNITX Core heavyweight studio silhouettes"
+              className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
             />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+            <div className="relative z-10 flex flex-col items-start p-7 text-white sm:p-12">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-white/80">
+                01 · PERMANENT ESSENTIALS · {gsmRangeLabel}
+              </span>
+              <h2 className="mt-2 font-syne text-3xl leading-[0.95] font-extrabold uppercase tracking-[-0.02em] sm:text-5xl">
+                {config.subBrands?.core?.name || "KNITX CORE"}
+              </h2>
+              <p className="mt-2.5 max-w-md text-sm leading-relaxed text-white/80">
+                {config.subBrands?.core?.tagline ||
+                  section.customSubtitle?.trim() ||
+                  `Milled in ${gsmRangeLabel} combed French terry, garment-dyed in curated tones for everyday rotation.`}
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <Link
+                  href="/core"
+                  className="inline-flex min-h-[42px] items-center gap-2 bg-white px-5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#0A0A0A] transition-opacity hover:opacity-90"
+                >
+                  <span>EXPLORE CORE</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-col justify-between gap-6 p-6 sm:p-10 lg:col-span-6 lg:p-12">
-            <div>
-              <span
-                style={{ color: resolvedPalette.muted }}
-                className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
-              >
-                EDITORIAL CAMPAIGN FEATURE
-              </span>
-              <h2 className="kx-display mt-2.5 font-syne text-3xl leading-[0.95] font-extrabold uppercase sm:text-5xl">
-                {section.customTitle?.trim() ||
-                  "ARCHITECTURAL WEIGHT FOR EVERYDAY ROTATION"}
-              </h2>
-              <p
-                style={{ color: resolvedPalette.muted }}
-                className="mt-4 max-w-lg text-sm leading-relaxed sm:text-base"
-              >
-                {section.customSubtitle?.trim() ||
-                  "Milled in heavyweight 400–460 GSM combed French terry, garment-dyed in small batches, and finished with subtle woven branding."}
-              </p>
-
-              <div
-                style={{ borderColor: resolvedPalette.border }}
-                className="mt-6 grid grid-cols-3 gap-3 border-t pt-4 font-mono text-[9px] uppercase tracking-[0.14em]"
-              >
-                <div>
-                  <span
-                    style={{ color: resolvedPalette.muted }}
-                    className="block"
+          {/* 02 · KNITX PRIVÉ (Obsidian & Champagne-Gold Drops & Community) */}
+          {priveEnabled ? (
+            <div className="group relative flex min-h-[520px] flex-col justify-end overflow-hidden border-t border-white/15 bg-[#070709] sm:min-h-[600px] lg:border-t-0 lg:border-l">
+              <img
+                src={FLAGSHIP_MEDIA.dropsShadowRunway}
+                alt="KNITX Privé numbered handmade releases"
+                className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070709]/92 via-[#070709]/30 to-[#070709]/25" />
+              <div className="relative z-10 flex flex-col items-start p-7 text-[#F5F0E8] sm:p-12">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C9A96E]">
+                  02 · EXCLUSIVE DROPS &amp; SALON
+                </span>
+                <h2 className="mt-2 font-editorial text-4xl leading-[0.94] font-normal italic tracking-[-0.01em] text-[#F5F0E8] sm:text-6xl">
+                  {config.subBrands?.prive?.name || "KNITX PRIVÉ"}
+                </h2>
+                <p className="mt-2.5 max-w-md text-sm leading-relaxed text-[#9D9589]">
+                  {config.subBrands?.prive?.tagline ||
+                    "Numbered handmade drops, 1-of-1 archive pieces, and exclusive community releases."}
+                </p>
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/prive"
+                    className="inline-flex min-h-[42px] items-center gap-2 border border-[#C9A96E] bg-[#C9A96E] px-5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#070709] transition-opacity hover:opacity-90"
                   >
-                    WEIGHT
-                  </span>
-                  <span className="mt-0.5 block font-bold">400–460 GSM</span>
-                </div>
-                <div>
-                  <span
-                    style={{ color: resolvedPalette.muted }}
-                    className="block"
-                  >
-                    PALETTE
-                  </span>
-                  <span className="mt-0.5 block font-bold">
-                    {activePalette.length} COLORWAYS
-                  </span>
-                </div>
-                <div>
-                  <span
-                    style={{ color: resolvedPalette.muted }}
-                    className="block"
-                  >
-                    ATELIER
-                  </span>
-                  <span className="mt-0.5 block font-bold">MADE IN INDIA</span>
+                    <span>
+                      {priveOpen ? "ENTER PRIVÉ" : "APPLY FOR PRIVÉ"}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
                 </div>
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href={section.customCtaHref?.trim() || "/core"}
-                style={{
-                  backgroundColor: resolvedPalette.ink,
-                  color: resolvedPalette.bg,
-                }}
-                className="inline-flex min-h-[44px] items-center gap-2 px-6 font-mono text-[10px] font-bold uppercase tracking-[0.18em] transition-opacity hover:opacity-90"
-              >
-                <span>{section.customCtaLabel?.trim() || "EXPLORE CORE"}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                href="/atelier"
-                style={{
-                  borderColor: resolvedPalette.border,
-                  color: resolvedPalette.ink,
-                }}
-                className="inline-flex min-h-[44px] items-center border px-5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] hover:opacity-75"
-              >
-                READ FABRIC SPEC
-              </Link>
-            </div>
-          </div>
+          ) : null}
         </div>
-      </div>
-    </section>
-  );
+      </section>
+    );
+  };
 
   const renderSocialProofPressSection = (section: HomeSectionItem) => {
     const metrics = [
       {
-        value: "400–460 GSM",
+        value: gsmRangeLabel,
         label: "COMBED FRENCH TERRY",
         detail: "Custom-milled diagonal loopback fleece",
       },

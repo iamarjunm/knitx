@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeftRight, ArrowRight } from "lucide-react";
+import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import type { HomeSectionItem, ThemePalette } from "@/lib/storefront-config";
 
 interface CraftSplitComparatorSectionProps {
@@ -35,7 +36,7 @@ const MODE_SPECS: Record<ComparatorMode, ModeSpec> = {
     leftTitle: "EXPERIMENTAL & 1-OF-1",
     rightImage: "/images/v13-core-jogger-set.jpg",
     rightBadge: "KNITX CORE",
-    rightTitle: "PERMANENT 400–460 GSM",
+    rightTitle: "PERMANENT CORE WEIGHT",
     leftNote: "Numbered experimental outerwear · Zero restocks",
     rightNote: "Heavyweight combed terry hoodies, crews & joggers",
   },
@@ -60,12 +61,19 @@ export default function CraftSplitComparatorSection({
   resolvedPalette,
   accentColor,
 }: CraftSplitComparatorSectionProps) {
+  const { config } = useStorefrontConfig();
+  const gsmRangeLabel =
+    config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM";
   const [mode, setMode] = useState<ComparatorMode>("drops_vs_core");
   const [split, setSplit] = useState<number>(50);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
 
-  const activeSpec = MODE_SPECS[mode];
+  const rawSpec = MODE_SPECS[mode];
+  const activeSpec =
+    mode === "drops_vs_core"
+      ? { ...rawSpec, rightTitle: `PERMANENT ${gsmRangeLabel}` }
+      : rawSpec;
 
   const updateSplitFromClientX = (clientX: number) => {
     const el = stageRef.current;
@@ -136,7 +144,7 @@ export default function CraftSplitComparatorSection({
               className="mt-2 max-w-xl text-sm leading-relaxed"
             >
               {section.customSubtitle?.trim() ||
-                "Drag the divider or use presets to compare KNITX limited capsules against permanent 400–460 GSM Core essentials."}
+                `Drag the divider or use presets to compare KNITX limited capsules against permanent ${gsmRangeLabel} Core essentials.`}
             </p>
           </div>
 

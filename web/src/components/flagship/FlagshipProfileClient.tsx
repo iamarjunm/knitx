@@ -734,7 +734,7 @@ export default function FlagshipProfileClient({
                   <div className="flex items-center justify-between gap-4 py-3">
                     <dt className="text-[#666666]">SPECIFICATION</dt>
                     <dd className="font-semibold text-[#000000]">
-                      400–460 GSM · {activeColorCount} MINERAL TONES
+                      {config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM"} · {activeColorCount} MINERAL TONES
                     </dd>
                   </div>
                 </dl>

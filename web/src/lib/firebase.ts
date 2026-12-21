@@ -49,8 +49,18 @@ export function getFirebaseAuth(): Auth | null {
   return authInstance;
 }
 
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: "select_account" });
+let googleProviderInstance: GoogleAuthProvider | null = null;
+
+export function getGoogleProvider(): GoogleAuthProvider | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  if (!googleProviderInstance) {
+    googleProviderInstance = new GoogleAuthProvider();
+    googleProviderInstance.setCustomParameters({ prompt: "select_account" });
+  }
+  return googleProviderInstance;
+}
 
 export {
   createUserWithEmailAndPassword,

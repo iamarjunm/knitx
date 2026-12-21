@@ -263,8 +263,37 @@ export interface PriveSubBrandConfig {
   tagline: string;
   launchDate: string;
   trailerEnabled: boolean;
+  glimpseMode?: "sealed" | "handmade_glimpses" | "live";
   backgroundImage: string;
   palette: SubBrandThemeTokens;
+}
+
+export type LaunchPhaseId =
+  | "phase_1_coming_soon"
+  | "phase_2_core_preorder"
+  | "phase_3_core_live"
+  | "phase_4_prive_glimpses"
+  | "phase_5_prive_live";
+
+export interface LaunchPhaseEntry {
+  id: LaunchPhaseId;
+  label: string;
+  subtitle: string;
+  targetDate: string;
+  showCountdown: boolean;
+  offerWheelEnabled: boolean;
+  notes: string;
+}
+
+export interface LaunchSequenceConfig {
+  activePhase: LaunchPhaseId;
+  phases: LaunchPhaseEntry[];
+}
+
+export interface PreviewAccessConfig {
+  enabled: boolean;
+  previewCode: string;
+  testerEmails: string[];
 }
 
 export interface SubBrandsConfig {
@@ -378,6 +407,8 @@ export interface CoreGarment {
     | "Crewneck"
     | "Trouser"
     | "Long Sleeve"
+    | "Cap"
+    | "Sock"
     | string;
   priceInr: number;
   gsmWeight: string;
@@ -390,6 +421,8 @@ export interface CoreGarment {
   defaultSwatchId: string;
   swatches: CoreSwatch[];
   inStock: boolean;
+  season?: "summer" | "winter" | "forever";
+  orderMode?: "inherit" | "preorder" | "in_stock" | "sold_out";
 }
 
 export interface CoreStoreConfig {
@@ -405,6 +438,12 @@ export interface CoreStoreConfig {
   setBuilderEnabled: boolean;
   setBuilderTitle: string;
   setBuilderSubtitle: string;
+  gsmRangeLabel: string;
+  orderMode: "preorder" | "in_stock";
+  preorderShipDate: string;
+  preorderBadgeText: string;
+  preorderBatchCap: number;
+  preorderClaimedCount: number;
 }
 
 export type OfferGameType =
@@ -475,6 +514,8 @@ export interface StorefrontConfigV2Extension {
   engagement: EngagementConfig;
   campaignStudio: CampaignStudioConfig;
   subBrands: SubBrandsConfig;
+  launchSequence: LaunchSequenceConfig;
+  previewAccess: PreviewAccessConfig;
 }
 
 export const MANAGED_PAGE_KEYS: readonly ManagedPageKey[] = [
@@ -559,6 +600,14 @@ export function resolveEffectiveGate(
 
   if (isPriveRouteKey(pageKey)) {
     const priveEnabled = subBrands.prive.enabled !== false;
+    if (
+      priveEnabled &&
+      subBrands.prive.glimpseMode === "handmade_glimpses" &&
+      (pageKey === "prive" || pageKey === "drops")
+    ) {
+      return null;
+    }
+
     const priveStatus: GateStatus = !priveEnabled
       ? "coming_soon_undated"
       : subBrands.prive.status ||
@@ -1117,7 +1166,7 @@ export const DEFAULT_CORE_STORE_CONFIG: CoreStoreConfig = {
   enabled: true,
   title: "KNITX CORE",
   subtitle:
-    "Heavyweight 400–460 GSM hoodies, sweatshirts, and joggers in curated mineral colorways with subtle signature KNITX branding.",
+    "Heavyweight hoodies, sweatshirts, tees, and joggers in curated mineral colorways with subtle signature KNITX branding.",
   accessMode: "open",
   palette: DEFAULT_CORE_PALETTE,
   categories: ["Hoodie", "Sweatshirt", "Jogger"],
@@ -1126,6 +1175,12 @@ export const DEFAULT_CORE_STORE_CONFIG: CoreStoreConfig = {
   setBuilderEnabled: true,
   setBuilderTitle: "BUILD YOUR MONOCHROME SET",
   setBuilderSubtitle: "COMPLETE-THE-SET STUDIO · CORE PAIRING",
+  gsmRangeLabel: "240–460 GSM",
+  orderMode: "in_stock",
+  preorderShipDate: "",
+  preorderBadgeText: "PRE-ORDER · FOUNDING BATCH",
+  preorderBatchCap: 100,
+  preorderClaimedCount: 0,
 };
 
 export const HOME_SECTION_CATALOG: ReadonlyArray<{
@@ -1185,7 +1240,7 @@ export const HOME_SECTION_CATALOG: ReadonlyArray<{
   {
     type: "fabric_manifesto",
     defaultLabel: "Textile & GSM Spec Bar",
-    description: "400–460 GSM heavyweight fabric architecture & dye-lot specs",
+    description: "Heavyweight fabric architecture & dye-lot specs",
     repeatable: false,
   },
   {
@@ -1297,123 +1352,130 @@ export const DEFAULT_HOME_SECTIONS: HomeSectionItem[] = [
     order: 0,
   },
   {
-    id: "home-edition-vault-ticker",
-    type: "edition_vault_ticker",
-    label: "Dual Kinetic Runway Ticker",
+    id: "home-split-campaign-feature",
+    type: "split_campaign_feature",
+    label: "Two Houses Diptych (Core & Privé)",
     enabled: true,
     order: 1,
   },
   {
-    id: "home-drops",
-    type: "drops",
-    label: "Edition 01 Drops",
+    id: "home-core-spotlight-grid",
+    type: "core_spotlight_grid",
+    label: "Core Wardrobe Lookbook Grid",
     enabled: true,
     order: 2,
   },
   {
-    id: "home-kinetic-runway-deck",
-    type: "kinetic_runway_deck",
-    label: "Expanding Runway Curtain",
-    enabled: true,
-    order: 3,
-  },
-  {
-    id: "home-core",
-    type: "core",
-    label: "KNITX Core",
-    enabled: true,
-    order: 4,
-  },
-  {
     id: "home-atelier-dissection",
     type: "atelier_dissection",
-    label: "Garment X-Ray Anatomy Studio",
+    label: "Garment Craft Study",
     enabled: true,
-    order: 5,
+    order: 3,
   },
   {
     id: "home-atelier",
     type: "atelier",
     label: "Sunlit Atelier",
     enabled: true,
-    order: 6,
+    order: 4,
   },
   {
     id: "home-waitlist",
     type: "waitlist",
     label: "Community Waitlist",
     enabled: true,
-    order: 7,
+    order: 5,
   },
   {
     id: "home-community-diptych",
     type: "community_diptych",
     label: "Vote / Submit Diptych",
-    enabled: true,
+    enabled: false,
+    order: 6,
+  },
+  {
+    id: "home-drops",
+    type: "drops",
+    label: "Edition 01 Drops",
+    enabled: false,
+    order: 7,
+  },
+  {
+    id: "home-edition-vault-ticker",
+    type: "edition_vault_ticker",
+    label: "Dual Kinetic Runway Ticker",
+    enabled: false,
     order: 8,
+  },
+  {
+    id: "home-kinetic-runway-deck",
+    type: "kinetic_runway_deck",
+    label: "Expanding Runway Curtain",
+    enabled: false,
+    order: 9,
+  },
+  {
+    id: "home-core",
+    type: "core",
+    label: "KNITX Core",
+    enabled: false,
+    order: 10,
   },
   {
     id: "home-craft-before-after",
     type: "craft_before_after",
     label: "Drops vs Core Split Curtain",
     enabled: false,
-    order: 9,
+    order: 11,
   },
   {
     id: "home-live-fabric-loom",
     type: "live_fabric_loom",
     label: "3D Collector Pass Studio",
     enabled: false,
-    order: 10,
+    order: 12,
   },
   {
     id: "home-drops-coming-soon",
     type: "drops_coming_soon",
     label: "Drops Coming Soon Showcase",
     enabled: false,
-    order: 11,
-  },
-  {
-    id: "home-core-spotlight-grid",
-    type: "core_spotlight_grid",
-    label: "Core Best-Sellers Spotlight",
-    enabled: false,
-    order: 12,
+    order: 13,
   },
   {
     id: "home-fabric-manifesto",
     type: "fabric_manifesto",
     label: "Textile & GSM Spec Bar",
     enabled: false,
-    order: 13,
+    order: 14,
   },
   {
     id: "home-lookbook-marquee",
     type: "lookbook_marquee",
     label: "Editorial Lookbook Strip",
     enabled: false,
-    order: 14,
+    order: 15,
   },
   {
     id: "home-campaign-film",
     type: "campaign_film",
     label: "Campaign Film Teaser",
     enabled: false,
-    order: 15,
+    order: 16,
   },
   {
     id: "home-manifesto-ticker",
     type: "manifesto_ticker",
     label: "Studio Manifesto Ticker",
     enabled: false,
-    order: 16,
+    order: 17,
   },
   {
     id: "home-founder-quote",
     type: "founder_quote",
     label: "House Manifesto Quote",
     enabled: false,
-    order: 17,
+    order: 18,
     customTitle: "WEIGHT YOU FEEL BEFORE YOU READ THE LABEL.",
     customSubtitle:
       "Heavyweight combed Indian terry and strictly numbered editions — cut only when claimed.",
@@ -1423,26 +1485,19 @@ export const DEFAULT_HOME_SECTIONS: HomeSectionItem[] = [
     type: "membership_perks",
     label: "Collector & Core Standards",
     enabled: false,
-    order: 18,
+    order: 19,
   },
   {
     id: "home-offer-game",
     type: "offer_game",
     label: "Interactive Offer Mini-Game",
     enabled: false,
-    order: 19,
+    order: 20,
   },
   {
     id: "home-archive-preview",
     type: "archive_preview",
     label: "Editions Archive Timeline",
-    enabled: false,
-    order: 20,
-  },
-  {
-    id: "home-split-campaign-feature",
-    type: "split_campaign_feature",
-    label: "50/50 Editorial Campaign Feature",
     enabled: false,
     order: 21,
   },
@@ -1510,9 +1565,10 @@ export const DEFAULT_SUB_BRANDS_CONFIG: SubBrandsConfig = {
     navLabel: "PRIVÉ",
     eyebrow: "KNITX PRIVÉ · EXCLUSIVE DROPS & SALON",
     tagline:
-      "Ultra-limited numbered drops, 1-of-1 couture-weight outerwear, and private salon releases.",
+      "Numbered handmade drops, 1-of-1 archive pieces, and exclusive community releases.",
     launchDate: "",
     trailerEnabled: true,
+    glimpseMode: "sealed",
     backgroundImage: "/images/v13-drops-shadow-runway.jpg",
     palette: {
       bg: "#070709",
@@ -1527,15 +1583,72 @@ export const DEFAULT_SUB_BRANDS_CONFIG: SubBrandsConfig = {
   },
 };
 
+export const DEFAULT_LAUNCH_SEQUENCE: LaunchSequenceConfig = {
+  activePhase: "phase_3_core_live",
+  phases: [
+    {
+      id: "phase_1_coming_soon",
+      label: "Phase 1 · Whole-Site Coming Soon",
+      subtitle: "Full-screen launch gate + spin wheel & founding pass",
+      targetDate: "",
+      showCountdown: true,
+      offerWheelEnabled: true,
+      notes: "Capture founding waitlist leads and referral shares before opening.",
+    },
+    {
+      id: "phase_2_core_preorder",
+      label: "Phase 2 · KNITX Core Pre-Order",
+      subtitle: "Founding Core batch pre-order while Privé stays sealed",
+      targetDate: "",
+      showCountdown: false,
+      offerWheelEnabled: false,
+      notes: "Open Core garments for pre-order reservations with batch tracking.",
+    },
+    {
+      id: "phase_3_core_live",
+      label: "Phase 3 · KNITX Core Live",
+      subtitle: "Core open for immediate orders · Privé sealed",
+      targetDate: "",
+      showCountdown: false,
+      offerWheelEnabled: false,
+      notes: "Core wardrobe shipping in-stock; Privé drops remain gated.",
+    },
+    {
+      id: "phase_4_prive_glimpses",
+      label: "Phase 4 · Privé Handmade Glimpses",
+      subtitle: "Core live + Privé silhouette glimpses & waitlist",
+      targetDate: "",
+      showCountdown: true,
+      offerWheelEnabled: false,
+      notes: "Reveal veiled handmade Privé teasers and capture drop interest.",
+    },
+    {
+      id: "phase_5_prive_live",
+      label: "Phase 5 · Full House Live",
+      subtitle: "Both KNITX Core & KNITX Privé open",
+      targetDate: "",
+      showCountdown: false,
+      offerWheelEnabled: false,
+      notes: "Unlock full Privé salon, drops, archive, voting, and residency.",
+    },
+  ],
+};
+
+export const DEFAULT_PREVIEW_ACCESS: PreviewAccessConfig = {
+  enabled: true,
+  previewCode: "KNITX-PREVIEW",
+  testerEmails: [],
+};
+
 export const DEFAULT_SITE_ACCESS: SiteAccessConfig = {
   siteWideComingSoon: false,
   siteGate: {
     status: "coming_soon_undated",
     launchDate: "",
     eyebrow: "KNITX FLAGSHIP · PRIVATE PREVIEW",
-    headline: "SOMETHING HEAVYWEIGHT IS CUTTING SOON",
+    headline: "DESIGNED IN INDIA. BUILT TO STAY.",
     subline:
-      "Leave your email for first entry when the storefront opens.",
+      "Join the founding list for early entry to KNITX Core and KNITX Privé.",
     navBadge: "",
     showEmailSignup: true,
     showOfferWidget: false,
@@ -1560,11 +1673,11 @@ export const DEFAULT_SITE_ACCESS: SiteAccessConfig = {
     core: {
       status: "live",
       launchDate: "",
-      eyebrow: "KNITX CORE · 400–460 GSM",
+      eyebrow: "KNITX CORE · ESSENTIAL WARDROBE",
       headline: "HEAVYWEIGHT ESSENTIALS",
       subline:
         "Hoodies, sweatshirts, and joggers in curated mineral colorways.",
-      navBadge: "LIVE",
+      navBadge: "",
       showEmailSignup: true,
       showOfferWidget: false,
       allowWaitlistAccessCode: true,
@@ -1574,11 +1687,11 @@ export const DEFAULT_SITE_ACCESS: SiteAccessConfig = {
     prive: {
       status: "coming_soon_undated",
       launchDate: "",
-      eyebrow: "KNITX PRIVÉ · HAUTE ARCHIVE",
+      eyebrow: "KNITX PRIVÉ · EXCLUSIVE DROPS & SALON",
       headline: "KNITX PRIVÉ",
       subline:
         "Exclusive numbered drops, 1-of-1 collector works, and private salon releases. Opening by invitation.",
-      navBadge: "PRIVÉ",
+      navBadge: "",
       showEmailSignup: true,
       showOfferWidget: false,
       allowWaitlistAccessCode: true,
@@ -2623,6 +2736,17 @@ export function mergeSubBrandsConfig(
       ? (rawPalette.displayFont as SubBrandThemeTokens["displayFont"])
       : base.prive.palette.displayFont;
 
+  const validGlimpseModes = [
+    "sealed",
+    "handmade_glimpses",
+    "live",
+  ] as const;
+  const glimpseMode: PriveSubBrandConfig["glimpseMode"] =
+    typeof rawPrive.glimpseMode === "string" &&
+    (validGlimpseModes as readonly string[]).includes(rawPrive.glimpseMode)
+      ? (rawPrive.glimpseMode as PriveSubBrandConfig["glimpseMode"])
+      : base.prive.glimpseMode ?? "sealed";
+
   return {
     core: {
       enabled: asBoolean(rawCore.enabled, base.core.enabled),
@@ -2648,6 +2772,7 @@ export function mergeSubBrandsConfig(
         rawPrive.trailerEnabled,
         base.prive.trailerEnabled
       ),
+      glimpseMode,
       backgroundImage: asString(
         rawPrive.backgroundImage,
         base.prive.backgroundImage
@@ -2943,9 +3068,25 @@ export function mergeCoreStoreConfig(
           ),
           swatches,
           inStock: asBoolean(g.inStock, true),
+          ...(g.season === "summer" ||
+          g.season === "winter" ||
+          g.season === "forever"
+            ? { season: g.season }
+            : {}),
+          ...(g.orderMode === "inherit" ||
+          g.orderMode === "preorder" ||
+          g.orderMode === "in_stock" ||
+          g.orderMode === "sold_out"
+            ? { orderMode: g.orderMode }
+            : {}),
         };
       })
     : base.garments;
+
+  const orderMode: CoreStoreConfig["orderMode"] =
+    rec.orderMode === "preorder" || rec.orderMode === "in_stock"
+      ? rec.orderMode
+      : base.orderMode;
 
   return {
     enabled: asBoolean(rec.enabled, base.enabled),
@@ -2974,6 +3115,92 @@ export function mergeCoreStoreConfig(
       rec.setBuilderSubtitle,
       base.setBuilderSubtitle
     ),
+    gsmRangeLabel:
+      asString(rec.gsmRangeLabel, base.gsmRangeLabel).trim() ||
+      base.gsmRangeLabel,
+    orderMode,
+    preorderShipDate: asString(rec.preorderShipDate, base.preorderShipDate),
+    preorderBadgeText:
+      asString(rec.preorderBadgeText, base.preorderBadgeText).trim() ||
+      base.preorderBadgeText,
+    preorderBatchCap: asNumber(
+      rec.preorderBatchCap,
+      base.preorderBatchCap,
+      1,
+      100000
+    ),
+    preorderClaimedCount: asNumber(
+      rec.preorderClaimedCount,
+      base.preorderClaimedCount,
+      0,
+      100000
+    ),
+  };
+}
+
+const VALID_LAUNCH_PHASE_IDS: readonly LaunchPhaseId[] = [
+  "phase_1_coming_soon",
+  "phase_2_core_preorder",
+  "phase_3_core_live",
+  "phase_4_prive_glimpses",
+  "phase_5_prive_live",
+];
+
+export function mergeLaunchSequenceConfig(
+  raw: unknown,
+  base: LaunchSequenceConfig = DEFAULT_LAUNCH_SEQUENCE
+): LaunchSequenceConfig {
+  const rec = isRecord(raw) ? raw : {};
+  const activePhase: LaunchPhaseId =
+    typeof rec.activePhase === "string" &&
+    (VALID_LAUNCH_PHASE_IDS as readonly string[]).includes(rec.activePhase)
+      ? (rec.activePhase as LaunchPhaseId)
+      : base.activePhase;
+
+  const rawPhases = Array.isArray(rec.phases) ? rec.phases.filter(isRecord) : [];
+  const phases: LaunchPhaseEntry[] = base.phases.map((baseEntry) => {
+    const match = rawPhases.find((p) => p.id === baseEntry.id);
+    if (!match) return { ...baseEntry };
+    return {
+      id: baseEntry.id,
+      label: asString(match.label, baseEntry.label).trim() || baseEntry.label,
+      subtitle: asString(match.subtitle, baseEntry.subtitle),
+      targetDate: asString(match.targetDate, baseEntry.targetDate),
+      showCountdown: asBoolean(match.showCountdown, baseEntry.showCountdown),
+      offerWheelEnabled: asBoolean(
+        match.offerWheelEnabled,
+        baseEntry.offerWheelEnabled
+      ),
+      notes: asString(match.notes, baseEntry.notes),
+    };
+  });
+
+  return {
+    activePhase,
+    phases,
+  };
+}
+
+export function mergePreviewAccessConfig(
+  raw: unknown,
+  base: PreviewAccessConfig = DEFAULT_PREVIEW_ACCESS
+): PreviewAccessConfig {
+  const rec = isRecord(raw) ? raw : {};
+  const rawEmails = Array.isArray(rec.testerEmails)
+    ? rec.testerEmails
+    : base.testerEmails;
+  const emailSet = new Set<string>();
+  for (const entry of rawEmails) {
+    if (typeof entry === "string") {
+      const cleaned = entry.trim().toLowerCase();
+      if (cleaned) emailSet.add(cleaned);
+    }
+  }
+  return {
+    enabled: asBoolean(rec.enabled, base.enabled),
+    previewCode:
+      asString(rec.previewCode, base.previewCode).trim() || base.previewCode,
+    testerEmails: Array.from(emailSet),
   };
 }
 
@@ -3207,7 +3434,245 @@ export function mergeStorefrontConfigV2<
       base.campaignStudio
     ),
     subBrands: mergeSubBrandsConfig(raw.subBrands, base.subBrands),
+    launchSequence: mergeLaunchSequenceConfig(
+      raw.launchSequence,
+      base.launchSequence
+    ),
+    previewAccess: mergePreviewAccessConfig(
+      raw.previewAccess,
+      base.previewAccess
+    ),
   };
+}
+
+export function applyLaunchPhasePreset<
+  T extends StorefrontConfigV2Extension & {
+    coreEnabled?: boolean;
+  },
+>(config: T, phaseId: LaunchPhaseId): T {
+  const phaseMeta = config.launchSequence.phases.find((p) => p.id === phaseId);
+  const targetDate = phaseMeta?.targetDate || "";
+  const datedLaunch =
+    Boolean(phaseMeta?.showCountdown) && isFutureLaunchDate(targetDate);
+  const nextLaunchSequence: LaunchSequenceConfig = {
+    ...config.launchSequence,
+    activePhase: phaseId,
+  };
+
+  if (phaseId === "phase_1_coming_soon") {
+    const offerOn = phaseMeta?.offerWheelEnabled ?? true;
+    return {
+      ...config,
+      launchSequence: nextLaunchSequence,
+      siteAccess: {
+        ...config.siteAccess,
+        siteWideComingSoon: true,
+        siteGate: {
+          ...config.siteAccess.siteGate,
+          status: datedLaunch ? "coming_soon_dated" : "coming_soon_undated",
+          launchDate: targetDate || config.siteAccess.siteGate.launchDate,
+          showOfferWidget: offerOn,
+        },
+      },
+      engagement: {
+        ...config.engagement,
+        gameEnabled: offerOn,
+      },
+    };
+  }
+
+  if (phaseId === "phase_2_core_preorder") {
+    return {
+      ...config,
+      ...(typeof config.coreEnabled === "boolean" ? { coreEnabled: true } : {}),
+      launchSequence: nextLaunchSequence,
+      siteAccess: {
+        ...config.siteAccess,
+        siteWideComingSoon: false,
+        pages: {
+          ...config.siteAccess.pages,
+          core: { ...config.siteAccess.pages.core, status: "live" },
+          prive: {
+            ...config.siteAccess.pages.prive,
+            status: "coming_soon_undated",
+          },
+        },
+      },
+      coreStore: {
+        ...config.coreStore,
+        enabled: true,
+        orderMode: "preorder",
+        preorderShipDate: targetDate || config.coreStore.preorderShipDate,
+      },
+      subBrands: {
+        ...config.subBrands,
+        core: { ...config.subBrands.core, enabled: true },
+        prive: {
+          ...config.subBrands.prive,
+          enabled: true,
+          status: "coming_soon_undated",
+          glimpseMode: "sealed",
+        },
+      },
+    };
+  }
+
+  if (phaseId === "phase_3_core_live") {
+    return {
+      ...config,
+      ...(typeof config.coreEnabled === "boolean" ? { coreEnabled: true } : {}),
+      launchSequence: nextLaunchSequence,
+      siteAccess: {
+        ...config.siteAccess,
+        siteWideComingSoon: false,
+        pages: {
+          ...config.siteAccess.pages,
+          core: { ...config.siteAccess.pages.core, status: "live" },
+          prive: {
+            ...config.siteAccess.pages.prive,
+            status: "coming_soon_undated",
+          },
+        },
+      },
+      coreStore: {
+        ...config.coreStore,
+        enabled: true,
+        orderMode: "in_stock",
+      },
+      subBrands: {
+        ...config.subBrands,
+        core: { ...config.subBrands.core, enabled: true },
+        prive: {
+          ...config.subBrands.prive,
+          enabled: true,
+          status: "coming_soon_undated",
+          glimpseMode: "sealed",
+        },
+      },
+    };
+  }
+
+  if (phaseId === "phase_4_prive_glimpses") {
+    const priveStatus: GateStatus = datedLaunch
+      ? "coming_soon_dated"
+      : "coming_soon_undated";
+    const resolvedDate = targetDate || config.subBrands.prive.launchDate;
+    return {
+      ...config,
+      ...(typeof config.coreEnabled === "boolean" ? { coreEnabled: true } : {}),
+      launchSequence: nextLaunchSequence,
+      siteAccess: {
+        ...config.siteAccess,
+        siteWideComingSoon: false,
+        pages: {
+          ...config.siteAccess.pages,
+          core: { ...config.siteAccess.pages.core, status: "live" },
+          prive: {
+            ...config.siteAccess.pages.prive,
+            status: priveStatus,
+            launchDate: resolvedDate,
+          },
+        },
+      },
+      coreStore: {
+        ...config.coreStore,
+        enabled: true,
+      },
+      subBrands: {
+        ...config.subBrands,
+        core: { ...config.subBrands.core, enabled: true },
+        prive: {
+          ...config.subBrands.prive,
+          enabled: true,
+          status: priveStatus,
+          launchDate: resolvedDate,
+          glimpseMode: "handmade_glimpses",
+        },
+      },
+    };
+  }
+
+  // phase_5_prive_live
+  return {
+    ...config,
+    ...(typeof config.coreEnabled === "boolean" ? { coreEnabled: true } : {}),
+    launchSequence: nextLaunchSequence,
+    siteAccess: {
+      ...config.siteAccess,
+      siteWideComingSoon: false,
+      pages: {
+        ...config.siteAccess.pages,
+        core: { ...config.siteAccess.pages.core, status: "live" },
+        prive: { ...config.siteAccess.pages.prive, status: "live" },
+        drops: { ...config.siteAccess.pages.drops, status: "live", navBadge: "" },
+        archive: {
+          ...config.siteAccess.pages.archive,
+          status: "live",
+          navBadge: "",
+        },
+        vote: { ...config.siteAccess.pages.vote, status: "live", navBadge: "" },
+        submit: {
+          ...config.siteAccess.pages.submit,
+          status: "live",
+          navBadge: "",
+        },
+      },
+    },
+    coreStore: {
+      ...config.coreStore,
+      enabled: true,
+    },
+    subBrands: {
+      ...config.subBrands,
+      core: { ...config.subBrands.core, enabled: true },
+      prive: {
+        ...config.subBrands.prive,
+        enabled: true,
+        status: "live",
+        glimpseMode: "live",
+      },
+    },
+  };
+}
+
+export function hasFounderPreviewAccess(
+  previewAccess: PreviewAccessConfig | undefined,
+  queryCode?: string | null,
+  sessionCode?: string | null,
+  userEmail?: string | null
+): boolean {
+  if (!previewAccess || previewAccess.enabled === false) {
+    return false;
+  }
+  const expected = (previewAccess.previewCode || "").trim().toUpperCase();
+  if (expected.length > 0) {
+    if ((queryCode || "").trim().toUpperCase() === expected) return true;
+    if ((sessionCode || "").trim().toUpperCase() === expected) return true;
+  }
+  const normalizedEmail = (userEmail || "").trim().toLowerCase();
+  if (
+    normalizedEmail &&
+    Array.isArray(previewAccess.testerEmails) &&
+    previewAccess.testerEmails.some(
+      (e) => e.trim().toLowerCase() === normalizedEmail
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function resolveGarmentOrderMode(
+  garment: CoreGarment,
+  coreStore: CoreStoreConfig
+): "preorder" | "in_stock" | "sold_out" {
+  if (!garment.inStock || garment.orderMode === "sold_out") {
+    return "sold_out";
+  }
+  if (garment.orderMode === "preorder" || garment.orderMode === "in_stock") {
+    return garment.orderMode;
+  }
+  return coreStore.orderMode === "preorder" ? "preorder" : "in_stock";
 }
 
 export type StorefrontConfigSource = "studio" | "disk" | "memory" | "default";
@@ -3335,6 +3800,183 @@ export function buildLeadsCsv(leads: readonly LeadRecord[]): string {
         escapeCsvCell(lead.pageKey ?? ""),
         escapeCsvCell(lead.rewardCode ?? ""),
         escapeCsvCell(lead.createdAt),
+      ].join(",")
+    );
+  }
+
+  return rows.join("\r\n");
+}
+
+export type CommunityActionType =
+  | "admit_prive"
+  | "review_inactive_member"
+  | "reengage_browser"
+  | "invite_core_buyer";
+
+export interface CommunityCustomerSnapshot {
+  key: string;
+  visitorId: string;
+  email?: string;
+  name?: string;
+  loginCount: number;
+  lastLoginAt?: string;
+  totalViews: number;
+  totalDurationSec: number;
+  lastActiveAt: string;
+  orderCount: number;
+  totalSpentInr: number;
+  coreOrderCount: number;
+  dropOrderCount: number;
+  priveStatus: "none" | "applied" | "member";
+  pageBreakdown: Record<string, { views: number; durationSec: number }>;
+}
+
+export interface CommunitySuggestion {
+  id: string;
+  customerKey: string;
+  email?: string;
+  name?: string;
+  actionType: CommunityActionType;
+  priority: "high" | "medium" | "low";
+  headline: string;
+  reason: string;
+  suggestedEmailSubject: string;
+  suggestedEmailBody: string;
+  metricsSummary: string;
+}
+
+export function buildCommunityActionSuggestions(
+  customers: readonly CommunityCustomerSnapshot[],
+  nowMs: number = Date.now()
+): CommunitySuggestion[] {
+  const suggestions: CommunitySuggestion[] = [];
+  const priorityOrder: Record<CommunitySuggestion["priority"], number> = {
+    high: 0,
+    medium: 1,
+    low: 2,
+  };
+
+  for (let i = 0; i < customers.length; i += 1) {
+    const c = customers[i];
+    const displayName = c.name?.trim() || c.email || c.visitorId;
+    const lastMs = Date.parse(c.lastActiveAt || "");
+    const inactiveDays = Number.isFinite(lastMs)
+      ? Math.max(0, (nowMs - lastMs) / 86_400_000)
+      : 0;
+    const metricsSummary = `${c.totalViews} views · ${c.loginCount} logins · ${Math.round(c.totalDurationSec)}s · ${c.orderCount} orders (₹${c.totalSpentInr})`;
+
+    if (
+      c.priveStatus === "applied" &&
+      (c.totalDurationSec >= 90 ||
+        c.loginCount >= 2 ||
+        c.totalViews >= 4 ||
+        c.orderCount >= 1)
+    ) {
+      suggestions.push({
+        id: `sug-admit-${c.key}`,
+        customerKey: c.key,
+        ...(c.email ? { email: c.email } : {}),
+        ...(c.name ? { name: c.name } : {}),
+        actionType: "admit_prive",
+        priority: "high",
+        headline: `Admit ${displayName} to KNITX Privé`,
+        reason: `Applied for KNITX Privé and showed strong engagement (${metricsSummary}). Manual review — never auto-admitted or auto-removed.`,
+        suggestedEmailSubject: "Welcome to KNITX Privé — Your Salon Pass Is Ready",
+        suggestedEmailBody: `Hi ${c.name?.trim() || "there"},\n\nThank you for applying to the KNITX Privé community. Based on your interest in our upcoming handmade pieces, we are pleased to welcome you to the next Privé Salon preview.\n\nReply directly if you would like first notice on upcoming small-batch and 1-of-1 releases.\n\n— KNITX Atelier`,
+        metricsSummary,
+      });
+    } else if (c.coreOrderCount >= 1 && c.priveStatus !== "member") {
+      suggestions.push({
+        id: `sug-core-${c.key}`,
+        customerKey: c.key,
+        ...(c.email ? { email: c.email } : {}),
+        ...(c.name ? { name: c.name } : {}),
+        actionType: "invite_core_buyer",
+        priority: "high",
+        headline: `Invite Core supporter ${displayName} to KNITX Privé`,
+        reason: `Supported KNITX Core with ${c.coreOrderCount} order(s) (₹${c.totalSpentInr}) and is not yet a Privé member. Manual review.`,
+        suggestedEmailSubject: "An Early Invitation to KNITX Privé — From Our Core Community",
+        suggestedEmailBody: `Hi ${c.name?.trim() || "there"},\n\nThank you for wearing KNITX Core. As an early Core supporter, we would love to extend a priority invitation into KNITX Privé before public salon doors open.\n\n— KNITX Atelier`,
+        metricsSummary,
+      });
+    } else if (
+      c.priveStatus === "member" &&
+      c.orderCount === 0 &&
+      (c.totalDurationSec < 30 || inactiveDays >= 14)
+    ) {
+      suggestions.push({
+        id: `sug-review-${c.key}`,
+        customerKey: c.key,
+        ...(c.email ? { email: c.email } : {}),
+        ...(c.name ? { name: c.name } : {}),
+        actionType: "review_inactive_member",
+        priority: "medium",
+        headline: `Review low-activity Privé member ${displayName}`,
+        reason: `Privé member with 0 orders and ${c.totalDurationSec < 30 ? `under 30s total time` : `${Math.floor(inactiveDays)}d inactivity`}. Manual review — never auto-removed.`,
+        suggestedEmailSubject: "Checking In From KNITX Privé — Upcoming Handmade Pieces",
+        suggestedEmailBody: `Hi ${c.name?.trim() || "there"},\n\nWe noticed you have not explored the latest handmade Privé drops yet. Let us know if you would like to keep your Privé Salon spot or share what silhouettes you are looking for.\n\n— KNITX Atelier`,
+        metricsSummary,
+      });
+    } else if (
+      c.orderCount === 0 &&
+      (c.totalViews >= 3 || c.totalDurationSec >= 60)
+    ) {
+      suggestions.push({
+        id: `sug-reengage-${c.key}`,
+        customerKey: c.key,
+        ...(c.email ? { email: c.email } : {}),
+        ...(c.name ? { name: c.name } : {}),
+        actionType: "reengage_browser",
+        priority: "low",
+        headline: `Follow up with engaged visitor ${displayName}`,
+        reason: `Browsed ${c.totalViews} pages (${Math.round(c.totalDurationSec)}s) without placing an order yet. Manual follow-up recommended.`,
+        suggestedEmailSubject: "Your KNITX Core & Pre-Order Sizing Guide",
+        suggestedEmailBody: `Hi ${c.name?.trim() || "there"},\n\nThanks for exploring KNITX. If you have questions on fabric weights, sizing, or upcoming Core pre-order batches, reply directly and our studio team will help.\n\n— KNITX Atelier`,
+        metricsSummary,
+      });
+    }
+  }
+
+  return suggestions.sort((a, b) => {
+    const pDiff = priorityOrder[a.priority] - priorityOrder[b.priority];
+    if (pDiff !== 0) return pDiff;
+    return a.customerKey.localeCompare(b.customerKey);
+  });
+}
+
+export function buildSuggestionsCsv(
+  suggestions: readonly CommunitySuggestion[]
+): string {
+  const headers = [
+    "id",
+    "actionType",
+    "priority",
+    "customerKey",
+    "name",
+    "email",
+    "headline",
+    "reason",
+    "metricsSummary",
+    "suggestedEmailSubject",
+    "suggestedEmailBody",
+  ] as const;
+
+  const rows: string[] = [headers.join(",")];
+  for (let i = 0; i < suggestions.length; i += 1) {
+    const s = suggestions[i];
+    rows.push(
+      [
+        escapeCsvCell(s.id),
+        escapeCsvCell(s.actionType),
+        escapeCsvCell(s.priority),
+        escapeCsvCell(s.customerKey),
+        escapeCsvCell(s.name ?? ""),
+        escapeCsvCell(s.email ?? ""),
+        escapeCsvCell(s.headline),
+        escapeCsvCell(s.reason),
+        escapeCsvCell(s.metricsSummary),
+        escapeCsvCell(s.suggestedEmailSubject),
+        escapeCsvCell(s.suggestedEmailBody),
       ].join(",")
     );
   }

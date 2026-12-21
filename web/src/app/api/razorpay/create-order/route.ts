@@ -1,8 +1,13 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import { NextResponse } from "next/server";
 import {
   DEFAULT_STOREFRONT_CONFIG,
   mergeStorefrontConfigV2,
+  pickNewestStorefrontConfig,
+  resolveGarmentOrderMode,
   type StorefrontConfig,
+  type StorefrontConfigCandidate,
 } from "@/lib/core-catalog";
 import {
   generateDemoOrderId,
@@ -35,25 +40,76 @@ const globalForCheckout = globalThis as typeof globalThis & {
   __knitxIssuedPromoCodes?: Map<string, { code: string; reward: OfferRewardTier }>;
 };
 
-async function resolveActiveConfig(): Promise<StorefrontConfig> {
-  if (globalForCheckout.__knitxMemoryConfig) {
-    return globalForCheckout.__knitxMemoryConfig;
-  }
+const STUDIO_READ_TIMEOUT_MS = 1800;
+
+async function readDiskActiveConfig(): Promise<StorefrontConfig | null> {
   try {
-    const readClient = hasSanityWriteToken ? writeClient : client;
-    const doc = await readClient.fetch<{ customizerConfig?: string } | null>(
-      `*[_type == "siteSettings"][0]{ customizerConfig }`,
-      {},
-      { cache: "no-store" }
+    const raw = await fs.readFile(
+      path.join(process.cwd(), ".knitx-storefront-config.json"),
+      "utf8"
     );
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      return mergeStorefrontConfigV2(parsed, DEFAULT_STOREFRONT_CONFIG);
+    }
+  } catch {
+    // Disk store optional
+  }
+  return null;
+}
+
+async function readStudioActiveConfig(): Promise<StorefrontConfig | null> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const readClient = (hasSanityWriteToken ? writeClient : client).withConfig({
+      perspective: "published",
+      useCdn: false,
+      maxRetries: 0,
+    });
+    const fetchPromise = readClient
+      .fetch<{ customizerConfig?: string } | null>(
+        `*[_type == "siteSettings" && !(_id in path("drafts.**"))] | order(_id == "siteSettings" desc, _updatedAt desc)[0]{ customizerConfig }`,
+        {},
+        { cache: "no-store", signal: controller.signal }
+      )
+      .catch(() => null);
+    const timeoutPromise = new Promise<null>((resolve) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        resolve(null);
+      }, STUDIO_READ_TIMEOUT_MS);
+    });
+    const doc = await Promise.race([fetchPromise, timeoutPromise]);
     if (doc?.customizerConfig) {
       const parsed: unknown = JSON.parse(doc.customizerConfig);
       return mergeStorefrontConfigV2(parsed, DEFAULT_STOREFRONT_CONFIG);
     }
   } catch {
-    // Fall back to defaults
+    // Fall back gracefully
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  return DEFAULT_STOREFRONT_CONFIG;
+  return null;
+}
+
+async function resolveActiveConfig(): Promise<StorefrontConfig> {
+  const [studioConfig, diskConfig] = await Promise.all([
+    readStudioActiveConfig(),
+    readDiskActiveConfig(),
+  ]);
+  const memConfig = globalForCheckout.__knitxMemoryConfig ?? null;
+  const studioCand: StorefrontConfigCandidate<StorefrontConfig> | null =
+    studioConfig ? { config: studioConfig, source: "studio" } : null;
+  const diskCand: StorefrontConfigCandidate<StorefrontConfig> | null =
+    diskConfig ? { config: diskConfig, source: "disk" } : null;
+  const memCand: StorefrontConfigCandidate<StorefrontConfig> | null =
+    memConfig ? { config: memConfig, source: "memory" } : null;
+
+  return pickNewestStorefrontConfig(studioCand, diskCand, memCand, {
+    config: DEFAULT_STOREFRONT_CONFIG,
+    source: "default",
+  }).config;
 }
 
 export async function POST(request: Request) {
@@ -131,6 +187,30 @@ export async function POST(request: Request) {
     const amountPaise = inrToPaise(totalInr);
     const receipt = generateOrderNumber();
 
+    const coreGarments = config.coreStore.garments ?? [];
+    const hasPreorderItem = items.some((item) => {
+      const pid = item?.product?._id || "";
+      const match = coreGarments.find(
+        (g) => pid === g._id || pid.startsWith(`${g._id}-`)
+      );
+      if (match) {
+        return resolveGarmentOrderMode(match, config.coreStore) === "preorder";
+      }
+      return (
+        (pid.startsWith("core-") ||
+          (item?.product?.serialCode || "").includes("KX-CORE")) &&
+        config.coreStore.orderMode === "preorder"
+      );
+    });
+    const fulfillmentType: "preorder" | "in_stock" =
+      hasPreorderItem || config.coreStore.orderMode === "preorder"
+        ? "preorder"
+        : "in_stock";
+    const preorderShipDate =
+      fulfillmentType === "preorder" && config.coreStore.preorderShipDate
+        ? config.coreStore.preorderShipDate
+        : undefined;
+
     if (isRazorpayConfigured) {
       const razorpay = getRazorpayClient();
       if (razorpay) {
@@ -142,6 +222,8 @@ export async function POST(request: Request) {
             customerEmail: body.customerEmail || "",
             customerName: body.customerName || "",
             itemCount: String(items.length),
+            fulfillmentType,
+            ...(preorderShipDate ? { preorderShipDate } : {}),
             ...(appliedPromoCode ? { promoCode: appliedPromoCode } : {}),
             ...(discountInr > 0 ? { discountInr: String(discountInr) } : {}),
           },
@@ -156,6 +238,8 @@ export async function POST(request: Request) {
           bundleDiscountInr,
           promoDiscountInr,
           discountInr,
+          fulfillmentType,
+          ...(preorderShipDate ? { preorderShipDate } : {}),
           ...(appliedPromoCode ? { promoCode: appliedPromoCode } : {}),
           currency: "INR",
           keyId: razorpayKeyId,
@@ -173,6 +257,8 @@ export async function POST(request: Request) {
       bundleDiscountInr,
       promoDiscountInr,
       discountInr,
+      fulfillmentType,
+      ...(preorderShipDate ? { preorderShipDate } : {}),
       ...(appliedPromoCode ? { promoCode: appliedPromoCode } : {}),
       currency: "INR",
       receipt,

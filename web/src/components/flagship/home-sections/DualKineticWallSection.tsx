@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import type { HomeSectionItem, ThemePalette } from "@/lib/storefront-config";
 
 interface DualKineticWallSectionProps {
@@ -32,19 +33,26 @@ export default function DualKineticWallSection({
   resolvedPalette,
   accentColor,
 }: DualKineticWallSectionProps) {
+  const { config } = useStorefrontConfig();
+  const gsmRangeLabel =
+    config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM";
   const customHeadline = section.customTitle?.trim();
   const customSub = section.customSubtitle?.trim();
 
   const topItems = customHeadline
     ? [
         customHeadline.toUpperCase(),
-        "460 GSM FRENCH TERRY",
+        `${gsmRangeLabel.toUpperCase()} FRENCH TERRY`,
         "ZERO DEADSTOCK",
         customHeadline.toUpperCase(),
         "CORE ESSENTIALS",
         "CUT TO ORDER IN INDIA",
       ]
-    : DEFAULT_TOP_ITEMS;
+    : DEFAULT_TOP_ITEMS.map((item) =>
+        item.includes("460 GSM")
+          ? `${gsmRangeLabel.toUpperCase()} FRENCH TERRY`
+          : item
+      );
 
   const bottomItems = customSub
     ? [

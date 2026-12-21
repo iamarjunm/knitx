@@ -53,11 +53,17 @@ export default function FlagshipPriveClient({
   const [trailerOpen, setTrailerOpen] = useState(false);
   const [tierFilter, setTierFilter] = useState<"all" | "one-of-one" | "small-batch">("all");
 
-  // Private Registry Lead Form
+  // Private Community Application / Glimpse Notice State
+  const [registryName, setRegistryName] = useState("");
   const [registryEmail, setRegistryEmail] = useState("");
   const [registryBusy, setRegistryBusy] = useState(false);
   const [registrySuccess, setRegistrySuccess] = useState<string | null>(null);
   const [registryError, setRegistryError] = useState<string | null>(null);
+  const [glimpseNotifiedIds, setGlimpseNotifiedIds] = useState<Record<string, boolean>>({});
+  const [glimpseBusyId, setGlimpseBusyId] = useState<string | null>(null);
+  const [spotlightByCard, setSpotlightByCard] = useState<
+    Record<string, { x: number; y: number; active: boolean }>
+  >({});
 
   useEffect(() => {
     setMounted(true);
@@ -81,6 +87,8 @@ export default function FlagshipPriveClient({
     (mounted && config.dropPhase === "live") ||
     drop.phase === "live" ||
     priveConfig?.status === "live";
+  const isHandmadeGlimpses =
+    priveConfig?.glimpseMode === "handmade_glimpses" && !isDropLive;
   const canOpenDropProducts = showUnlocked || isDropLive;
 
   const editionLabel = formatDropEditionLabel(
@@ -127,7 +135,7 @@ export default function FlagshipPriveClient({
     setRegistrySuccess(null);
     const trimmed = registryEmail.trim();
     if (!trimmed) {
-      setRegistryError("Enter your email to join the Privé registry.");
+      setRegistryError("Enter your email to apply for KNITX Privé Community.");
       return;
     }
     setRegistryBusy(true);
@@ -137,7 +145,8 @@ export default function FlagshipPriveClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: trimmed,
-          source: "prive_salon",
+          ...(registryName.trim() ? { name: registryName.trim() } : {}),
+          source: "prive_application",
           pageKey: "prive",
         }),
       });
@@ -151,15 +160,52 @@ export default function FlagshipPriveClient({
       } else {
         setRegistrySuccess(
           data.alreadyRegistered
-            ? "Your address is already registered with Privé."
-            : "Added to the KNITX Privé private invitation ledger."
+            ? "Your KNITX Privé application is already on file."
+            : "Added to the KNITX Privé community application ledger."
         );
         setRegistryEmail("");
+        setRegistryName("");
       }
     } catch {
-      setRegistryError("Network error while registering.");
+      setRegistryError("Network error while submitting application.");
     } finally {
       setRegistryBusy(false);
+    }
+  };
+
+  const handleNotifyGlimpse = async (productId: string, productTitle: string) => {
+    const emailCandidate = (registryEmail || user?.email || "").trim();
+    if (!emailCandidate) {
+      setRegistryError(
+        `Enter your email below to get notified when ${productTitle} unveils.`
+      );
+      const inputEl = document.getElementById("kx-prive-community-email");
+      if (inputEl) {
+        inputEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        (inputEl as HTMLInputElement).focus();
+      }
+      return;
+    }
+
+    setGlimpseBusyId(productId);
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: emailCandidate,
+          ...(registryName.trim() ? { name: registryName.trim() } : {}),
+          source: "prive_glimpse",
+          pageKey: "prive",
+        }),
+      });
+      if (res.ok) {
+        setGlimpseNotifiedIds((prev) => ({ ...prev, [productId]: true }));
+      }
+    } catch {
+      // Ignore transient network errors
+    } finally {
+      setGlimpseBusyId(null);
     }
   };
 
@@ -176,7 +222,7 @@ export default function FlagshipPriveClient({
     },
     {
       num: "02",
-      title: "COUTURE-WEIGHT CONSTRUCTION",
+      title: "HANDMADE ARCHIVAL CONSTRUCTION",
       body: "Custom-milled heavy shells, hand-finished linings, and reinforced architectural seam geometry.",
     },
     {
@@ -234,7 +280,7 @@ export default function FlagshipPriveClient({
                 className="mt-4 max-w-xl text-sm leading-relaxed sm:text-base"
               >
                 {priveConfig?.tagline ||
-                  "Ultra-limited numbered drops, 1-of-1 couture-weight outerwear, and private salon releases."}
+                  "Numbered handmade drops, 1-of-1 archive pieces, and exclusive community releases."}
               </p>
 
               <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
@@ -494,13 +540,17 @@ export default function FlagshipPriveClient({
                   style={{ color: palette.accent }}
                   className="font-mono text-[10px] font-bold uppercase tracking-[0.2em]"
                 >
-                  PRIVATE COLLECTOR ACCESS GATED
+                  {isHandmadeGlimpses
+                    ? "HANDMADE ATELIER GLIMPSES · SPOTLIGHT PREVIEW"
+                    : "PRIVATE COLLECTOR ACCESS GATED"}
                 </span>
                 <p
                   style={{ color: palette.muted }}
                   className="mt-1 text-xs leading-relaxed sm:text-sm"
                 >
-                  Sign in with an admitted account or activate local preview to open individual piece specifications and sizing.
+                  {isHandmadeGlimpses
+                    ? "Move your cursor over any garment plate to lift the veil and request priority unveil notice below."
+                    : "Sign in with an admitted account or activate local preview to open individual piece specifications and sizing."}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -537,10 +587,37 @@ export default function FlagshipPriveClient({
               const imgSrc = getFlagshipProductImage(
                 product,
                 index,
-                canOpenDropProducts && !product.isMystery
+                (canOpenDropProducts || isHandmadeGlimpses) && !product.isMystery
               );
+              const spot = spotlightByCard[product._id];
+              const isGlimpseNotified = Boolean(glimpseNotifiedIds[product._id]);
               const cardBody = (
                 <article
+                  onPointerMove={(e) => {
+                    if (!isHandmadeGlimpses) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    if (rect.width > 0 && rect.height > 0) {
+                      setSpotlightByCard((prev) => ({
+                        ...prev,
+                        [product._id]: {
+                          x: ((e.clientX - rect.left) / rect.width) * 100,
+                          y: ((e.clientY - rect.top) / rect.height) * 100,
+                          active: true,
+                        },
+                      }));
+                    }
+                  }}
+                  onPointerLeave={() => {
+                    if (!isHandmadeGlimpses) return;
+                    setSpotlightByCard((prev) => ({
+                      ...prev,
+                      [product._id]: {
+                        x: prev[product._id]?.x ?? 50,
+                        y: prev[product._id]?.y ?? 50,
+                        active: false,
+                      },
+                    }));
+                  }}
                   style={{
                     backgroundColor: palette.surface,
                     borderColor: palette.border,
@@ -552,8 +629,24 @@ export default function FlagshipPriveClient({
                       <img
                         src={imgSrc}
                         alt={title}
-                        className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
+                        className={cn(
+                          "h-full w-full object-cover object-center transition-all duration-700 group-hover:scale-[1.03]",
+                          isHandmadeGlimpses && !spot?.active
+                            ? "scale-[1.02] opacity-70 blur-[2px]"
+                            : ""
+                        )}
                       />
+                      {isHandmadeGlimpses ? (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+                          style={{
+                            background: spot?.active
+                              ? `radial-gradient(220px circle at ${spot.x}% ${spot.y}%, rgba(201,169,110,0.16), rgba(7,7,9,0.72) 70%)`
+                              : "radial-gradient(220px circle at 50% 45%, rgba(201,169,110,0.08), rgba(7,7,9,0.78) 70%)",
+                          }}
+                        />
+                      ) : null}
                       <div className="absolute top-3 left-3 flex items-center gap-2">
                         <span
                           style={{
@@ -578,7 +671,13 @@ export default function FlagshipPriveClient({
                           className="absolute top-3 right-3 inline-flex items-center gap-1 border px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.14em]"
                         >
                           <Lock className="h-2.5 w-2.5" />
-                          <span>{product.isMystery ? "VEILED" : "PREVIEW"}</span>
+                          <span>
+                            {isHandmadeGlimpses
+                              ? "ATELIER GLIMPSE"
+                              : product.isMystery
+                                ? "VEILED"
+                                : "PREVIEW"}
+                          </span>
                         </span>
                       ) : null}
                     </div>
@@ -605,7 +704,7 @@ export default function FlagshipPriveClient({
 
                   <div
                     style={{ borderColor: palette.border }}
-                    className="flex items-center justify-between border-t px-5 py-3.5 font-mono text-xs"
+                    className="flex items-center justify-between gap-2 border-t px-5 py-3.5 font-mono text-xs"
                   >
                     <span
                       style={{ color: palette.accent }}
@@ -613,15 +712,42 @@ export default function FlagshipPriveClient({
                     >
                       {formatInr(product.priceInr)}
                     </span>
-                    <span
-                      style={{ color: palette.muted }}
-                      className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em]"
-                    >
-                      <span>
-                        {canOpenDropProducts ? "INSPECT PIECE" : "GATED ACCESS"}
+                    {isHandmadeGlimpses ? (
+                      <button
+                        type="button"
+                        suppressHydrationWarning
+                        disabled={glimpseBusyId === product._id}
+                        onClick={() => void handleNotifyGlimpse(product._id, title)}
+                        style={{
+                          borderColor: palette.accent,
+                          color: isGlimpseNotified
+                            ? palette.accentForeground
+                            : palette.accent,
+                          backgroundColor: isGlimpseNotified
+                            ? palette.accent
+                            : "transparent",
+                        }}
+                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 border px-3 font-mono text-[9px] font-bold uppercase tracking-[0.14em] transition-colors"
+                      >
+                        <span>
+                          {isGlimpseNotified
+                            ? "NOTIFIED"
+                            : glimpseBusyId === product._id
+                              ? "SAVING..."
+                              : "NOTIFY WHEN UNVEILED"}
+                        </span>
+                      </button>
+                    ) : (
+                      <span
+                        style={{ color: palette.muted }}
+                        className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em]"
+                      >
+                        <span>
+                          {canOpenDropProducts ? "INSPECT PIECE" : "GATED ACCESS"}
+                        </span>
+                        <ArrowRight className="h-3 w-3" />
                       </span>
-                      <ArrowRight className="h-3 w-3" />
-                    </span>
+                    )}
                   </div>
                 </article>
               );
@@ -699,8 +825,9 @@ export default function FlagshipPriveClient({
             ))}
           </div>
 
-          {/* Private Registry Capture */}
+          {/* Private Community Application & Waitlist Capture */}
           <div
+            id="prive-waitlist"
             style={{ backgroundColor: palette.bg, borderColor: palette.border }}
             className="grid grid-cols-1 items-center gap-6 border p-6 sm:p-10 lg:grid-cols-12"
           >
@@ -709,16 +836,16 @@ export default function FlagshipPriveClient({
                 style={{ color: palette.accent }}
                 className="font-mono text-[10px] font-bold uppercase tracking-[0.22em]"
               >
-                PRIVATE SALON REGISTRY
+                APPLY FOR KNITX PRIVÉ COMMUNITY
               </span>
               <h3 className="mt-2 font-editorial text-2xl italic sm:text-4xl">
-                Request Priority Salon Invitations
+                Join the KNITX Privé Community
               </h3>
               <p
                 style={{ color: palette.muted }}
                 className="mt-2 max-w-lg text-sm leading-relaxed"
               >
-                Receive private release links and film dispatches before limited runs open publicly.
+                Submit your email and optional Instagram handle to apply for upcoming handmade releases, community ballots, and preview notices.
               </p>
             </div>
 
@@ -729,12 +856,27 @@ export default function FlagshipPriveClient({
             >
               <div className="flex flex-col gap-2.5 sm:flex-row">
                 <input
+                  type="text"
+                  suppressHydrationWarning
+                  value={registryName}
+                  onChange={(e) => setRegistryName(e.target.value)}
+                  placeholder="Name or @instagram (optional)"
+                  aria-label="Name or Instagram handle for Privé community application"
+                  style={{
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    color: palette.ink,
+                  }}
+                  className="min-h-[46px] border px-3.5 text-sm focus:outline-none sm:w-52"
+                />
+                <input
+                  id="kx-prive-community-email"
                   type="email"
                   suppressHydrationWarning
                   value={registryEmail}
                   onChange={(e) => setRegistryEmail(e.target.value)}
-                  placeholder="collector@domain.com"
-                  aria-label="Email for Privé registry"
+                  placeholder="you@domain.com"
+                  aria-label="Email for Privé community application"
                   style={{
                     backgroundColor: palette.surface,
                     borderColor: palette.border,
@@ -752,7 +894,7 @@ export default function FlagshipPriveClient({
                   }}
                   className="inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 px-6 font-mono text-[11px] font-bold uppercase tracking-[0.18em] transition-opacity hover:opacity-90 disabled:opacity-60"
                 >
-                  <span>{registryBusy ? "SAVING..." : "JOIN REGISTRY"}</span>
+                  <span>{registryBusy ? "SAVING..." : "APPLY TO PRIVÉ"}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>

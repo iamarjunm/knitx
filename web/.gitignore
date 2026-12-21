@@ -1,3 +1,5 @@
-# Local storefront runtime config cache (Sprint 10)
+# Local storefront runtime caches (Sprint 10 / 14)
 .knitx-storefront-config.json
 .knitx-storefront-config.json.tmp-*
+.knitx-analytics.json
+.knitx-analytics.json.tmp-*

@@ -10,6 +10,8 @@ interface OfferGameWidgetProps {
   pageKey?: ManagedPageKey;
   source?: string;
   className?: string;
+  darkSurface?: boolean;
+  forceMount?: boolean;
 }
 
 interface ClaimApiResponse {
@@ -35,9 +37,22 @@ export default function OfferGameWidget({
   pageKey = "core",
   source = "core_game",
   className,
+  darkSurface = false,
+  forceMount = false,
 }: OfferGameWidgetProps) {
-  const { config, resolvedPalette } = useStorefrontConfig();
+  const { config, resolvedPalette: themePalette } = useStorefrontConfig();
   const { engagement, coreStore } = config;
+  const resolvedPalette = darkSurface
+    ? {
+        bg: "#070709",
+        surface: "#111114",
+        ink: "#F5F0E8",
+        muted: "#9D9589",
+        accent: "#C9A96E",
+        accentForeground: "#070709",
+        border: "rgba(201, 169, 110, 0.32)",
+      }
+    : themePalette;
 
   const [email, setEmail] = useState("");
   const [selectedTile, setSelectedTile] = useState<number | null>(null);
@@ -67,8 +82,11 @@ export default function OfferGameWidget({
     return `conic-gradient(${stops.join(", ")})`;
   }, [activePalette]);
 
-  // Only mount when explicitly enabled by admin
-  if (!engagement.gameEnabled || engagement.gameType === "none") {
+  // Only mount when explicitly enabled by admin (or forced inside launch modal)
+  if (
+    (!forceMount && !engagement.gameEnabled) ||
+    engagement.gameType === "none"
+  ) {
     return null;
   }
 

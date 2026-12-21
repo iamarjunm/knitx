@@ -573,7 +573,7 @@ export default function FlagshipArchiveClient({
                   }}
                   className="mt-3 border-b pb-6 font-mono text-[11px] tracking-[0.14em] uppercase"
                 >
-                  CURATED COLORWAYS · 400–460 GSM
+                  CURATED COLORWAYS · {config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM"}
                 </p>
 
                 <p
