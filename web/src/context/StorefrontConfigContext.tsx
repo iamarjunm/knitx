@@ -6,18 +6,30 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
   DEFAULT_STOREFRONT_CONFIG,
   mergeStorefrontConfigV2,
+  pickNewestStorefrontConfig,
   resolveThemeVisuals,
   type ResolvedThemeVisuals,
   type StorefrontConfig,
+  type StorefrontConfigCandidate,
+  type StorefrontConfigSource,
   type ThemePalette,
 } from "@/lib/core-catalog";
 
 const CONFIG_STORAGE_KEY = "knitx_storefront_config_v12";
+
+export interface SaveStorefrontResult {
+  ok: boolean;
+  persistedToStudio: boolean;
+  persistedToDisk?: boolean;
+  studioError?: string;
+  error?: string;
+}
 
 export function applyThemeVisualsToDocument(visuals: ResolvedThemeVisuals): void {
   if (typeof document === "undefined") return;
@@ -72,16 +84,35 @@ interface StorefrontConfigContextValue {
   updateConfig: (
     patch: Partial<StorefrontConfig>,
     adminPasscode?: string
-  ) => Promise<{ ok: boolean; persistedToStudio: boolean; error?: string }>;
-  resetConfig: (
-    adminPasscode?: string
-  ) => Promise<{ ok: boolean; persistedToStudio: boolean; error?: string }>;
+  ) => Promise<SaveStorefrontResult>;
+  resetConfig: (adminPasscode?: string) => Promise<SaveStorefrontResult>;
   refreshConfig: () => Promise<void>;
 }
 
 const StorefrontConfigContext = createContext<
   StorefrontConfigContextValue | undefined
 >(undefined);
+
+function readCachedLocalConfig(): StorefrontConfig | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(CONFIG_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StorefrontConfig>;
+    return mergeStorefrontConfigV2(parsed, DEFAULT_STOREFRONT_CONFIG);
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedLocalConfig(cfg: StorefrontConfig): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(cfg));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 export function StorefrontConfigProvider({
   children,
@@ -91,8 +122,18 @@ export function StorefrontConfigProvider({
   const [config, setConfig] = useState<StorefrontConfig>(
     DEFAULT_STOREFRONT_CONFIG
   );
+  const configRef = useRef<StorefrontConfig>(DEFAULT_STOREFRONT_CONFIG);
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
+
+  const commitLocalState = useCallback((next: StorefrontConfig) => {
+    configRef.current = next;
+    applyThemeVisualsToDocument(
+      resolveThemeVisuals(next.theme, next.coreStore.collections)
+    );
+    setConfig(next);
+    writeCachedLocalConfig(next);
+  }, []);
 
   const resolvedVisuals = useMemo<ResolvedThemeVisuals>(
     () => resolveThemeVisuals(config.theme, config.coreStore.collections),
@@ -107,64 +148,70 @@ export function StorefrontConfigProvider({
   }, [resolvedVisuals]);
 
   const refreshConfig = useCallback(async () => {
+    const localCached = readCachedLocalConfig();
+    const controller = new AbortController();
+    const timer =
+      typeof window !== "undefined"
+        ? window.setTimeout(() => controller.abort(), 3500)
+        : null;
+
     try {
       const res = await fetch("/api/admin/settings", {
         method: "GET",
         cache: "no-store",
+        signal: controller.signal,
       });
       if (res.ok) {
         const data = (await res.json()) as {
           config?: Partial<StorefrontConfig>;
+          source?: StorefrontConfigSource;
         };
         if (data.config) {
-          const merged = mergeStorefrontConfigV2(
+          const serverMerged = mergeStorefrontConfigV2(
             data.config,
             DEFAULT_STOREFRONT_CONFIG
           );
-          setConfig(merged);
-          if (typeof window !== "undefined") {
-            window.localStorage.setItem(
-              CONFIG_STORAGE_KEY,
-              JSON.stringify(merged)
-            );
+          const serverSource: StorefrontConfigSource =
+            data.source ||
+            (serverMerged.configUpdatedAt > 0 ? "studio" : "default");
+
+          // Never overwrite a saved localStorage config with an unstamped default fallback
+          if (localCached && serverSource === "default") {
+            commitLocalState(localCached);
+            return;
           }
+
+          const candidates: Array<StorefrontConfigCandidate<StorefrontConfig>> =
+            [{ config: serverMerged, source: serverSource }];
+          if (localCached) {
+            candidates.push({ config: localCached, source: "memory" });
+          }
+
+          const newest = pickNewestStorefrontConfig(...candidates);
+          commitLocalState(newest.config);
           return;
         }
       }
     } catch {
-      // Fall back to local cache or defaults
-    }
-
-    if (typeof window !== "undefined") {
-      try {
-        const cached = window.localStorage.getItem(CONFIG_STORAGE_KEY);
-        if (cached) {
-          const parsed = JSON.parse(cached) as Partial<StorefrontConfig>;
-          setConfig(mergeStorefrontConfigV2(parsed, DEFAULT_STOREFRONT_CONFIG));
-        }
-      } catch {
-        // Ignore storage errors
+      // Fall back to local cache or current state
+    } finally {
+      if (timer !== null) {
+        window.clearTimeout(timer);
       }
     }
-  }, []);
+
+    if (localCached) {
+      commitLocalState(localCached);
+    }
+  }, [commitLocalState]);
 
   useEffect(() => {
     let active = true;
     (async () => {
-      if (typeof window !== "undefined") {
-        try {
-          const cached = window.localStorage.getItem(CONFIG_STORAGE_KEY);
-          if (cached) {
-            const parsed = JSON.parse(cached) as Partial<StorefrontConfig>;
-            if (active) {
-              setConfig(
-                mergeStorefrontConfigV2(parsed, DEFAULT_STOREFRONT_CONFIG)
-              );
-            }
-          }
-        } catch {
-          // Ignore storage read errors
-        }
+      const localCached = readCachedLocalConfig();
+      if (localCached && active) {
+        configRef.current = localCached;
+        setConfig(localCached);
       }
       await refreshConfig();
       if (active) setLoading(false);
@@ -174,23 +221,20 @@ export function StorefrontConfigProvider({
     };
   }, [refreshConfig]);
 
-  const updateConfig = useCallback(
+  const persistConfig = useCallback(
     async (
-      patch: Partial<StorefrontConfig>,
-      adminPasscode?: string
-    ): Promise<{ ok: boolean; persistedToStudio: boolean; error?: string }> => {
-      const next = mergeStorefrontConfigV2(
-        { ...config, ...patch },
-        DEFAULT_STOREFRONT_CONFIG
-      );
-      setConfig(next);
-      if (typeof window !== "undefined") {
-        try {
-          window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          // Ignore storage errors
-        }
-      }
+      nextBase: StorefrontConfig,
+      adminPasscode?: string,
+      isReset = false
+    ): Promise<SaveStorefrontResult> => {
+      const prevTs = Number.isFinite(configRef.current.configUpdatedAt)
+        ? configRef.current.configUpdatedAt
+        : 0;
+      const stamped: StorefrontConfig = {
+        ...nextBase,
+        configUpdatedAt: Math.max(Date.now(), prevTs + 1),
+      };
+      commitLocalState(stamped);
 
       setSaving(true);
       try {
@@ -200,41 +244,84 @@ export function StorefrontConfigProvider({
             "Content-Type": "application/json",
             ...(adminPasscode ? { "x-knitx-admin-code": adminPasscode } : {}),
           },
-          body: JSON.stringify({ config: next }),
+          body: JSON.stringify(
+            isReset ? { reset: true, config: stamped } : { config: stamped }
+          ),
         });
 
         const data = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
+          config?: Partial<StorefrontConfig>;
           persistedToStudio?: boolean;
+          persistedToDisk?: boolean;
+          studioError?: string;
           error?: string;
         };
 
-        if (!res.ok) {
+        if (!res.ok || data.ok === false) {
           return {
             ok: false,
             persistedToStudio: false,
+            persistedToDisk: Boolean(data.persistedToDisk),
+            studioError: data.studioError,
             error: data.error || "Unable to save settings.",
           };
+        }
+
+        if (data.config) {
+          const authoritative = mergeStorefrontConfigV2(
+            data.config,
+            DEFAULT_STOREFRONT_CONFIG
+          );
+          commitLocalState(authoritative);
         }
 
         return {
           ok: true,
           persistedToStudio: Boolean(data.persistedToStudio),
+          persistedToDisk: Boolean(data.persistedToDisk),
+          studioError: data.studioError,
         };
-      } catch {
-        return { ok: true, persistedToStudio: false };
+      } catch (err) {
+        return {
+          ok: false,
+          persistedToStudio: false,
+          persistedToDisk: false,
+          error:
+            err instanceof Error
+              ? err.message
+              : "Network error while persisting settings.",
+        };
       } finally {
         setSaving(false);
       }
     },
-    [config]
+    [commitLocalState]
+  );
+
+  const updateConfig = useCallback(
+    async (
+      patch: Partial<StorefrontConfig>,
+      adminPasscode?: string
+    ): Promise<SaveStorefrontResult> => {
+      const merged = mergeStorefrontConfigV2(
+        { ...configRef.current, ...patch },
+        DEFAULT_STOREFRONT_CONFIG
+      );
+      return persistConfig(merged, adminPasscode, false);
+    },
+    [persistConfig]
   );
 
   const resetConfig = useCallback(
-    async (adminPasscode?: string) => {
-      return updateConfig(DEFAULT_STOREFRONT_CONFIG, adminPasscode);
+    async (adminPasscode?: string): Promise<SaveStorefrontResult> => {
+      const freshDefault = mergeStorefrontConfigV2(
+        DEFAULT_STOREFRONT_CONFIG,
+        DEFAULT_STOREFRONT_CONFIG
+      );
+      return persistConfig(freshDefault, adminPasscode, true);
     },
-    [updateConfig]
+    [persistConfig]
   );
 
   const value = useMemo<StorefrontConfigContextValue>(

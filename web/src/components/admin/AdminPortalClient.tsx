@@ -506,6 +506,11 @@ export default function AdminPortalClient() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [lastSavedInfo, setLastSavedInfo] = useState<{
+    via: "sanity_disk" | "disk" | "error";
+    studioError?: string;
+    timestamp: number;
+  } | null>(null);
 
   // Operational data
   const [drop, setDrop] = useState<DropCampaign>(FALLBACK_DROP);
@@ -864,21 +869,35 @@ export default function AdminPortalClient() {
     setDraftDirty(true);
   };
 
-  const handlePublishConfig = async (overridePatch?: Partial<StorefrontConfig>) => {
-    const nextConfig = overridePatch ? { ...draft, ...overridePatch } : draft;
-    if (overridePatch) {
+  const handlePublishConfig = async (
+    overrideConfig?: Partial<StorefrontConfig>
+  ) => {
+    const nextConfig: StorefrontConfig = overrideConfig
+      ? { ...draft, ...overrideConfig }
+      : draft;
+    if (overrideConfig) {
       setDraft(nextConfig);
     }
     const result = await updateConfig(nextConfig, adminCode);
     if (result.ok) {
       setDraftDirty(false);
+      setLastSavedInfo({
+        via: result.persistedToStudio ? "sanity_disk" : "disk",
+        studioError: result.studioError,
+        timestamp: Date.now(),
+      });
       pushToast(
         "success",
         result.persistedToStudio
-          ? "Storefront configuration published to Live Store & Studio Sync."
-          : "Storefront configuration published to Live Store (Preview Mode)."
+          ? "Published to Live Store, Sanity CMS & Disk Backup."
+          : "Saved to Live Store & Durable Disk Store."
       );
     } else {
+      setLastSavedInfo({
+        via: "error",
+        studioError: result.error,
+        timestamp: Date.now(),
+      });
       pushToast("error", result.error || "Unable to publish configuration.");
     }
   };
@@ -888,6 +907,11 @@ export default function AdminPortalClient() {
     setDraft(DEFAULT_STOREFRONT_CONFIG);
     setDraftDirty(false);
     if (result.ok) {
+      setLastSavedInfo({
+        via: result.persistedToStudio ? "sanity_disk" : "disk",
+        studioError: result.studioError,
+        timestamp: Date.now(),
+      });
       pushToast("success", "Storefront configuration restored to house defaults.");
     } else {
       pushToast("error", result.error || "Unable to reset configuration.");
@@ -1726,6 +1750,37 @@ export default function AdminPortalClient() {
             </div>
 
             <button
+              id="kx-admin-header-site-gate"
+              type="button"
+              onClick={() => {
+                const nextDraft: StorefrontConfig = {
+                  ...draft,
+                  siteAccess: {
+                    ...draft.siteAccess,
+                    siteWideComingSoon: !draft.siteAccess.siteWideComingSoon,
+                  },
+                };
+                setDraft(nextDraft);
+                void handlePublishConfig(nextDraft);
+              }}
+              disabled={configSaving}
+              suppressHydrationWarning
+              title="Toggle Whole Website Coming Soon gate and save immediately"
+              className={`h-8 px-3 rounded-[2px] border inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors cursor-pointer disabled:opacity-50 ${
+                draft.siteAccess.siteWideComingSoon
+                  ? "border-[#E11D2E] bg-[#E11D2E] text-[#FFFFFF] hover:opacity-90"
+                  : "border-[#E5E5E7] bg-[#FFFFFF] text-[#000000] hover:border-[#000000]"
+              }`}
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>
+                {draft.siteAccess.siteWideComingSoon
+                  ? "WHOLE SITE: COMING SOON"
+                  : "SITE COMING SOON: OFF"}
+              </span>
+            </button>
+
+            <button
               id="kx-admin-save-btn"
               type="button"
               onClick={() => void handlePublishConfig()}
@@ -1804,7 +1859,14 @@ export default function AdminPortalClient() {
           )}
 
           {activeTab === "pages" && (
-            <PagesComingSoonTab draft={draft} patchDraft={patchDraft} />
+            <PagesComingSoonTab
+              draft={draft}
+              patchDraft={patchDraft}
+              onSaveNow={() => void handlePublishConfig()}
+              saving={configSaving}
+              draftDirty={draftDirty}
+              lastSavedInfo={lastSavedInfo}
+            />
           )}
 
           {activeTab === "offers" && (

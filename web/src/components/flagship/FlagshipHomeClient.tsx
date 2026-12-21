@@ -18,6 +18,7 @@ import {
   CORE_COLLECTION_GARMENTS,
   DEFAULT_HOME_SECTIONS,
   isFutureLaunchDate,
+  resolveEffectiveGate,
   type CoreColor,
   type CoreGarment,
   type HomeSectionItem,
@@ -147,10 +148,20 @@ export default function FlagshipHomeClient({
   const cardDesign =
     config.siteAccess?.productCardDesign || "gallery_frameless";
 
+  const coreEnabled =
+    config.subBrands?.core?.enabled !== false && config.coreEnabled !== false;
+  const priveEnabled = config.subBrands?.prive?.enabled !== false;
+
   const homeFocus = config.siteAccess?.homeFocus || "split";
   const homeDropsDisplay =
     config.siteAccess?.homeDropsDisplay || "teaser_strip";
-  const dropsIsLive = dropsGate?.status === "live";
+  const effectiveDropsGate = resolveEffectiveGate(
+    config.siteAccess,
+    config.subBrands,
+    coreEnabled,
+    "drops"
+  );
+  const dropsIsLive = priveEnabled && effectiveDropsGate === null;
 
   const editionLabel = formatDropEditionLabel(
     config.activeDropNumber || drop.dropNumber
@@ -290,19 +301,27 @@ export default function FlagshipHomeClient({
 
             {/* Exact 3-CTA Row */}
             <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-              <Link
-                href={section.customCtaHref?.trim() || "/drops"}
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 bg-[#FFFFFF] px-6 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0A0A0A] transition-opacity hover:opacity-90"
-              >
-                <span>{section.customCtaLabel?.trim() || "ENTER DROP"}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                href="/core"
-                className="inline-flex min-h-[46px] items-center justify-center border border-white/40 bg-black/35 px-6 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-sm transition-colors hover:border-white hover:bg-black/60"
-              >
-                EXPLORE CORE
-              </Link>
+              {coreEnabled ? (
+                <Link
+                  href="/core"
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 bg-[#FFFFFF] px-6 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0A0A0A] transition-opacity hover:opacity-90"
+                >
+                  <span>EXPLORE CORE</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              ) : null}
+              {priveEnabled ? (
+                <Link
+                  href={section.customCtaHref?.trim() || "/prive"}
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 border border-white/40 bg-black/35 px-6 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-sm transition-colors hover:border-white hover:bg-black/60"
+                >
+                  <span>
+                    {section.customCtaLabel?.trim() ||
+                      (dropsIsLive ? "ENTER PRIVÉ" : "KNITX PRIVÉ · SOON")}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              ) : null}
               <Link
                 href="/trailer"
                 className="inline-flex min-h-[46px] items-center justify-center gap-2 border border-white/30 bg-black/25 px-5 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-sm transition-colors hover:border-white hover:bg-black/55"
@@ -333,7 +352,7 @@ export default function FlagshipHomeClient({
   );
 
   const renderDropsSection = (section: HomeSectionItem) => {
-    if (homeDropsDisplay === "hidden") return null;
+    if (!priveEnabled || homeDropsDisplay === "hidden") return null;
 
     if (homeDropsDisplay === "coming_soon_banner") {
       return (
@@ -435,7 +454,7 @@ export default function FlagshipHomeClient({
                   className="h-1.5 w-1.5 shrink-0"
                 />
                 <span style={{ color: resolvedPalette.muted }}>
-                  {editionLabel} LOOKBOOK · {products.length} PIECES
+                  {config.subBrands?.prive?.name || "KNITX PRIVÉ"} · {editionLabel} LOOKBOOK · {products.length} PIECES
                 </span>
               </div>
               <h2 className="kx-display mt-2 font-syne text-3xl font-extrabold uppercase sm:text-5xl">
@@ -522,7 +541,7 @@ export default function FlagshipHomeClient({
   };
 
   const renderCoreSection = (section: HomeSectionItem) => {
-    if (!config.coreEnabled) return null;
+    if (!coreEnabled) return null;
     return (
       <section
         key={section.id}
@@ -938,7 +957,9 @@ export default function FlagshipHomeClient({
     </section>
   );
 
-  const renderCommunityDiptychSection = (section: HomeSectionItem) => (
+  const renderCommunityDiptychSection = (section: HomeSectionItem) => {
+    if (!priveEnabled) return null;
+    return (
     <section
       key={section.id}
       className="overflow-x-clip bg-[#0A0A0A] text-[#FFFFFF]"
@@ -962,8 +983,8 @@ export default function FlagshipHomeClient({
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/35 to-black/25" />
               <div className="relative z-10 flex h-full flex-col justify-end p-7 sm:p-12">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
-                  COMMUNITY BALLOT · {candidateCount} CANDIDATES
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C9A96E]">
+                  {config.subBrands?.prive?.name || "KNITX PRIVÉ"} · COMMUNITY BALLOT · {candidateCount} CANDIDATES
                 </span>
                 <h3 className="mt-2 font-syne text-3xl font-extrabold uppercase text-white sm:text-5xl">
                   VOTE NEXT DROP
@@ -991,8 +1012,8 @@ export default function FlagshipHomeClient({
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/35 to-black/25" />
               <div className="relative z-10 flex h-full flex-col justify-end p-7 sm:p-12">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
-                  OPEN CREATOR BRIEF · CREDITED BY NAME
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C9A96E]">
+                  {config.subBrands?.prive?.name || "KNITX PRIVÉ"} · OPEN CREATOR BRIEF · CREDITED BY NAME
                 </span>
                 <h3 className="mt-2 font-syne text-3xl font-extrabold uppercase text-white sm:text-5xl">
                   SUBMIT YOUR DESIGN
@@ -1025,7 +1046,8 @@ export default function FlagshipHomeClient({
         </Link>
       </div>
     </section>
-  );
+    );
+  };
 
   const renderOfferGameSection = (section: HomeSectionItem) => {
     if (!config.engagement?.gameEnabled) return null;
@@ -1509,7 +1531,9 @@ export default function FlagshipHomeClient({
     );
   };
 
-  const renderDropsComingSoonSection = (section: HomeSectionItem) => (
+  const renderDropsComingSoonSection = (section: HomeSectionItem) => {
+    if (!priveEnabled) return null;
+    return (
     <section
       key={section.id}
       style={{
@@ -1572,12 +1596,12 @@ export default function FlagshipHomeClient({
 
               <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
                 <Link
-                  href={section.customCtaHref?.trim() || "/drops"}
+                  href={section.customCtaHref?.trim() || "/prive"}
                   className="inline-flex min-h-[44px] items-center justify-center gap-2 bg-white px-6 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#0A0A0A] transition-opacity hover:opacity-85"
                 >
                   <span>
                     {section.customCtaLabel?.trim() ||
-                      (dropsIsLive ? "ENTER DROPS" : "VIEW DROP STATUS")}
+                      (dropsIsLive ? "ENTER PRIVÉ" : "VIEW PRIVÉ STATUS")}
                   </span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
@@ -1593,9 +1617,11 @@ export default function FlagshipHomeClient({
         </div>
       </div>
     </section>
-  );
+    );
+  };
 
   const renderCoreSpotlightGridSection = (section: HomeSectionItem) => {
+    if (!coreEnabled) return null;
     const featured = spotlightGarments.slice(0, 4);
     if (featured.length === 0) return null;
 
@@ -1708,6 +1734,7 @@ export default function FlagshipHomeClient({
   };
 
   const renderArchivePreviewSection = (section: HomeSectionItem) => {
+    if (!priveEnabled) return null;
     const timeline = buildFlagshipTimeline(
       config.activeDropNumber || drop.dropNumber,
       config.activeDropTitle || drop.title,

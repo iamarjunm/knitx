@@ -40,13 +40,42 @@ export default function FlagshipDropsClient({
     setMounted(true);
   }, []);
 
+  const priveConfig = config.subBrands?.prive;
+  const priveEnabled = priveConfig?.enabled !== false;
+  const coreEnabled =
+    config.subBrands?.core?.enabled !== false && config.coreEnabled !== false;
+  const privePalette = useMemo(
+    () => ({
+      bg: priveEnabled ? priveConfig?.palette?.bg || "#070709" : resolvedPalette.bg,
+      surface: priveEnabled
+        ? priveConfig?.palette?.surface || "#111114"
+        : resolvedPalette.surface,
+      ink: priveEnabled ? priveConfig?.palette?.ink || "#F5F0E8" : resolvedPalette.ink,
+      muted: priveEnabled
+        ? priveConfig?.palette?.muted || "#9D9589"
+        : resolvedPalette.muted,
+      accent: priveEnabled
+        ? priveConfig?.palette?.accent || "#C9A96E"
+        : resolvedPalette.accent || config.accentColor || "#E11D2E",
+      accentForeground: priveEnabled
+        ? priveConfig?.palette?.accentForeground || "#070709"
+        : resolvedPalette.accentForeground,
+      border: priveEnabled
+        ? priveConfig?.palette?.border || "#262320"
+        : resolvedPalette.border,
+    }),
+    [priveEnabled, priveConfig?.palette, resolvedPalette, config.accentColor]
+  );
+
   const showUnlocked = mounted && isVaultUnlocked;
   const isDropLive =
-    (mounted && config.dropPhase === "live") || drop.phase === "live";
+    (mounted && config.dropPhase === "live") ||
+    drop.phase === "live" ||
+    priveConfig?.status === "live";
   const canOpenDropProducts = showUnlocked || isDropLive;
   const showUser = mounted ? user : null;
   const showPass = mounted ? waitlistPass : null;
-  const accentColor = resolvedPalette.accent || config.accentColor || "#E11D2E";
+  const accentColor = privePalette.accent;
   const cardDesign = config.siteAccess?.productCardDesign || "gallery_frameless";
   const gridColsClass =
     config.gridColumns === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4";
@@ -112,28 +141,45 @@ export default function FlagshipDropsClient({
     const isQueuedOrSignedIn = Boolean(showUser || showPass);
 
     return (
-      <section className="flex min-h-[calc(100svh-3.75rem)] flex-col justify-center bg-white px-4 py-10 text-black sm:px-8 sm:py-14">
+      <section
+        style={{
+          backgroundColor: privePalette.bg,
+          color: privePalette.ink,
+        }}
+        className="flex min-h-[calc(100svh-3.75rem)] flex-col justify-center px-4 py-10 sm:px-8 sm:py-14"
+      >
         <div className="mx-auto w-full max-w-3xl text-center">
-          <div className="inline-flex items-center justify-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#666666] sm:tracking-[0.22em]">
+          <div
+            style={{ color: privePalette.accent }}
+            className="inline-flex items-center justify-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] sm:tracking-[0.22em]"
+          >
             <span
               aria-hidden="true"
               style={{ backgroundColor: accentColor }}
               className="h-2 w-2 shrink-0"
             />
-            <span>{editionLabel} · ACCOUNT-BASED PRIVATE ACCESS</span>
+            <span>
+              {priveConfig?.name || "KNITX PRIVÉ"} · {editionLabel} · PRIVATE ACCESS
+            </span>
           </div>
 
-          <h1 className="mt-4 font-poster text-4xl leading-[0.92] tracking-[0.01em] text-black uppercase break-words sm:text-6xl lg:text-7xl">
-            {editionLabel} — PRIVATE ACCESS
+          <h1 className="mt-4 font-editorial text-4xl leading-[0.94] italic tracking-[-0.01em] break-words sm:text-6xl lg:text-7xl">
+            {editionLabel} — Private Salon
           </h1>
 
-          <p className="mx-auto mt-3.5 max-w-lg text-sm leading-relaxed text-[#666666] sm:mt-4">
+          <p
+            style={{ color: privePalette.muted }}
+            className="mx-auto mt-3.5 max-w-lg text-sm leading-relaxed sm:mt-4"
+          >
             Publicly released designs are previewed below. Full product pages
             and veiled silhouettes unlock automatically once your account
             receives drop access or the drop goes live.
           </p>
 
-          <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.16em] text-[#666666] sm:tracking-[0.18em]">
+          <p
+            style={{ color: privePalette.muted }}
+            className="mt-2 font-mono text-[10px] uppercase tracking-[0.16em] sm:tracking-[0.18em]"
+          >
             {products.length} PIECES · {revealedCount} PREVIEWED · {veiledCount}{" "}
             VEILED
           </p>
@@ -156,23 +202,39 @@ export default function FlagshipDropsClient({
                       : ""
                   )}
                 >
-                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F4F4F5]">
+                  <div
+                    style={{ backgroundColor: privePalette.surface, borderColor: privePalette.border }}
+                    className="relative aspect-[3/4] w-full overflow-hidden border"
+                  >
                     <img
                       src={getFlagshipProductImage(product, index, false)}
                       alt={cleanFlagshipText(product.title)}
                       className="h-full w-full object-cover object-center"
                     />
-                    <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-1 bg-white/92 px-1.5 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.12em] text-black">
+                    <span
+                      style={{
+                        backgroundColor: privePalette.bg,
+                        color: privePalette.ink,
+                        borderColor: privePalette.border,
+                      }}
+                      className="absolute top-1.5 right-1.5 inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.12em]"
+                    >
                       <Lock className="h-2 w-2" />
                       <span>PREVIEW</span>
                     </span>
                   </div>
-                  <p className="truncate font-sans text-[10px] font-semibold uppercase tracking-[0.04em] text-black">
+                  <p className="truncate font-sans text-[10px] font-semibold uppercase tracking-[0.04em]">
                     {cleanFlagshipText(product.title)}
                   </p>
-                  <div className="flex items-center justify-between gap-1 font-mono text-[9px] uppercase tracking-[0.1em] text-[#666666]">
+                  <div
+                    style={{ color: privePalette.muted }}
+                    className="flex items-center justify-between gap-1 font-mono text-[9px] uppercase tracking-[0.1em]"
+                  >
                     <span>{product.serialCode}</span>
-                    <span className="font-medium text-black tabular-nums">
+                    <span
+                      style={{ color: privePalette.accent }}
+                      className="font-medium tabular-nums"
+                    >
                       {formatInr(product.priceInr)}
                     </span>
                   </div>
@@ -188,22 +250,40 @@ export default function FlagshipDropsClient({
                 suppressHydrationWarning
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
-                className="min-h-[48px] flex-1 cursor-pointer bg-black px-6 py-3.5 font-sans text-[11px] font-bold uppercase tracking-[0.18em] text-white transition-opacity hover:opacity-85 sm:h-13 sm:px-7 sm:tracking-[0.2em]"
+                style={{
+                  backgroundColor: privePalette.accent,
+                  color: privePalette.accentForeground,
+                }}
+                className="min-h-[48px] flex-1 cursor-pointer px-6 py-3.5 font-sans text-[11px] font-bold uppercase tracking-[0.18em] transition-opacity hover:opacity-85 sm:h-13 sm:px-7 sm:tracking-[0.2em]"
               >
                 SIGN IN TO CHECK ACCESS
               </button>
               <Link
                 href="/#waitlist"
-                className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 border border-black bg-white px-6 py-3.5 font-sans text-[11px] font-bold uppercase tracking-[0.18em] text-black transition-colors hover:bg-black hover:text-white sm:h-13 sm:px-7 sm:tracking-[0.2em]"
+                style={{
+                  borderColor: privePalette.border,
+                  backgroundColor: privePalette.surface,
+                  color: privePalette.ink,
+                }}
+                className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 border px-6 py-3.5 font-sans text-[11px] font-bold uppercase tracking-[0.18em] transition-opacity hover:opacity-85 sm:h-13 sm:px-7 sm:tracking-[0.2em]"
               >
                 <span>JOIN THE WAITLIST</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           ) : (
-            <div className="mx-auto max-w-lg border border-black/15 bg-[#F4F4F5] p-5 text-left sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3.5">
-                <div className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-black">
+            <div
+              style={{
+                borderColor: privePalette.border,
+                backgroundColor: privePalette.surface,
+              }}
+              className="mx-auto max-w-lg border p-5 text-left sm:p-6"
+            >
+              <div
+                style={{ borderColor: privePalette.border }}
+                className="flex flex-wrap items-center justify-between gap-2 border-b pb-3.5"
+              >
+                <div className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.2em]">
                   <span
                     aria-hidden="true"
                     style={{ backgroundColor: accentColor }}
@@ -212,19 +292,22 @@ export default function FlagshipDropsClient({
                   <span>ACCOUNT QUEUED</span>
                 </div>
                 {showPass ? (
-                  <span className="font-mono text-xs font-bold tracking-[0.14em] text-black">
+                  <span className="font-mono text-xs font-bold tracking-[0.14em]">
                     #{String(showPass.position).padStart(4, "0")}
                   </span>
                 ) : null}
               </div>
 
               {memberEmail ? (
-                <p className="mt-3.5 break-all font-mono text-xs font-semibold text-black">
+                <p className="mt-3.5 break-all font-mono text-xs font-semibold">
                   {memberEmail}
                 </p>
               ) : null}
 
-              <p className="mt-2 text-sm leading-relaxed text-[#666666]">
+              <p
+                style={{ color: privePalette.muted }}
+                className="mt-2 text-sm leading-relaxed"
+              >
                 Your account is on the waitlist. As soon as your account is
                 granted access, this drop unlocks automatically—no access code
                 required.
@@ -236,14 +319,14 @@ export default function FlagshipDropsClient({
                     suppressHydrationWarning
                     type="button"
                     onClick={() => setAuthModalOpen(true)}
-                    className="cursor-pointer font-sans text-[11px] font-bold uppercase tracking-[0.16em] text-black underline underline-offset-4 transition-opacity hover:opacity-70"
+                    className="cursor-pointer font-sans text-[11px] font-bold uppercase tracking-[0.16em] underline underline-offset-4 transition-opacity hover:opacity-70"
                   >
                     SIGN IN TO SYNC ACCOUNT
                   </button>
                 ) : !showPass ? (
                   <Link
                     href="/#waitlist"
-                    className="inline-flex items-center gap-1.5 font-sans text-[11px] font-bold uppercase tracking-[0.16em] text-black underline underline-offset-4 transition-opacity hover:opacity-70"
+                    className="inline-flex items-center gap-1.5 font-sans text-[11px] font-bold uppercase tracking-[0.16em] underline underline-offset-4 transition-opacity hover:opacity-70"
                   >
                     <span>JOIN THE WAITLIST</span>
                     <ArrowRight className="h-3 w-3" />
@@ -254,26 +337,40 @@ export default function FlagshipDropsClient({
           )}
 
           {/* Subtle Navigation Links */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-4 font-mono text-[11px] uppercase tracking-[0.14em] text-[#666666]">
-            {config.coreEnabled ? (
+          <div
+            style={{ color: privePalette.muted }}
+            className="mt-6 flex flex-wrap items-center justify-center gap-4 font-mono text-[11px] uppercase tracking-[0.14em]"
+          >
+            {coreEnabled ? (
               <Link
                 href="/core"
-                className="inline-flex items-center gap-1 transition-colors hover:text-black"
+                className="inline-flex items-center gap-1 transition-opacity hover:opacity-80"
               >
-                <span>CORE WARDROBE</span>
-                <ArrowRight className="h-3 w-3" />
+                <span>← KNITX CORE</span>
               </Link>
             ) : null}
 
-            {config.coreEnabled ? (
-              <span aria-hidden="true" className="text-neutral-300">
+            {coreEnabled ? (
+              <span aria-hidden="true" className="opacity-40">
                 ·
               </span>
             ) : null}
 
             <Link
+              href="/prive"
+              className="inline-flex items-center gap-1 transition-opacity hover:opacity-80"
+            >
+              <span>PRIVÉ SALON</span>
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+
+            <span aria-hidden="true" className="opacity-40">
+              ·
+            </span>
+
+            <Link
               href="/archive"
-              className="inline-flex items-center gap-1 transition-colors hover:text-black"
+              className="inline-flex items-center gap-1 transition-opacity hover:opacity-80"
             >
               <span>EDITIONS ARCHIVE</span>
               <ArrowRight className="h-3 w-3" />
@@ -281,12 +378,16 @@ export default function FlagshipDropsClient({
           </div>
 
           {/* Whisper-Quiet Founder / Demo Local Preview Trigger */}
-          <div className="mt-10 border-t border-black/10 pt-5">
+          <div
+            style={{ borderColor: privePalette.border }}
+            className="mt-10 border-t pt-5"
+          >
             <button
               suppressHydrationWarning
               type="button"
               onClick={() => unlockVaultDemo()}
-              className="cursor-pointer font-mono text-[10px] tracking-[0.14em] text-neutral-400 underline-offset-4 transition-colors hover:text-black hover:underline"
+              style={{ color: privePalette.muted }}
+              className="cursor-pointer font-mono text-[10px] tracking-[0.14em] underline-offset-4 transition-opacity hover:underline hover:opacity-90"
             >
               Preview Unlocked Drop
             </button>
@@ -297,41 +398,69 @@ export default function FlagshipDropsClient({
   }
 
   // =========================================================================
-  // UNLOCKED STATE: PURE-WHITE SSENSE / BLUORNG FLAGSHIP DROP CATALOG
+  // UNLOCKED STATE: KNITX PRIVÉ LUXURY DROP SALON CATALOG
   // =========================================================================
   return (
-    <div className="min-h-screen bg-white text-black">
+    <div
+      style={{ backgroundColor: privePalette.bg, color: privePalette.ink }}
+      className="min-h-screen"
+    >
       {/* Crisp Drop Catalog Header */}
-      <section className="border-b border-black/10 bg-white px-4 py-8 sm:px-8 sm:py-14">
+      <section
+        style={{ borderColor: privePalette.border }}
+        className="border-b px-4 py-8 sm:px-8 sm:py-14"
+      >
         <div className="mx-auto flex max-w-[1600px] flex-col gap-5 sm:gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#666666] sm:tracking-[0.22em]">
+            <div
+              style={{ color: privePalette.accent }}
+              className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] sm:tracking-[0.22em]"
+            >
               <Unlock style={{ color: accentColor }} className="h-3 w-3 shrink-0" />
               <span>
+                {priveConfig?.name || "KNITX PRIVÉ"} · EXCLUSIVE DROPS ·{" "}
                 {editionLabel} ·{" "}
                 {isDropLive && !showUnlocked
                   ? "DROP RELEASE LIVE"
                   : "PRIVATE ACCESS ACTIVE"}
               </span>
             </div>
-            <h1 className="mt-2 font-poster text-4xl leading-[0.92] tracking-[0.01em] text-black uppercase break-words sm:text-6xl">
+            <h1 className="mt-2 font-editorial text-4xl leading-[0.94] italic sm:text-6xl">
               {cleanTitle}
             </h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <Link
+              href="/prive"
+              style={{
+                borderColor: privePalette.border,
+                color: privePalette.ink,
+              }}
+              className="inline-flex min-h-[40px] items-center gap-2 border px-4 py-2 font-sans text-[11px] font-bold uppercase tracking-[0.16em] transition-opacity hover:opacity-80 sm:px-5 sm:py-2.5"
+            >
+              <span>PRIVÉ SALON</span>
+            </Link>
+            <Link
               href="/archive"
-              className="inline-flex min-h-[40px] items-center gap-2 border border-black/20 px-4 py-2 font-sans text-[11px] font-bold uppercase tracking-[0.16em] text-black transition-colors hover:border-black sm:px-5 sm:py-2.5"
+              style={{
+                borderColor: privePalette.border,
+                color: privePalette.ink,
+              }}
+              className="inline-flex min-h-[40px] items-center gap-2 border px-4 py-2 font-sans text-[11px] font-bold uppercase tracking-[0.16em] transition-opacity hover:opacity-80 sm:px-5 sm:py-2.5"
             >
               <span>ARCHIVE</span>
             </Link>
-            {config.coreEnabled ? (
+            {coreEnabled ? (
               <Link
                 href="/core"
-                className="inline-flex min-h-[40px] items-center gap-2 border border-black/20 px-4 py-2 font-sans text-[11px] font-bold uppercase tracking-[0.16em] text-black transition-colors hover:border-black sm:px-5 sm:py-2.5"
+                style={{
+                  borderColor: privePalette.border,
+                  color: privePalette.muted,
+                }}
+                className="inline-flex min-h-[40px] items-center gap-2 border px-4 py-2 font-sans text-[11px] font-bold uppercase tracking-[0.16em] transition-opacity hover:opacity-90 sm:px-5 sm:py-2.5"
               >
-                <span>CORE WARDROBE</span>
+                <span>← KNITX CORE</span>
               </Link>
             ) : null}
             {showUnlocked ? (
@@ -339,7 +468,12 @@ export default function FlagshipDropsClient({
                 suppressHydrationWarning
                 type="button"
                 onClick={() => lockVaultPreview()}
-                className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 border border-black bg-black px-4 py-2 font-sans text-[11px] font-bold uppercase tracking-[0.16em] text-white transition-opacity hover:opacity-85 sm:px-5 sm:py-2.5"
+                style={{
+                  borderColor: privePalette.accent,
+                  backgroundColor: privePalette.accent,
+                  color: privePalette.accentForeground,
+                }}
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 border px-4 py-2 font-sans text-[11px] font-bold uppercase tracking-[0.16em] transition-opacity hover:opacity-85 sm:px-5 sm:py-2.5"
               >
                 <Lock className="h-3 w-3" />
                 <span>LOCK ACCESS</span>
@@ -349,10 +483,14 @@ export default function FlagshipDropsClient({
         </div>
       </section>
 
-      {/* Sticky Pure-White Filter Bar */}
+      {/* Sticky Filter Bar */}
       <div
+        style={{
+          borderColor: privePalette.border,
+          backgroundColor: `color-mix(in srgb, ${privePalette.bg} 92%, transparent)`,
+        }}
         className={cn(
-          "sticky z-30 border-b border-black/10 bg-white/95 backdrop-blur-md",
+          "sticky z-30 border-b backdrop-blur-md",
           showAnnouncement ? "top-[92px]" : "top-[60px]"
         )}
       >
@@ -376,12 +514,18 @@ export default function FlagshipDropsClient({
                   key={filter.id}
                   type="button"
                   onClick={() => setActiveFilter(filter.id)}
-                  className={cn(
-                    "min-h-[36px] shrink-0 cursor-pointer whitespace-nowrap px-3.5 py-2 font-sans text-[10px] font-bold uppercase tracking-[0.16em] transition-colors",
+                  style={
                     active
-                      ? "bg-black text-white"
-                      : "bg-[#F4F4F5] text-[#666666] hover:bg-neutral-200 hover:text-black"
-                  )}
+                      ? {
+                          backgroundColor: privePalette.accent,
+                          color: privePalette.accentForeground,
+                        }
+                      : {
+                          backgroundColor: privePalette.surface,
+                          color: privePalette.muted,
+                        }
+                  }
+                  className="min-h-[36px] shrink-0 cursor-pointer whitespace-nowrap px-3.5 py-2 font-sans text-[10px] font-bold uppercase tracking-[0.16em] transition-colors"
                 >
                   {filter.label}
                 </button>
@@ -389,7 +533,10 @@ export default function FlagshipDropsClient({
             })}
           </div>
 
-          <span className="hidden shrink-0 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.18em] text-[#666666] sm:inline">
+          <span
+            style={{ color: privePalette.muted }}
+            className="hidden shrink-0 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.18em] sm:inline"
+          >
             {filteredProducts.length} PIECES SHOWN · ZERO RESTOCKS
           </span>
         </div>
@@ -410,8 +557,9 @@ export default function FlagshipDropsClient({
               index={index}
               design={cardDesign}
               showClear={true}
-              resolvedPalette={resolvedPalette}
+              resolvedPalette={privePalette}
               accentColor={accentColor}
+              surfaceTone={priveEnabled ? "prive" : "light"}
               hoverBarLabel="VIEW PRODUCT · SELECT SIZE"
             />
           ))}

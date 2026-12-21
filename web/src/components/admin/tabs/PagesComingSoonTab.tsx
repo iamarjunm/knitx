@@ -16,18 +16,23 @@ import {
 } from "lucide-react";
 import {
   DEFAULT_HOME_SECTIONS,
+  DEFAULT_SUB_BRANDS_CONFIG,
   HOME_SECTION_CATALOG,
   MANAGED_PAGE_KEYS,
   PRODUCT_CARD_DESIGNS,
   reorderOrderedItems,
   type ComingSoonGate,
+  type CoreSubBrandConfig,
   type GateStatus,
   type HomeSectionItem,
   type HomeSectionType,
   type ManagedPageKey,
+  type PriveSubBrandConfig,
   type ProductCardDesign,
   type SiteAccessConfig,
   type StorefrontConfig,
+  type SubBrandThemeTokens,
+  type SubBrandsConfig,
 } from "@/lib/core-catalog";
 
 interface PagesComingSoonTabProps {
@@ -36,7 +41,23 @@ interface PagesComingSoonTabProps {
     key: K,
     value: StorefrontConfig[K]
   ) => void;
+  onSaveNow?: () => void;
+  saving?: boolean;
+  draftDirty?: boolean;
+  lastSavedInfo?: {
+    via: "sanity_disk" | "disk" | "error";
+    studioError?: string;
+    timestamp: number;
+  } | null;
 }
+
+const GATE_BG_PRESETS = [
+  { label: "Editorial Light Hero", url: "/images/hero-editorial-light.jpg" },
+  { label: "Privé Shadow Runway", url: "/images/v13-drops-shadow-runway.jpg" },
+  { label: "Archive Bomber Studio", url: "/images/v12-drop-bomber-studio.jpg" },
+  { label: "Core Obsidian Hoodie", url: "/images/v13-core-hoodie-obsidian.jpg" },
+  { label: "Sunlit Atelier", url: "/images/v12-atelier-sunlit.jpg" },
+] as const;
 
 const GATE_STATUS_OPTIONS: Array<{ value: GateStatus; label: string }> = [
   { value: "live", label: "Live" },
@@ -124,8 +145,13 @@ function renderCardDesignPreview(design: ProductCardDesign) {
 export default function PagesComingSoonTab({
   draft,
   patchDraft,
+  onSaveNow,
+  saving = false,
+  draftDirty = false,
+  lastSavedInfo = null,
 }: PagesComingSoonTabProps) {
   const { siteAccess } = draft;
+  const subBrands: SubBrandsConfig = draft.subBrands || DEFAULT_SUB_BRANDS_CONFIG;
 
   const homeSections = Array.isArray(siteAccess.homeSections)
     ? siteAccess.homeSections
@@ -153,6 +179,90 @@ export default function PagesComingSoonTab({
           ...siteAccess.pages[key],
           ...patch,
         },
+      },
+    });
+    if (key === "prive") {
+      const privePatch: Partial<PriveSubBrandConfig> = {};
+      if (patch.status !== undefined) privePatch.status = patch.status;
+      if (patch.launchDate !== undefined) privePatch.launchDate = patch.launchDate;
+      if (patch.showTrailerButton !== undefined) {
+        privePatch.trailerEnabled = patch.showTrailerButton;
+      }
+      if (patch.backgroundImage !== undefined) {
+        privePatch.backgroundImage = patch.backgroundImage;
+      }
+      if (patch.eyebrow !== undefined) privePatch.eyebrow = patch.eyebrow;
+      if (Object.keys(privePatch).length > 0) {
+        patchDraft("subBrands", {
+          ...subBrands,
+          prive: { ...subBrands.prive, ...privePatch },
+        });
+      }
+    }
+  };
+
+  const updateCoreSubBrand = (patch: Partial<CoreSubBrandConfig>) => {
+    patchDraft("subBrands", {
+      ...subBrands,
+      core: { ...subBrands.core, ...patch },
+    });
+    if (patch.enabled !== undefined) {
+      patchDraft("coreEnabled", patch.enabled);
+    }
+  };
+
+  const updatePriveSubBrand = (patch: Partial<PriveSubBrandConfig>) => {
+    patchDraft("subBrands", {
+      ...subBrands,
+      prive: { ...subBrands.prive, ...patch },
+    });
+    if (
+      patch.status !== undefined ||
+      patch.launchDate !== undefined ||
+      patch.trailerEnabled !== undefined ||
+      patch.backgroundImage !== undefined ||
+      patch.eyebrow !== undefined
+    ) {
+      const nextPages = {
+        ...siteAccess.pages,
+        prive: {
+          ...siteAccess.pages.prive,
+          ...(patch.status !== undefined ? { status: patch.status } : {}),
+          ...(patch.launchDate !== undefined
+            ? { launchDate: patch.launchDate }
+            : {}),
+          ...(patch.trailerEnabled !== undefined
+            ? { showTrailerButton: patch.trailerEnabled }
+            : {}),
+          ...(patch.backgroundImage !== undefined
+            ? { backgroundImage: patch.backgroundImage }
+            : {}),
+          ...(patch.eyebrow !== undefined ? { eyebrow: patch.eyebrow } : {}),
+        },
+      };
+
+      if (patch.status === "live") {
+        for (const subKey of ["drops", "archive", "vote", "submit"] as const) {
+          nextPages[subKey] = {
+            ...nextPages[subKey],
+            status: "live",
+            navBadge:
+              nextPages[subKey].navBadge?.trim().toUpperCase() === "SOON"
+                ? ""
+                : nextPages[subKey].navBadge,
+          };
+        }
+      }
+
+      updateSiteAccess({ pages: nextPages });
+    }
+  };
+
+  const updatePrivePalette = (patch: Partial<SubBrandThemeTokens>) => {
+    updatePriveSubBrand({
+      palette: {
+        ...subBrands.prive.palette,
+        ...patch,
       },
     });
   };
@@ -271,6 +381,767 @@ export default function PagesComingSoonTab({
 
   return (
     <div id="kx-admin-pages-tab" className="space-y-6">
+      {/* 0. Site-Wide Coming Soon Gate */}
+      <section
+        id="kx-admin-site-coming-soon"
+        className={`space-y-5 rounded-[3px] border border-[#E5E5E7] border-t-2 bg-[#FFFFFF] p-6 ${
+          siteAccess.siteWideComingSoon
+            ? "border-t-[#E11D2E]"
+            : "border-t-[#0A0A0A]"
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E5E7] pb-4">
+          <div className="flex items-center gap-2.5">
+            <Lock className="h-4 w-4 text-[#000000]" />
+            <div>
+              <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
+                WHOLE-SITE COMING SOON GATE
+              </h2>
+              <p className="text-[12px] text-[#666666]">
+                Locks all storefront routes behind the full-screen Two Houses showcase gate (/admin &amp; /studio always bypass).
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              suppressHydrationWarning
+              onClick={() =>
+                updateSiteAccess({
+                  siteWideComingSoon: !siteAccess.siteWideComingSoon,
+                })
+              }
+              className={`h-9 cursor-pointer rounded-[2px] border px-4 font-mono text-[10px] font-bold uppercase tracking-[0.16em] transition-colors ${
+                siteAccess.siteWideComingSoon
+                  ? "border-[#E11D2E] bg-[#E11D2E] text-white"
+                  : "border-[#0A0A0A] bg-[#0A0A0A] text-white hover:opacity-85"
+              }`}
+            >
+              {siteAccess.siteWideComingSoon
+                ? "WHOLE-SITE COMING SOON ACTIVE"
+                : "ENABLE WHOLE-SITE COMING SOON"}
+            </button>
+            {onSaveNow ? (
+              <button
+                type="button"
+                suppressHydrationWarning
+                disabled={saving}
+                onClick={onSaveNow}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-4 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#000000] hover:border-[#000000] disabled:opacity-50"
+              >
+                <span>{saving ? "SAVING..." : "SAVE SITE GATE"}</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              GATE MODE
+            </label>
+            <select
+              suppressHydrationWarning
+              value={siteAccess.siteGate.status}
+              onChange={(e) =>
+                updateSiteGate({ status: e.target.value as GateStatus })
+              }
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[12px]"
+            >
+              {GATE_STATUS_OPTIONS.filter((o) => o.value !== "hidden").map(
+                (o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                )
+              )}
+            </select>
+          </div>
+
+          {siteAccess.siteGate.status === "coming_soon_dated" ? (
+            <div>
+              <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+                OPENING DATE (ISO / DATETIME)
+              </label>
+              <input
+                type="text"
+                suppressHydrationWarning
+                value={siteAccess.siteGate.launchDate || ""}
+                onChange={(e) =>
+                  updateSiteGate({ launchDate: e.target.value })
+                }
+                placeholder="2026-12-25T14:30:00.000Z"
+                className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[12px]"
+              />
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() => updateSiteGate({ launchDate: "" })}
+                  className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
+                >
+                  Clear Date
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() =>
+                    updateSiteGate({ launchDate: futureIsoDays(3) })
+                  }
+                  className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
+                >
+                  +3 Days
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() =>
+                    updateSiteGate({ launchDate: futureIsoDays(7) })
+                  }
+                  className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
+                >
+                  +7 Days
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          <div>
+            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              HEADLINE
+            </label>
+            <input
+              type="text"
+              suppressHydrationWarning
+              value={siteAccess.siteGate.headline}
+              onChange={(e) => updateSiteGate({ headline: e.target.value })}
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-syne text-[12px] font-bold uppercase"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              SUBLINE
+            </label>
+            <input
+              type="text"
+              suppressHydrationWarning
+              value={siteAccess.siteGate.subline}
+              onChange={(e) => updateSiteGate({ subline: e.target.value })}
+              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 text-[12px]"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+              FULL-SCREEN BACKGROUND IMAGE
+            </label>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <select
+                suppressHydrationWarning
+                value={
+                  GATE_BG_PRESETS.some(
+                    (p) => p.url === siteAccess.siteGate.backgroundImage
+                  )
+                    ? siteAccess.siteGate.backgroundImage
+                    : ""
+                }
+                onChange={(e) => {
+                  if (e.target.value) {
+                    updateSiteGate({ backgroundImage: e.target.value });
+                  }
+                }}
+                className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2.5 font-mono text-[11px]"
+              >
+                <option value="">Preset Image...</option>
+                {GATE_BG_PRESETS.map((p) => (
+                  <option key={p.url} value={p.url}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                suppressHydrationWarning
+                value={siteAccess.siteGate.backgroundImage || ""}
+                onChange={(e) =>
+                  updateSiteGate({ backgroundImage: e.target.value })
+                }
+                placeholder="/images/hero-editorial-light.jpg"
+                className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[11px]"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-end">
+            <button
+              type="button"
+              suppressHydrationWarning
+              onClick={() =>
+                updateSiteGate({
+                  showTrailerButton:
+                    siteAccess.siteGate.showTrailerButton === false,
+                })
+              }
+              className={`h-10 w-full cursor-pointer rounded-[2px] border px-4 font-mono text-[10px] font-bold uppercase tracking-[0.14em] ${
+                siteAccess.siteGate.showTrailerButton !== false
+                  ? "border-[#0A0A0A] bg-[#0A0A0A] text-white"
+                  : "border-[#E5E5E7] bg-[#F8F8F9] text-[#666666]"
+              }`}
+            >
+              EMBEDDED TRAILER MODAL:{" "}
+              {siteAccess.siteGate.showTrailerButton !== false ? "ON" : "OFF"}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 1. Two-House Sub-Brands Switchboard (KNITX CORE vs KNITX PRIVÉ) */}
+      <section
+        id="kx-admin-subbrands"
+        className="space-y-5 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-4">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="h-4 w-4 text-[#000000]" />
+            <div>
+              <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
+                TWO-HOUSE SUB-BRANDS: KNITX CORE &amp; KNITX PRIVÉ
+              </h2>
+              <p className="text-[12px] text-[#666666]">
+                Configure everyday KNITX Core essentials independently from the ultra-luxury KNITX Privé drop house.
+              </p>
+            </div>
+          </div>
+
+          {onSaveNow ? (
+            <button
+              type="button"
+              suppressHydrationWarning
+              disabled={saving}
+              onClick={onSaveNow}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[2px] bg-[#0A0A0A] px-4 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white hover:opacity-85 disabled:opacity-50"
+            >
+              <span>{saving ? "SAVING..." : "SAVE SUB-BRANDS"}</span>
+            </button>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {/* KNITX CORE Card */}
+          <div className="space-y-4 rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E5E7] pb-3">
+              <div>
+                <span className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#666666]">
+                  EVERYDAY ESSENTIALS
+                </span>
+                <h3 className="font-syne text-[15px] font-extrabold uppercase">
+                  {subBrands.core.name || "KNITX CORE"}
+                </h3>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() =>
+                    updateCoreSubBrand({ enabled: !subBrands.core.enabled })
+                  }
+                  className={`h-8 cursor-pointer rounded-[2px] border px-3 font-mono text-[10px] font-bold uppercase ${
+                    subBrands.core.enabled
+                      ? "border-[#0A0A0A] bg-[#0A0A0A] text-white"
+                      : "border-[#E5E5E7] bg-white text-[#666666]"
+                  }`}
+                >
+                  {subBrands.core.enabled ? "CORE ON" : "CORE OFF"}
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() =>
+                    updateCoreSubBrand({ showInNav: !subBrands.core.showInNav })
+                  }
+                  className={`h-8 cursor-pointer rounded-[2px] border px-3 font-mono text-[10px] font-semibold uppercase ${
+                    subBrands.core.showInNav
+                      ? "border-[#0A0A0A] bg-white text-[#0A0A0A]"
+                      : "border-[#E5E5E7] bg-white text-[#666666]"
+                  }`}
+                >
+                  NAV: {subBrands.core.showInNav ? "SHOWN" : "HIDDEN"}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+                  CORE ROUTE STATUS
+                </label>
+                <select
+                  suppressHydrationWarning
+                  value={siteAccess.pages.core.status}
+                  onChange={(e) =>
+                    updatePageGate("core", {
+                      status: e.target.value as GateStatus,
+                    })
+                  }
+                  className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-mono text-[11px]"
+                >
+                  {GATE_STATUS_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+                  EMBEDDED TRAILER BUTTON
+                </label>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() =>
+                    updatePageGate("core", {
+                      showTrailerButton:
+                        siteAccess.pages.core.showTrailerButton === false,
+                    })
+                  }
+                  className={`h-9 w-full cursor-pointer rounded-[2px] border px-3 font-mono text-[10px] font-bold uppercase ${
+                    siteAccess.pages.core.showTrailerButton !== false
+                      ? "border-[#0A0A0A] bg-[#0A0A0A] text-white"
+                      : "border-[#E5E5E7] bg-white text-[#666666]"
+                  }`}
+                >
+                  TRAILER MODAL:{" "}
+                  {siteAccess.pages.core.showTrailerButton !== false
+                    ? "ON"
+                    : "OFF"}
+                </button>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+                  NAV LINK LABEL
+                </label>
+                <input
+                  type="text"
+                  suppressHydrationWarning
+                  value={subBrands.core.navLabel}
+                  onChange={(e) =>
+                    updateCoreSubBrand({ navLabel: e.target.value })
+                  }
+                  className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-mono text-[11px] uppercase"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+                  SUB-BRAND NAME
+                </label>
+                <input
+                  type="text"
+                  suppressHydrationWarning
+                  value={subBrands.core.name}
+                  onChange={(e) => updateCoreSubBrand({ name: e.target.value })}
+                  className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-syne text-[12px] font-bold uppercase"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+                  TAGLINE
+                </label>
+                <input
+                  type="text"
+                  suppressHydrationWarning
+                  value={subBrands.core.tagline}
+                  onChange={(e) =>
+                    updateCoreSubBrand({ tagline: e.target.value })
+                  }
+                  className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 text-[12px]"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+                  CORE GATE BACKGROUND IMAGE
+                </label>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <select
+                    suppressHydrationWarning
+                    value={
+                      GATE_BG_PRESETS.some(
+                        (p) => p.url === siteAccess.pages.core.backgroundImage
+                      )
+                        ? siteAccess.pages.core.backgroundImage
+                        : ""
+                    }
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        updatePageGate("core", {
+                          backgroundImage: e.target.value,
+                        });
+                      }
+                    }}
+                    className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-mono text-[11px]"
+                  >
+                    <option value="">Choose Studio Image Preset...</option>
+                    {GATE_BG_PRESETS.map((p) => (
+                      <option key={p.url} value={p.url}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={siteAccess.pages.core.backgroundImage || ""}
+                    onChange={(e) =>
+                      updatePageGate("core", { backgroundImage: e.target.value })
+                    }
+                    placeholder="/images/v13-core-hoodie-obsidian.jpg"
+                    className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-mono text-[11px]"
+                  />
+                </div>
+              </div>
+
+              {siteAccess.pages.core.status === "coming_soon_dated" ? (
+                <div className="sm:col-span-2 space-y-2">
+                  <label className="block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
+                    CORE OPENING DATE (ISO)
+                  </label>
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={siteAccess.pages.core.launchDate || ""}
+                    onChange={(e) =>
+                      updatePageGate("core", { launchDate: e.target.value })
+                    }
+                    placeholder="2026-12-30T14:30:00.000Z"
+                    className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-mono text-[11px]"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() => updatePageGate("core", { launchDate: "" })}
+                      className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-white px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
+                    >
+                      Clear Date
+                    </button>
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() =>
+                        updatePageGate("core", { launchDate: futureIsoDays(3) })
+                      }
+                      className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-white px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
+                    >
+                      +3 Days
+                    </button>
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() =>
+                        updatePageGate("core", { launchDate: futureIsoDays(7) })
+                      }
+                      className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-white px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
+                    >
+                      +7 Days
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          {/* KNITX PRIVÉ Card */}
+          <div className="space-y-4 rounded-[2px] border border-[#262320] bg-[#070709] p-5 text-[#F5F0E8]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262320] pb-3">
+              <div>
+                <span className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#C9A96E]">
+                  HAUTE LUXURY &amp; EXCLUSIVE DROPS
+                </span>
+                <h3 className="font-editorial text-xl italic">
+                  {subBrands.prive.name || "KNITX PRIVÉ"}
+                </h3>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() =>
+                    updatePriveSubBrand({ enabled: !subBrands.prive.enabled })
+                  }
+                  className={`h-8 cursor-pointer rounded-[2px] border px-3 font-mono text-[10px] font-bold uppercase ${
+                    subBrands.prive.enabled
+                      ? "border-[#C9A96E] bg-[#C9A96E] text-[#070709]"
+                      : "border-[#262320] bg-[#111114] text-[#9D9589]"
+                  }`}
+                >
+                  {subBrands.prive.enabled ? "PRIVÉ ON" : "PRIVÉ OFF"}
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() =>
+                    updatePriveSubBrand({
+                      showInNav: !subBrands.prive.showInNav,
+                    })
+                  }
+                  className={`h-8 cursor-pointer rounded-[2px] border px-3 font-mono text-[10px] font-semibold uppercase ${
+                    subBrands.prive.showInNav
+                      ? "border-[#F5F0E8] bg-[#111114] text-[#F5F0E8]"
+                      : "border-[#262320] bg-[#111114] text-[#9D9589]"
+                  }`}
+                >
+                  NAV: {subBrands.prive.showInNav ? "SHOWN" : "HIDDEN"}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#9D9589]">
+                  PRIVÉ MASTER STATUS
+                </label>
+                <select
+                  suppressHydrationWarning
+                  value={subBrands.prive.status}
+                  onChange={(e) =>
+                    updatePriveSubBrand({
+                      status: e.target.value as GateStatus,
+                    })
+                  }
+                  className="h-9 w-full rounded-[2px] border border-[#262320] bg-[#111114] px-2.5 font-mono text-[11px] text-[#F5F0E8]"
+                >
+                  <option value="coming_soon_undated">Coming Soon — Undated</option>
+                  <option value="coming_soon_dated">
+                    Coming Soon — Dated Countdown
+                  </option>
+                  <option value="live">Live Luxury Store</option>
+                  <option value="hidden">Hidden</option>
+                </select>
+                <p className="mt-1 font-mono text-[9px] tracking-[0.08em] text-[#9D9589]">
+                  Governs /prive, /drops, /archive, /vote &amp; /submit together.
+                </p>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#9D9589]">
+                  EMBEDDED TRAILER BUTTON
+                </label>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() =>
+                    updatePriveSubBrand({
+                      trailerEnabled: !subBrands.prive.trailerEnabled,
+                    })
+                  }
+                  className={`h-9 w-full cursor-pointer rounded-[2px] border px-3 font-mono text-[10px] font-bold uppercase ${
+                    subBrands.prive.trailerEnabled
+                      ? "border-[#C9A96E] bg-[#C9A96E] text-[#070709]"
+                      : "border-[#262320] bg-[#111114] text-[#9D9589]"
+                  }`}
+                >
+                  TRAILER MODAL: {subBrands.prive.trailerEnabled ? "ON" : "OFF"}
+                </button>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#9D9589]">
+                  PRIVÉ NAME
+                </label>
+                <input
+                  type="text"
+                  suppressHydrationWarning
+                  value={subBrands.prive.name}
+                  onChange={(e) =>
+                    updatePriveSubBrand({ name: e.target.value })
+                  }
+                  className="h-9 w-full rounded-[2px] border border-[#262320] bg-[#111114] px-2.5 text-[12px] font-semibold text-[#F5F0E8]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#9D9589]">
+                  EYEBROW
+                </label>
+                <input
+                  type="text"
+                  suppressHydrationWarning
+                  value={subBrands.prive.eyebrow}
+                  onChange={(e) =>
+                    updatePriveSubBrand({ eyebrow: e.target.value })
+                  }
+                  className="h-9 w-full rounded-[2px] border border-[#262320] bg-[#111114] px-2.5 font-mono text-[11px] uppercase text-[#F5F0E8]"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#9D9589]">
+                  TAGLINE
+                </label>
+                <input
+                  type="text"
+                  suppressHydrationWarning
+                  value={subBrands.prive.tagline}
+                  onChange={(e) =>
+                    updatePriveSubBrand({ tagline: e.target.value })
+                  }
+                  className="h-9 w-full rounded-[2px] border border-[#262320] bg-[#111114] px-2.5 text-[12px] text-[#F5F0E8]"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#9D9589]">
+                  PRIVÉ BACKGROUND IMAGE
+                </label>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <select
+                    suppressHydrationWarning
+                    value={
+                      GATE_BG_PRESETS.some(
+                        (p) => p.url === subBrands.prive.backgroundImage
+                      )
+                        ? subBrands.prive.backgroundImage
+                        : ""
+                    }
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        updatePriveSubBrand({ backgroundImage: e.target.value });
+                      }
+                    }}
+                    className="h-9 w-full rounded-[2px] border border-[#262320] bg-[#111114] px-2.5 font-mono text-[11px] text-[#F5F0E8]"
+                  >
+                    <option value="">Choose Studio Image Preset...</option>
+                    {GATE_BG_PRESETS.map((p) => (
+                      <option key={p.url} value={p.url}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={subBrands.prive.backgroundImage}
+                    onChange={(e) =>
+                      updatePriveSubBrand({ backgroundImage: e.target.value })
+                    }
+                    className="h-9 w-full rounded-[2px] border border-[#262320] bg-[#111114] px-2.5 font-mono text-[11px] text-[#F5F0E8]"
+                  />
+                </div>
+              </div>
+
+              {subBrands.prive.status === "coming_soon_dated" ? (
+                <div className="sm:col-span-2 space-y-2">
+                  <label className="block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#9D9589]">
+                    PRIVÉ OPENING DATE (ISO)
+                  </label>
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={subBrands.prive.launchDate || ""}
+                    onChange={(e) =>
+                      updatePriveSubBrand({ launchDate: e.target.value })
+                    }
+                    placeholder="2026-12-30T14:30:00.000Z"
+                    className="h-9 w-full rounded-[2px] border border-[#262320] bg-[#111114] px-2.5 font-mono text-[11px] text-[#F5F0E8]"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() => updatePriveSubBrand({ launchDate: "" })}
+                      className="h-7 cursor-pointer rounded-[2px] border border-[#262320] bg-[#111114] px-2 font-mono text-[9px] font-semibold uppercase text-[#F5F0E8]"
+                    >
+                      Clear Date
+                    </button>
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() =>
+                        updatePriveSubBrand({ launchDate: futureIsoDays(3) })
+                      }
+                      className="h-7 cursor-pointer rounded-[2px] border border-[#262320] bg-[#111114] px-2 font-mono text-[9px] font-semibold uppercase text-[#C9A96E]"
+                    >
+                      +3 Days
+                    </button>
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() =>
+                        updatePriveSubBrand({ launchDate: futureIsoDays(7) })
+                      }
+                      className="h-7 cursor-pointer rounded-[2px] border border-[#262320] bg-[#111114] px-2 font-mono text-[9px] font-semibold uppercase text-[#C9A96E]"
+                    >
+                      +7 Days
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Luxury Palette Pickers */}
+              <div className="sm:col-span-2 space-y-2 border-t border-[#262320] pt-3">
+                <span className="block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#C9A96E]">
+                  PRIVÉ LUXURY PALETTE &amp; TYPOGRAPHY
+                </span>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {(
+                    [
+                      { key: "bg", label: "BG" },
+                      { key: "surface", label: "SURFACE" },
+                      { key: "ink", label: "INK" },
+                      { key: "accent", label: "GOLD ACCENT" },
+                      { key: "border", label: "BORDER" },
+                    ] as const
+                  ).map((token) => (
+                    <label
+                      key={token.key}
+                      className="flex items-center gap-2 rounded-[2px] border border-[#262320] bg-[#111114] px-2 py-1"
+                    >
+                      <input
+                        type="color"
+                        suppressHydrationWarning
+                        value={subBrands.prive.palette[token.key]}
+                        onChange={(e) =>
+                          updatePrivePalette({ [token.key]: e.target.value })
+                        }
+                        className="h-6 w-7 cursor-pointer border-0 bg-transparent p-0"
+                      />
+                      <span className="font-mono text-[9px] uppercase text-[#9D9589]">
+                        {token.label}
+                      </span>
+                    </label>
+                  ))}
+
+                  <select
+                    suppressHydrationWarning
+                    aria-label="Privé display font"
+                    value={subBrands.prive.palette.displayFont}
+                    onChange={(e) =>
+                      updatePrivePalette({
+                        displayFont: e.target.value as SubBrandThemeTokens["displayFont"],
+                      })
+                    }
+                    className="h-8 rounded-[2px] border border-[#262320] bg-[#111114] px-2 font-mono text-[10px] uppercase text-[#F5F0E8]"
+                  >
+                    <option value="instrument_serif">Instrument Serif</option>
+                    <option value="syne">Syne Display</option>
+                    <option value="anton">Anton Poster</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* 1. Visual Drop Product Card Design Picker */}
       <section
         id="kx-admin-card-design-picker"
@@ -361,15 +1232,49 @@ export default function PagesComingSoonTab({
             </div>
           </div>
 
-          <button
-            type="button"
-            suppressHydrationWarning
-            onClick={handleResetHomeSections}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#000000] hover:border-[#000000]"
-          >
-            <RotateCcw className="h-3 w-3" />
-            <span>Reset Default Layout</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {draftDirty ? (
+              <span className="rounded-[2px] border border-amber-300 bg-amber-50 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-amber-900">
+                UNSAVED CHANGES
+              </span>
+            ) : lastSavedInfo ? (
+              <span
+                className={`rounded-[2px] border px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.14em] ${
+                  lastSavedInfo.via === "error"
+                    ? "border-red-300 bg-red-50 text-red-800"
+                    : "border-emerald-300 bg-emerald-50 text-emerald-900"
+                }`}
+              >
+                {lastSavedInfo.via === "sanity_disk"
+                  ? "SAVED · SANITY + DISK"
+                  : lastSavedInfo.via === "disk"
+                    ? "SAVED · DISK"
+                    : "SAVE ERROR"}
+              </span>
+            ) : null}
+
+            {onSaveNow ? (
+              <button
+                type="button"
+                suppressHydrationWarning
+                disabled={saving}
+                onClick={onSaveNow}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] bg-[#0A0A0A] px-3.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white hover:opacity-85 disabled:opacity-50"
+              >
+                <span>{saving ? "SAVING..." : "SAVE SEQUENCE NOW"}</span>
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              suppressHydrationWarning
+              onClick={handleResetHomeSections}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#000000] hover:border-[#000000]"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Reset Default Layout</span>
+            </button>
+          </div>
         </div>
 
         {homeSections.length === 0 ? (
@@ -656,138 +1561,6 @@ export default function PagesComingSoonTab({
               <Plus className="h-3 w-3" />
               <span>Editorial Banner</span>
             </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Site-Wide Coming Soon Gate */}
-      <section className="space-y-5 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E5E7] pb-4">
-          <div className="flex items-center gap-2.5">
-            <Lock className="h-4 w-4 text-[#000000]" />
-            <div>
-              <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
-                SITE-WIDE COMING SOON GATE
-              </h2>
-              <p className="text-[12px] text-[#666666]">
-                Locks all storefront routes behind the gate (/admin &amp; /studio
-                always bypass).
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            suppressHydrationWarning
-            onClick={() =>
-              updateSiteAccess({
-                siteWideComingSoon: !siteAccess.siteWideComingSoon,
-              })
-            }
-            className={`h-9 cursor-pointer rounded-[2px] border px-4 font-mono text-[10px] font-bold uppercase tracking-[0.16em] ${
-              siteAccess.siteWideComingSoon
-                ? "border-[#E11D2E] bg-[#E11D2E] text-white"
-                : "border-[#E5E5E7] bg-[#F8F8F9] text-[#666666]"
-            }`}
-          >
-            {siteAccess.siteWideComingSoon ? "SITE GATE ACTIVE" : "SITE OPEN"}
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
-              GATE MODE
-            </label>
-            <select
-              suppressHydrationWarning
-              value={siteAccess.siteGate.status}
-              onChange={(e) =>
-                updateSiteGate({ status: e.target.value as GateStatus })
-              }
-              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[12px]"
-            >
-              {GATE_STATUS_OPTIONS.filter((o) => o.value !== "hidden").map(
-                (o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                )
-              )}
-            </select>
-          </div>
-
-          {siteAccess.siteGate.status === "coming_soon_dated" ? (
-            <div>
-              <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
-                OPENING DATE (ISO / DATETIME)
-              </label>
-              <input
-                type="text"
-                suppressHydrationWarning
-                value={siteAccess.siteGate.launchDate || ""}
-                onChange={(e) =>
-                  updateSiteGate({ launchDate: e.target.value })
-                }
-                placeholder="2026-12-25T14:30:00.000Z"
-                className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[12px]"
-              />
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  suppressHydrationWarning
-                  onClick={() => updateSiteGate({ launchDate: "" })}
-                  className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
-                >
-                  Clear Date
-                </button>
-                <button
-                  type="button"
-                  suppressHydrationWarning
-                  onClick={() =>
-                    updateSiteGate({ launchDate: futureIsoDays(3) })
-                  }
-                  className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
-                >
-                  +3 Days
-                </button>
-                <button
-                  type="button"
-                  suppressHydrationWarning
-                  onClick={() =>
-                    updateSiteGate({ launchDate: futureIsoDays(7) })
-                  }
-                  className="h-7 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-2 font-mono text-[9px] font-semibold uppercase hover:border-[#000000]"
-                >
-                  +7 Days
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          <div>
-            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
-              HEADLINE
-            </label>
-            <input
-              type="text"
-              suppressHydrationWarning
-              value={siteAccess.siteGate.headline}
-              onChange={(e) => updateSiteGate({ headline: e.target.value })}
-              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-syne text-[12px] font-bold uppercase"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
-              SUBLINE
-            </label>
-            <input
-              type="text"
-              suppressHydrationWarning
-              value={siteAccess.siteGate.subline}
-              onChange={(e) => updateSiteGate({ subline: e.target.value })}
-              className="h-10 w-full rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 text-[12px]"
-            />
           </div>
         </div>
       </section>

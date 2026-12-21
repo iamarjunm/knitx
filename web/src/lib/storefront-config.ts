@@ -213,6 +213,7 @@ export type GateStatus =
 export type ManagedPageKey =
   | "home"
   | "core"
+  | "prive"
   | "drops"
   | "archive"
   | "vote"
@@ -229,6 +230,46 @@ export interface ComingSoonGate {
   showEmailSignup: boolean;
   showOfferWidget: boolean;
   allowWaitlistAccessCode: boolean;
+  showTrailerButton?: boolean;
+  backgroundImage?: string;
+}
+
+export interface SubBrandThemeTokens {
+  bg: string;
+  surface: string;
+  ink: string;
+  muted: string;
+  accent: string;
+  accentForeground: string;
+  border: string;
+  displayFont: "instrument_serif" | "syne" | "anton";
+}
+
+export interface CoreSubBrandConfig {
+  enabled: boolean;
+  showInNav: boolean;
+  name: string;
+  navLabel: string;
+  tagline: string;
+}
+
+export interface PriveSubBrandConfig {
+  enabled: boolean;
+  showInNav: boolean;
+  status: GateStatus;
+  name: string;
+  navLabel: string;
+  eyebrow: string;
+  tagline: string;
+  launchDate: string;
+  trailerEnabled: boolean;
+  backgroundImage: string;
+  palette: SubBrandThemeTokens;
+}
+
+export interface SubBrandsConfig {
+  core: CoreSubBrandConfig;
+  prive: PriveSubBrandConfig;
 }
 
 export type HomeSectionType =
@@ -427,16 +468,19 @@ export interface LeadRecord {
 
 export interface StorefrontConfigV2Extension {
   configVersion: number;
+  configUpdatedAt: number;
   theme: ThemeConfig;
   siteAccess: SiteAccessConfig;
   coreStore: CoreStoreConfig;
   engagement: EngagementConfig;
   campaignStudio: CampaignStudioConfig;
+  subBrands: SubBrandsConfig;
 }
 
 export const MANAGED_PAGE_KEYS: readonly ManagedPageKey[] = [
   "home",
   "core",
+  "prive",
   "drops",
   "archive",
   "vote",
@@ -446,12 +490,135 @@ export const MANAGED_PAGE_KEYS: readonly ManagedPageKey[] = [
 
 export const NAV_PAGE_KEYS: readonly ManagedPageKey[] = [
   "core",
+  "prive",
   "drops",
   "archive",
   "vote",
   "submit",
   "atelier",
 ] as const;
+
+export const PRIVE_PAGE_KEYS = [
+  "prive",
+  "drops",
+  "archive",
+  "vote",
+  "submit",
+] as const;
+
+export const HOUSE_NAV_KEYS = ["core", "prive", "atelier"] as const;
+
+export function isPriveRouteKey(
+  key: ManagedPageKey | null | undefined
+): boolean {
+  if (!key) return false;
+  return (PRIVE_PAGE_KEYS as readonly string[]).includes(key);
+}
+
+export interface ResolvedGateResult {
+  gate: ComingSoonGate;
+  pageKey: ManagedPageKey;
+  brandMode: "site" | "core" | "prive";
+}
+
+export function resolveEffectiveGate(
+  siteAccess: SiteAccessConfig,
+  subBrands: SubBrandsConfig,
+  coreEnabledFlag: boolean,
+  pageKey: ManagedPageKey | null
+): ResolvedGateResult | null {
+  if (siteAccess.siteWideComingSoon) {
+    return {
+      gate: siteAccess.siteGate,
+      pageKey: pageKey || "home",
+      brandMode: "site",
+    };
+  }
+
+  if (!pageKey) {
+    return null;
+  }
+
+  if (pageKey === "core") {
+    if (!coreEnabledFlag || subBrands.core.enabled === false) {
+      return {
+        gate: { ...siteAccess.pages.core, status: "coming_soon_undated" },
+        pageKey: "core",
+        brandMode: "core",
+      };
+    }
+    if (siteAccess.pages.core.status !== "live") {
+      return {
+        gate: siteAccess.pages.core,
+        pageKey: "core",
+        brandMode: "core",
+      };
+    }
+    return null;
+  }
+
+  if (isPriveRouteKey(pageKey)) {
+    const priveEnabled = subBrands.prive.enabled !== false;
+    const priveStatus: GateStatus = !priveEnabled
+      ? "coming_soon_undated"
+      : subBrands.prive.status ||
+        siteAccess.pages.prive.status ||
+        "coming_soon_undated";
+
+    if (priveStatus !== "live") {
+      return {
+        gate: {
+          ...siteAccess.pages.prive,
+          status: priveStatus,
+          eyebrow: siteAccess.pages.prive.eyebrow || subBrands.prive.eyebrow,
+          launchDate:
+            siteAccess.pages.prive.launchDate || subBrands.prive.launchDate,
+          showTrailerButton:
+            siteAccess.pages.prive.showTrailerButton ??
+            subBrands.prive.trailerEnabled ??
+            true,
+          backgroundImage:
+            siteAccess.pages.prive.backgroundImage ||
+            subBrands.prive.backgroundImage,
+        },
+        pageKey: "prive",
+        brandMode: "prive",
+      };
+    }
+
+    if (pageKey !== "prive") {
+      const pageGate = siteAccess.pages[pageKey];
+      if (pageGate && pageGate.status !== "live") {
+        return {
+          gate: {
+            ...pageGate,
+            showTrailerButton:
+              pageGate.showTrailerButton ??
+              subBrands.prive.trailerEnabled ??
+              true,
+            backgroundImage:
+              pageGate.backgroundImage || subBrands.prive.backgroundImage,
+          },
+          pageKey,
+          brandMode: "prive",
+        };
+      }
+    }
+
+    return null;
+  }
+
+  const houseGate = siteAccess.pages[pageKey];
+  if (houseGate && houseGate.status !== "live") {
+    return {
+      gate: houseGate,
+      pageKey,
+      brandMode: "site",
+    };
+  }
+
+  return null;
+}
 
 export type BuiltinThemePresetId = Exclude<
   ThemePresetId,
@@ -1326,6 +1493,40 @@ export const PRODUCT_CARD_DESIGNS: ReadonlyArray<{
   },
 ];
 
+export const DEFAULT_SUB_BRANDS_CONFIG: SubBrandsConfig = {
+  core: {
+    enabled: true,
+    showInNav: true,
+    name: "KNITX CORE",
+    navLabel: "CORE",
+    tagline:
+      "Everyday heavyweight Indian essentials crafted in garment-dyed French terry.",
+  },
+  prive: {
+    enabled: true,
+    showInNav: true,
+    status: "coming_soon_undated",
+    name: "KNITX PRIVÉ",
+    navLabel: "PRIVÉ",
+    eyebrow: "KNITX PRIVÉ · EXCLUSIVE DROPS & SALON",
+    tagline:
+      "Ultra-limited numbered drops, 1-of-1 couture-weight outerwear, and private salon releases.",
+    launchDate: "",
+    trailerEnabled: true,
+    backgroundImage: "/images/v13-drops-shadow-runway.jpg",
+    palette: {
+      bg: "#070709",
+      surface: "#111114",
+      ink: "#F5F0E8",
+      muted: "#9D9589",
+      accent: "#C9A96E",
+      accentForeground: "#070709",
+      border: "#262320",
+      displayFont: "instrument_serif",
+    },
+  },
+};
+
 export const DEFAULT_SITE_ACCESS: SiteAccessConfig = {
   siteWideComingSoon: false,
   siteGate: {
@@ -1339,6 +1540,8 @@ export const DEFAULT_SITE_ACCESS: SiteAccessConfig = {
     showEmailSignup: true,
     showOfferWidget: false,
     allowWaitlistAccessCode: true,
+    showTrailerButton: true,
+    backgroundImage: "/images/hero-editorial-light.jpg",
   },
   pages: {
     home: {
@@ -1351,6 +1554,8 @@ export const DEFAULT_SITE_ACCESS: SiteAccessConfig = {
       showEmailSignup: true,
       showOfferWidget: false,
       allowWaitlistAccessCode: true,
+      showTrailerButton: true,
+      backgroundImage: "/images/hero-editorial-light.jpg",
     },
     core: {
       status: "live",
@@ -1363,47 +1568,69 @@ export const DEFAULT_SITE_ACCESS: SiteAccessConfig = {
       showEmailSignup: true,
       showOfferWidget: false,
       allowWaitlistAccessCode: true,
+      showTrailerButton: true,
+      backgroundImage: "/images/v13-core-hoodie-obsidian.jpg",
     },
-    drops: {
+    prive: {
       status: "coming_soon_undated",
       launchDate: "",
-      eyebrow: "LIMITED EDITIONS · CLASSIFIED",
+      eyebrow: "KNITX PRIVÉ · HAUTE ARCHIVE",
+      headline: "KNITX PRIVÉ",
+      subline:
+        "Exclusive numbered drops, 1-of-1 collector works, and private salon releases. Opening by invitation.",
+      navBadge: "PRIVÉ",
+      showEmailSignup: true,
+      showOfferWidget: false,
+      allowWaitlistAccessCode: true,
+      showTrailerButton: true,
+      backgroundImage: "/images/v13-drops-shadow-runway.jpg",
+    },
+    drops: {
+      status: "live",
+      launchDate: "",
+      eyebrow: "KNITX PRIVÉ · LIMITED EDITIONS",
       headline: "DROPS ARE COMING SOON",
       subline:
         "Small-batch and one-of-one editions are in development. Join for early notice.",
-      navBadge: "SOON",
+      navBadge: "",
       showEmailSignup: true,
       showOfferWidget: false,
       allowWaitlistAccessCode: true,
+      showTrailerButton: true,
+      backgroundImage: "/images/v13-drops-shadow-runway.jpg",
     },
     archive: {
-      status: "coming_soon_undated",
+      status: "live",
       launchDate: "",
-      eyebrow: "EDITIONS ARCHIVE",
+      eyebrow: "KNITX PRIVÉ · EDITIONS ARCHIVE",
       headline: "ARCHIVE OPENING SOON",
       subline:
         "Numbered drop records will unlock alongside Edition 01.",
-      navBadge: "SOON",
+      navBadge: "",
       showEmailSignup: true,
       showOfferWidget: false,
       allowWaitlistAccessCode: true,
+      showTrailerButton: true,
+      backgroundImage: "/images/v13-drops-shadow-runway.jpg",
     },
     vote: {
-      status: "coming_soon_undated",
+      status: "live",
       launchDate: "",
-      eyebrow: "COMMUNITY BALLOT",
+      eyebrow: "KNITX PRIVÉ · COMMUNITY BALLOT",
       headline: "NEXT DROP VOTING SOON",
       subline:
         "Shortlisted creator concepts open for community voting ahead of Drops.",
-      navBadge: "SOON",
+      navBadge: "",
       showEmailSignup: true,
       showOfferWidget: false,
       allowWaitlistAccessCode: true,
+      showTrailerButton: true,
+      backgroundImage: "/images/v13-drops-shadow-runway.jpg",
     },
     submit: {
       status: "live",
       launchDate: "",
-      eyebrow: "CREATOR RESIDENCY",
+      eyebrow: "KNITX PRIVÉ · CREATOR RESIDENCY",
       headline: "SUBMIT YOUR DESIGN",
       subline:
         "Pitch original streetwear pieces to be sampled and credited by name.",
@@ -1411,6 +1638,8 @@ export const DEFAULT_SITE_ACCESS: SiteAccessConfig = {
       showEmailSignup: true,
       showOfferWidget: false,
       allowWaitlistAccessCode: true,
+      showTrailerButton: true,
+      backgroundImage: "/images/v13-drops-shadow-runway.jpg",
     },
     atelier: {
       status: "live",
@@ -2349,6 +2578,94 @@ function mergeComingSoonGate(
       rec.allowWaitlistAccessCode,
       base.allowWaitlistAccessCode
     ),
+    showTrailerButton: asBoolean(
+      rec.showTrailerButton,
+      base.showTrailerButton ?? true
+    ),
+    backgroundImage: asString(
+      rec.backgroundImage,
+      base.backgroundImage ?? "/images/hero-editorial-light.jpg"
+    ),
+  };
+}
+
+export function mergeSubBrandsConfig(
+  raw: unknown,
+  base: SubBrandsConfig = DEFAULT_SUB_BRANDS_CONFIG
+): SubBrandsConfig {
+  const rec = isRecord(raw) ? raw : {};
+  const rawCore = isRecord(rec.core) ? rec.core : {};
+  const rawPrive = isRecord(rec.prive) ? rec.prive : {};
+  const rawPalette = isRecord(rawPrive.palette) ? rawPrive.palette : {};
+
+  const validStatuses: GateStatus[] = [
+    "live",
+    "coming_soon_dated",
+    "coming_soon_undated",
+    "hidden",
+  ];
+  const priveStatus: GateStatus =
+    typeof rawPrive.status === "string" &&
+    validStatuses.includes(rawPrive.status as GateStatus)
+      ? (rawPrive.status as GateStatus)
+      : base.prive.status;
+
+  const validFonts: Array<SubBrandThemeTokens["displayFont"]> = [
+    "instrument_serif",
+    "syne",
+    "anton",
+  ];
+  const displayFont =
+    typeof rawPalette.displayFont === "string" &&
+    validFonts.includes(
+      rawPalette.displayFont as SubBrandThemeTokens["displayFont"]
+    )
+      ? (rawPalette.displayFont as SubBrandThemeTokens["displayFont"])
+      : base.prive.palette.displayFont;
+
+  return {
+    core: {
+      enabled: asBoolean(rawCore.enabled, base.core.enabled),
+      showInNav: asBoolean(rawCore.showInNav, base.core.showInNav),
+      name: asString(rawCore.name, base.core.name).trim() || base.core.name,
+      navLabel:
+        asString(rawCore.navLabel, base.core.navLabel).trim() ||
+        base.core.navLabel,
+      tagline: asString(rawCore.tagline, base.core.tagline),
+    },
+    prive: {
+      enabled: asBoolean(rawPrive.enabled, base.prive.enabled),
+      showInNav: asBoolean(rawPrive.showInNav, base.prive.showInNav),
+      status: priveStatus,
+      name: asString(rawPrive.name, base.prive.name).trim() || base.prive.name,
+      navLabel:
+        asString(rawPrive.navLabel, base.prive.navLabel).trim() ||
+        base.prive.navLabel,
+      eyebrow: asString(rawPrive.eyebrow, base.prive.eyebrow),
+      tagline: asString(rawPrive.tagline, base.prive.tagline),
+      launchDate: asString(rawPrive.launchDate, base.prive.launchDate),
+      trailerEnabled: asBoolean(
+        rawPrive.trailerEnabled,
+        base.prive.trailerEnabled
+      ),
+      backgroundImage: asString(
+        rawPrive.backgroundImage,
+        base.prive.backgroundImage
+      ),
+      palette: {
+        bg: asString(rawPalette.bg, base.prive.palette.bg),
+        surface: asString(rawPalette.surface, base.prive.palette.surface),
+        ink: asString(rawPalette.ink, base.prive.palette.ink),
+        muted: asString(rawPalette.muted, base.prive.palette.muted),
+        accent: asString(rawPalette.accent, base.prive.palette.accent),
+        accentForeground: asString(
+          rawPalette.accentForeground,
+          base.prive.palette.accentForeground
+        ),
+        border: asString(rawPalette.border, base.prive.palette.border),
+        displayFont,
+      },
+    },
   };
 }
 
@@ -2875,6 +3192,12 @@ export function mergeStorefrontConfigV2<
     ),
     footerTagline: asString(raw.footerTagline, base.footerTagline),
     configVersion: 2,
+    configUpdatedAt:
+      typeof raw.configUpdatedAt === "number" &&
+      Number.isFinite(raw.configUpdatedAt) &&
+      raw.configUpdatedAt >= 0
+        ? raw.configUpdatedAt
+        : base.configUpdatedAt,
     theme,
     siteAccess: mergeSiteAccessConfig(raw.siteAccess, base.siteAccess),
     coreStore: mergeCoreStoreConfig(raw.coreStore, base.coreStore),
@@ -2883,7 +3206,58 @@ export function mergeStorefrontConfigV2<
       raw.campaignStudio,
       base.campaignStudio
     ),
+    subBrands: mergeSubBrandsConfig(raw.subBrands, base.subBrands),
   };
+}
+
+export type StorefrontConfigSource = "studio" | "disk" | "memory" | "default";
+
+export interface StorefrontConfigCandidate<
+  T extends { configUpdatedAt?: number },
+> {
+  config: T;
+  source: StorefrontConfigSource;
+}
+
+export function pickNewestStorefrontConfig<
+  T extends { configUpdatedAt?: number },
+>(
+  ...candidates: Array<StorefrontConfigCandidate<T> | null | undefined>
+): StorefrontConfigCandidate<T> {
+  let best: StorefrontConfigCandidate<T> | null = null;
+  for (const cand of candidates) {
+    if (!cand) continue;
+    if (!best) {
+      best = cand;
+      continue;
+    }
+    const candTs =
+      typeof cand.config.configUpdatedAt === "number" &&
+      Number.isFinite(cand.config.configUpdatedAt)
+        ? cand.config.configUpdatedAt
+        : 0;
+    const bestTs =
+      typeof best.config.configUpdatedAt === "number" &&
+      Number.isFinite(best.config.configUpdatedAt)
+        ? best.config.configUpdatedAt
+        : 0;
+
+    if (candTs > bestTs) {
+      best = cand;
+    } else if (
+      candTs === bestTs &&
+      best.source === "default" &&
+      cand.source !== "default"
+    ) {
+      best = cand;
+    }
+  }
+  if (!best) {
+    throw new Error(
+      "pickNewestStorefrontConfig requires at least one candidate."
+    );
+  }
+  return best;
 }
 
 export function reorderOrderedItems<T extends { id: string; order: number }>(

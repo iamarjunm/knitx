@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Lock } from "lucide-react";
 import type { DropCampaign, Product } from "@/lib/types";
-import { cn, formatInr } from "@/lib/utils";
+import { formatInr } from "@/lib/utils";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import { useVault } from "@/context/VaultContext";
 import {
@@ -38,15 +38,26 @@ export default function FlagshipArchiveClient({
     setMounted(true);
   }, []);
 
+  const priveConfig = config.subBrands?.prive;
+  const privePalette = useMemo(
+    () => ({
+      bg: priveConfig?.palette?.bg || "#070709",
+      surface: priveConfig?.palette?.surface || "#111114",
+      ink: priveConfig?.palette?.ink || "#F5F0E8",
+      muted: priveConfig?.palette?.muted || "#9D9589",
+      accent: priveConfig?.palette?.accent || "#C9A96E",
+      accentForeground: priveConfig?.palette?.accentForeground || "#070709",
+      border: priveConfig?.palette?.border || "#262320",
+    }),
+    [priveConfig?.palette]
+  );
+
   const canOpenDropProducts =
     (mounted && isVaultUnlocked) ||
     (mounted && config.dropPhase === "live") ||
     drop.phase === "live";
 
-  const accent =
-    mounted && config.accentColor ? config.accentColor : "#E11D2E";
-  const activeColorCount =
-    (config.coreStore?.palette || []).filter((c) => c.active).length || 8;
+  const accent = privePalette.accent;
   const activeDropNumber =
     mounted && config.activeDropNumber
       ? config.activeDropNumber
@@ -84,65 +95,112 @@ export default function FlagshipArchiveClient({
 
   return (
     <div
-      className="min-h-screen overflow-x-clip bg-[#FFFFFF] text-[#000000]"
-      style={{ "--flagship-accent": accent } as React.CSSProperties}
+      className="min-h-screen overflow-x-clip"
+      style={
+        {
+          backgroundColor: privePalette.bg,
+          color: privePalette.ink,
+          "--flagship-accent": accent,
+        } as React.CSSProperties
+      }
     >
-      {/* Pure-White Architectural Header */}
-      <header className="border-b border-black/10 bg-[#FFFFFF] py-12 sm:py-20">
+      {/* Privé Luxury Architectural Header */}
+      <header
+        style={{ backgroundColor: privePalette.bg, borderColor: privePalette.border }}
+        className="border-b py-12 sm:py-20"
+      >
         <div className="mx-auto max-w-[1440px] px-5 sm:px-10 lg:px-14">
           <div className="grid grid-cols-1 items-end gap-8 sm:gap-10 lg:grid-cols-12">
             <div className="lg:col-span-8">
-              <div className="flex items-center gap-2.5 font-mono text-[10px] tracking-[0.2em] text-[#666666] uppercase sm:tracking-[0.22em]">
+              <div
+                style={{ color: privePalette.accent }}
+                className="flex items-center gap-2.5 font-mono text-[10px] tracking-[0.2em] uppercase sm:tracking-[0.22em]"
+              >
                 <span className="inline-block h-2 w-2 shrink-0 bg-[var(--flagship-accent)]" />
-                <span>KNITX EDITION CALENDAR · PERMANENT ARCHIVE</span>
+                <span>
+                  {priveConfig?.name || "KNITX PRIVÉ"} · EDITION CALENDAR · ARCHIVE
+                </span>
               </div>
 
-              <h1 className="mt-4 font-poster text-[36px] leading-[0.9] tracking-[-0.01em] text-[#000000] uppercase break-words sm:text-6xl lg:text-[80px]">
-                EDITIONS &amp; ARCHIVE
+              <h1 className="mt-4 font-editorial text-[40px] leading-[0.94] font-normal italic tracking-[-0.01em] break-words sm:text-6xl lg:text-[80px]">
+                Editions &amp; Archive
               </h1>
 
-              <p className="mt-5 max-w-2xl font-sans text-sm leading-relaxed text-[#666666] sm:mt-6 sm:text-base">
-                Every KNITX edition is issued sequentially and permanently
-                retired once allocated. Each cycle moves from active private
-                drop to the heavyweight KNITX CORE wardrobe, then forward into
-                community ballot and open creator residency.
+              <p
+                style={{ color: privePalette.muted }}
+                className="mt-5 max-w-2xl font-sans text-sm leading-relaxed sm:mt-6 sm:text-base"
+              >
+                Every KNITX Privé edition is issued sequentially and permanently
+                retired once allocated. Explore private drops, community
+                ballots, creator residencies, alongside the standalone KNITX
+                Core essentials house.
               </p>
             </div>
 
             {/* Active Edition Spec Ledger */}
             <aside className="lg:col-span-4">
-              <div className="divide-y divide-black/10 border border-black/10 bg-[#F4F4F5]">
-                <div className="flex items-baseline justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4">
-                  <span className="shrink-0 font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase sm:tracking-[0.18em]">
+              <div
+                style={{
+                  backgroundColor: privePalette.surface,
+                  borderColor: privePalette.border,
+                }}
+                className="border"
+              >
+                <div
+                  style={{ borderColor: privePalette.border }}
+                  className="flex items-baseline justify-between gap-3 border-b px-4 py-3.5 sm:px-5 sm:py-4"
+                >
+                  <span
+                    style={{ color: privePalette.muted }}
+                    className="shrink-0 font-mono text-[10px] tracking-[0.16em] uppercase sm:tracking-[0.18em]"
+                  >
                     ACTIVE EDITION
                   </span>
-                  <span className="text-right font-mono text-[11px] font-semibold tracking-[0.14em] text-[#000000] uppercase">
+                  <span className="text-right font-mono text-[11px] font-semibold tracking-[0.14em] uppercase">
                     {editionLabel}
                   </span>
                 </div>
-                <div className="flex items-baseline justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4">
-                  <span className="shrink-0 font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase sm:tracking-[0.18em]">
+                <div
+                  style={{ borderColor: privePalette.border }}
+                  className="flex items-baseline justify-between gap-3 border-b px-4 py-3.5 sm:px-5 sm:py-4"
+                >
+                  <span
+                    style={{ color: privePalette.muted }}
+                    className="shrink-0 font-mono text-[10px] tracking-[0.16em] uppercase sm:tracking-[0.18em]"
+                  >
                     CURRENT TITLE
                   </span>
-                  <span className="truncate text-right font-mono text-[11px] font-semibold tracking-[0.12em] text-[#000000] uppercase">
+                  <span className="truncate text-right font-mono text-[11px] font-semibold tracking-[0.12em] uppercase">
                     {cleanDropTitle}
                   </span>
                 </div>
-                <div className="flex items-baseline justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4">
-                  <span className="shrink-0 font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase sm:tracking-[0.18em]">
+                <div
+                  style={{ borderColor: privePalette.border }}
+                  className="flex items-baseline justify-between gap-3 border-b px-4 py-3.5 sm:px-5 sm:py-4"
+                >
+                  <span
+                    style={{ color: privePalette.muted }}
+                    className="shrink-0 font-mono text-[10px] tracking-[0.16em] uppercase sm:tracking-[0.18em]"
+                  >
                     EDITION PIECES
                   </span>
-                  <span className="text-right font-mono text-[10px] tracking-[0.12em] text-[#000000] uppercase sm:text-[11px] sm:tracking-[0.14em]">
+                  <span className="text-right font-mono text-[10px] tracking-[0.12em] uppercase sm:text-[11px] sm:tracking-[0.14em]">
                     {String(products.length).padStart(2, "0")} TOTAL ·{" "}
                     {String(oneOfOneCount).padStart(2, "0")} 1-OF-1 ·{" "}
                     {String(smallBatchCount).padStart(2, "0")} BATCH
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4">
-                  <span className="shrink-0 font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase sm:tracking-[0.18em]">
-                    CORE STATUS
+                  <span
+                    style={{ color: privePalette.muted }}
+                    className="shrink-0 font-mono text-[10px] tracking-[0.16em] uppercase sm:tracking-[0.18em]"
+                  >
+                    CORE HOUSE
                   </span>
-                  <span className="text-right font-mono text-[11px] font-semibold tracking-[0.14em] text-[var(--flagship-accent)] uppercase">
+                  <span
+                    style={{ color: privePalette.accent }}
+                    className="text-right font-mono text-[11px] font-semibold tracking-[0.14em] uppercase"
+                  >
                     OPEN STANDALONE
                   </span>
                 </div>
@@ -153,18 +211,27 @@ export default function FlagshipArchiveClient({
       </header>
 
       {/* Sequential 4-Stage Editions & Core Pipeline */}
-      <section className="border-b border-black/10 bg-[#FFFFFF]">
+      <section
+        style={{ backgroundColor: privePalette.bg, borderColor: privePalette.border }}
+        className="border-b"
+      >
         <div className="mx-auto max-w-[1440px] px-5 sm:px-10 lg:px-14">
-          <div className="flex items-center justify-between border-b border-black/10 py-5">
-            <span className="font-mono text-[10px] tracking-[0.22em] text-[#666666] uppercase">
+          <div
+            style={{ borderColor: privePalette.border }}
+            className="flex items-center justify-between border-b py-5"
+          >
+            <span
+              style={{ color: privePalette.muted }}
+              className="font-mono text-[10px] tracking-[0.22em] uppercase"
+            >
               SEQUENTIAL RELEASE PIPELINE
             </span>
-            <span className="font-mono text-[10px] tracking-[0.18em] text-[#000000] uppercase">
-              {String(timeline.length).padStart(2, "0")} LIVE STAGES
+            <span className="font-mono text-[10px] tracking-[0.18em] uppercase">
+              {String(timeline.length).padStart(2, "0")} STAGES
             </span>
           </div>
 
-          <div className="divide-y divide-black/10">
+          <div>
             {timeline.map((item, idx) => {
               const isActive = item.status === "active";
               const isCore = item.status === "core";
@@ -174,33 +241,41 @@ export default function FlagshipArchiveClient({
               return (
                 <article
                   key={item.id}
-                  className="grid grid-cols-1 items-center gap-8 py-10 sm:py-14 lg:grid-cols-12 lg:gap-10"
+                  style={{ borderColor: privePalette.border }}
+                  className="grid grid-cols-1 items-center gap-8 border-b py-10 last:border-b-0 sm:py-14 lg:grid-cols-12 lg:gap-10"
                 >
                   {/* Stage Index & Status Indicator */}
                   <div className="space-y-3 lg:col-span-3">
-                    <p className="font-poster text-4xl leading-none text-[#000000] sm:text-5xl">
+                    <p
+                      style={{ color: privePalette.ink }}
+                      className="font-editorial text-5xl leading-none italic sm:text-6xl"
+                    >
                       {indexCode}
                     </p>
-                    <p className="font-mono text-[11px] font-semibold tracking-[0.2em] text-[#000000] uppercase">
+                    <p className="font-mono text-[11px] font-semibold tracking-[0.2em] uppercase">
                       {item.editionLabel}
                     </p>
-                    <div className="inline-flex items-center gap-2 border border-black/10 bg-[#F4F4F5] px-3 py-1.5 font-mono text-[10px] tracking-[0.18em] uppercase">
+                    <div
+                      style={{
+                        backgroundColor: privePalette.surface,
+                        borderColor: privePalette.border,
+                      }}
+                      className="inline-flex items-center gap-2 border px-3 py-1.5 font-mono text-[10px] tracking-[0.18em] uppercase"
+                    >
                       <span
-                        className={cn(
-                          "inline-block h-1.5 w-1.5",
-                          isActive
-                            ? "bg-[var(--flagship-accent)]"
+                        className="inline-block h-1.5 w-1.5"
+                        style={{
+                          backgroundColor: isActive
+                            ? privePalette.accent
                             : isCore || isVoting
-                              ? "bg-[#000000]"
-                              : "bg-[#666666]"
-                        )}
+                              ? privePalette.ink
+                              : privePalette.muted,
+                        }}
                       />
                       <span
-                        className={cn(
-                          isActive
-                            ? "text-[var(--flagship-accent)]"
-                            : "text-[#000000]"
-                        )}
+                        style={{
+                          color: isActive ? privePalette.accent : privePalette.ink,
+                        }}
                       >
                         {item.timingLabel}
                       </span>
@@ -209,7 +284,13 @@ export default function FlagshipArchiveClient({
 
                   {/* Gallery Frame */}
                   <div className="lg:col-span-4">
-                    <div className="relative aspect-[4/3] w-full overflow-hidden border border-black/10 bg-[#F4F4F5]">
+                    <div
+                      style={{
+                        backgroundColor: privePalette.surface,
+                        borderColor: privePalette.border,
+                      }}
+                      className="relative aspect-[4/3] w-full overflow-hidden border"
+                    >
                       <Image
                         src={getFlagshipCleanImage(item.image, idx)}
                         alt={cleanLabel(item.title)}
@@ -222,27 +303,41 @@ export default function FlagshipArchiveClient({
 
                   {/* Edition Copy & Navigation CTA */}
                   <div className="lg:col-span-5 lg:pl-4">
-                    <h2 className="font-syne text-2xl font-extrabold leading-[1.02] tracking-[-0.02em] text-[#000000] uppercase sm:text-4xl">
+                    <h2 className="font-editorial text-3xl leading-[1.02] italic tracking-[-0.01em] sm:text-4xl">
                       {cleanLabel(item.title)}
                     </h2>
 
-                    <p className="mt-3 font-mono text-[11px] tracking-[0.14em] text-[#000000] uppercase">
+                    <p
+                      style={{ color: privePalette.accent }}
+                      className="mt-3 font-mono text-[11px] tracking-[0.14em] uppercase"
+                    >
                       {cleanLabel(item.summary)}
                     </p>
 
-                    <p className="mt-3 max-w-lg font-sans text-sm leading-relaxed text-[#666666]">
+                    <p
+                      style={{ color: privePalette.muted }}
+                      className="mt-3 max-w-lg font-sans text-sm leading-relaxed"
+                    >
                       {cleanLabel(item.note)}
                     </p>
 
                     <div className="mt-7">
                       <Link
                         href={item.href}
-                        className={cn(
-                          "inline-flex items-center gap-2.5 border px-6 py-3.5 font-sans text-[11px] font-semibold tracking-[0.2em] uppercase transition-colors",
+                        style={
                           isActive
-                            ? "border-[#000000] bg-[#000000] text-[#FFFFFF] hover:border-[var(--flagship-accent)] hover:bg-[var(--flagship-accent)]"
-                            : "border-[#000000] bg-[#FFFFFF] text-[#000000] hover:bg-[#000000] hover:text-[#FFFFFF]"
-                        )}
+                            ? {
+                                backgroundColor: privePalette.accent,
+                                color: privePalette.accentForeground,
+                                borderColor: privePalette.accent,
+                              }
+                            : {
+                                backgroundColor: privePalette.surface,
+                                color: privePalette.ink,
+                                borderColor: privePalette.border,
+                              }
+                        }
+                        className="inline-flex items-center gap-2.5 border px-6 py-3.5 font-sans text-[11px] font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-85"
                       >
                         <span>{cleanLabel(item.cta)}</span>
                         <ArrowUpRight className="h-3.5 w-3.5 stroke-[2]" />
@@ -257,69 +352,115 @@ export default function FlagshipArchiveClient({
       </section>
 
       {/* 3-Column House Architecture — ONE-OF-ONE · SMALL BATCH · KNITX CORE */}
-      <section className="border-b border-black/10 bg-[#F4F4F5] py-16 sm:py-24">
+      <section
+        style={{
+          backgroundColor: privePalette.surface,
+          borderColor: privePalette.border,
+        }}
+        className="border-b py-16 sm:py-24"
+      >
         <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-14">
           <div className="mb-12 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <p className="font-mono text-[10px] tracking-[0.22em] text-[#666666] uppercase">
+              <p
+                style={{ color: privePalette.accent }}
+                className="font-mono text-[10px] tracking-[0.22em] uppercase"
+              >
                 HOUSE ARCHITECTURE · PERMANENT STANDARD
               </p>
-              <h2 className="mt-3 font-syne text-3xl font-extrabold leading-[1.0] tracking-[-0.02em] text-[#000000] uppercase sm:text-5xl">
-                THREE PILLARS OF KNITX.
+              <h2 className="mt-3 font-editorial text-3xl leading-[1.0] italic sm:text-5xl">
+                Three Pillars of KNITX
               </h2>
             </div>
-            <p className="max-w-md font-sans text-xs leading-relaxed text-[#666666] sm:text-sm">
-              Every silhouette cut inside our atelier belongs to one of three
-              permanent house tiers — from singular collector pieces to our
-              minimalist everyday KNITX CORE wardrobe finished with subtle
-              signature branding.
+            <p
+              style={{ color: privePalette.muted }}
+              className="max-w-md font-sans text-xs leading-relaxed sm:text-sm"
+            >
+              Every silhouette cut inside our atelier belongs to either KNITX
+              Privé collector editions or our standalone everyday KNITX Core
+              essentials house.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 border border-black/10 bg-[#FFFFFF] lg:grid-cols-3">
+          <div
+            style={{
+              backgroundColor: privePalette.bg,
+              borderColor: privePalette.border,
+            }}
+            className="grid grid-cols-1 border lg:grid-cols-3"
+          >
             {/* Tier 01 — ONE-OF-ONE */}
-            <div className="flex flex-col justify-between border-b border-black/10 p-8 sm:p-10 lg:border-r lg:border-b-0">
+            <div
+              style={{ borderColor: privePalette.border }}
+              className="flex flex-col justify-between border-b p-8 sm:p-10 lg:border-r lg:border-b-0"
+            >
               <div>
                 <div className="flex items-center justify-between gap-4">
-                  <span className="font-mono text-[10px] font-semibold tracking-[0.2em] text-[var(--flagship-accent)] uppercase">
+                  <span
+                    style={{ color: privePalette.accent }}
+                    className="font-mono text-[10px] font-semibold tracking-[0.2em] uppercase"
+                  >
                     TIER 01 · ARCHIVE SINGULAR
                   </span>
-                  <span className="bg-[#000000] px-2.5 py-1 font-mono text-[10px] tracking-[0.16em] text-[#FFFFFF] uppercase">
+                  <span
+                    style={{
+                      backgroundColor: privePalette.accent,
+                      color: privePalette.accentForeground,
+                    }}
+                    className="px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.16em] uppercase"
+                  >
                     01 / 01
                   </span>
                 </div>
 
-                <h3 className="mt-5 font-syne text-3xl font-extrabold tracking-[-0.02em] text-[#000000] uppercase">
-                  ONE-OF-ONE
+                <h3 className="mt-5 font-editorial text-3xl italic">
+                  One-of-One
                 </h3>
 
-                <p className="mt-3 border-b border-black/10 pb-6 font-mono text-[11px] tracking-[0.14em] text-[#666666] uppercase">
+                <p
+                  style={{
+                    color: privePalette.muted,
+                    borderColor: privePalette.border,
+                  }}
+                  className="mt-3 border-b pb-6 font-mono text-[11px] tracking-[0.14em] uppercase"
+                >
                   01 UNIT WORLDWIDE · ₹5,000 – ₹10,000+
                 </p>
 
-                <p className="mt-6 font-sans text-sm leading-relaxed text-[#666666]">
+                <p
+                  style={{ color: privePalette.muted }}
+                  className="mt-6 font-sans text-sm leading-relaxed"
+                >
                   Singular collector garments finished by hand with bespoke
                   surface treatments, heavy flat-bed knitwork, or artisanal
                   embroidery. Once claimed, the pattern is retired permanently.
                 </p>
               </div>
 
-              <dl className="mt-10 divide-y divide-black/10 border-t border-black/10 font-mono text-[10px] tracking-[0.16em] uppercase">
-                <div className="flex items-baseline justify-between gap-4 py-3.5">
-                  <dt className="text-[#666666]">ALLOCATION</dt>
-                  <dd className="font-semibold text-[#000000]">
-                    01 UNIT WORLDWIDE
-                  </dd>
+              <dl
+                style={{ borderColor: privePalette.border }}
+                className="mt-10 border-t font-mono text-[10px] tracking-[0.16em] uppercase"
+              >
+                <div
+                  style={{ borderColor: privePalette.border }}
+                  className="flex items-baseline justify-between gap-4 border-b py-3.5"
+                >
+                  <dt style={{ color: privePalette.muted }}>ALLOCATION</dt>
+                  <dd className="font-semibold">01 UNIT WORLDWIDE</dd>
+                </div>
+                <div
+                  style={{ borderColor: privePalette.border }}
+                  className="flex items-baseline justify-between gap-4 border-b py-3.5"
+                >
+                  <dt style={{ color: privePalette.muted }}>IDENTIFICATION</dt>
+                  <dd className="font-semibold">ENGRAVED ARCHIVE PLATE</dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-4 py-3.5">
-                  <dt className="text-[#666666]">IDENTIFICATION</dt>
-                  <dd className="font-semibold text-[#000000]">
-                    ENGRAVED ARCHIVE PLATE
-                  </dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-4 py-3.5">
-                  <dt className="text-[#666666]">REPRODUCTION</dt>
-                  <dd className="font-semibold text-[var(--flagship-accent)]">
+                  <dt style={{ color: privePalette.muted }}>REPRODUCTION</dt>
+                  <dd
+                    style={{ color: privePalette.accent }}
+                    className="font-semibold"
+                  >
                     NEVER REPRODUCED
                   </dd>
                 </div>
@@ -327,26 +468,47 @@ export default function FlagshipArchiveClient({
             </div>
 
             {/* Tier 02 — SMALL BATCH */}
-            <div className="flex flex-col justify-between border-b border-black/10 p-8 sm:p-10 lg:border-r lg:border-b-0">
+            <div
+              style={{ borderColor: privePalette.border }}
+              className="flex flex-col justify-between border-b p-8 sm:p-10 lg:border-r lg:border-b-0"
+            >
               <div>
                 <div className="flex items-center justify-between gap-4">
-                  <span className="font-mono text-[10px] font-semibold tracking-[0.2em] text-[#666666] uppercase">
+                  <span
+                    style={{ color: privePalette.muted }}
+                    className="font-mono text-[10px] font-semibold tracking-[0.2em] uppercase"
+                  >
                     TIER 02 · MICRO-BATCH SERIES
                   </span>
-                  <span className="border border-black/15 bg-[#F4F4F5] px-2.5 py-1 font-mono text-[10px] tracking-[0.16em] text-[#000000] uppercase">
+                  <span
+                    style={{
+                      backgroundColor: privePalette.surface,
+                      borderColor: privePalette.border,
+                    }}
+                    className="border px-2.5 py-1 font-mono text-[10px] tracking-[0.16em] uppercase"
+                  >
                     CURATED LIMITED RUNS
                   </span>
                 </div>
 
-                <h3 className="mt-5 font-syne text-3xl font-extrabold tracking-[-0.02em] text-[#000000] uppercase">
-                  SMALL BATCH
+                <h3 className="mt-5 font-editorial text-3xl italic">
+                  Small Batch
                 </h3>
 
-                <p className="mt-3 border-b border-black/10 pb-6 font-mono text-[11px] tracking-[0.14em] text-[#666666] uppercase">
+                <p
+                  style={{
+                    color: privePalette.muted,
+                    borderColor: privePalette.border,
+                  }}
+                  className="mt-3 border-b pb-6 font-mono text-[11px] tracking-[0.14em] uppercase"
+                >
                   CURATED LIMITED RUNS · ₹2,500 – ₹4,000
                 </p>
 
-                <p className="mt-6 font-sans text-sm leading-relaxed text-[#666666]">
+                <p
+                  style={{ color: privePalette.muted }}
+                  className="mt-6 font-sans text-sm leading-relaxed"
+                >
                   Architectural silhouettes cut from 310–480 GSM Indian textiles
                   with raised multi-pass puff prints and chain-stitch detailing.
                   Strictly limited batch quantities decided per drop, produced
@@ -354,80 +516,109 @@ export default function FlagshipArchiveClient({
                 </p>
               </div>
 
-              <dl className="mt-10 divide-y divide-black/10 border-t border-black/10 font-mono text-[10px] tracking-[0.16em] uppercase">
-                <div className="flex items-baseline justify-between gap-4 py-3.5">
-                  <dt className="text-[#666666]">ALLOCATION</dt>
-                  <dd className="font-semibold text-[#000000]">
-                    LIMITED PER DROP
-                  </dd>
+              <dl
+                style={{ borderColor: privePalette.border }}
+                className="mt-10 border-t font-mono text-[10px] tracking-[0.16em] uppercase"
+              >
+                <div
+                  style={{ borderColor: privePalette.border }}
+                  className="flex items-baseline justify-between gap-4 border-b py-3.5"
+                >
+                  <dt style={{ color: privePalette.muted }}>ALLOCATION</dt>
+                  <dd className="font-semibold">LIMITED PER DROP</dd>
+                </div>
+                <div
+                  style={{ borderColor: privePalette.border }}
+                  className="flex items-baseline justify-between gap-4 border-b py-3.5"
+                >
+                  <dt style={{ color: privePalette.muted }}>FABRIC SPEC</dt>
+                  <dd className="font-semibold">310 – 480 GSM COTTON</dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-4 py-3.5">
-                  <dt className="text-[#666666]">FABRIC SPEC</dt>
-                  <dd className="font-semibold text-[#000000]">
-                    310 – 480 GSM COTTON
-                  </dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-4 py-3.5">
-                  <dt className="text-[#666666]">RESTOCK POLICY</dt>
-                  <dd className="font-semibold text-[#000000]">
-                    ZERO RESTOCKS
-                  </dd>
+                  <dt style={{ color: privePalette.muted }}>RESTOCK POLICY</dt>
+                  <dd className="font-semibold">ZERO RESTOCKS</dd>
                 </div>
               </dl>
             </div>
 
             {/* Tier 03 — KNITX CORE */}
-            <div className="flex flex-col justify-between bg-[#F4F4F5]/40 p-8 sm:p-10">
+            <div
+              style={{ backgroundColor: privePalette.surface }}
+              className="flex flex-col justify-between p-8 sm:p-10"
+            >
               <div>
                 <div className="flex items-center justify-between gap-4">
-                  <span className="font-mono text-[10px] font-semibold tracking-[0.2em] text-[#000000] uppercase">
+                  <span className="font-mono text-[10px] font-semibold tracking-[0.2em] uppercase">
                     TIER 03 · ESSENTIAL WARDROBE
                   </span>
-                  <span className="border border-black/15 bg-[#FFFFFF] px-2.5 py-1 font-mono text-[10px] tracking-[0.16em] text-[#000000] uppercase">
+                  <span
+                    style={{
+                      backgroundColor: privePalette.bg,
+                      borderColor: privePalette.border,
+                    }}
+                    className="border px-2.5 py-1 font-mono text-[10px] tracking-[0.16em] uppercase"
+                  >
                     LIVE STANDALONE
                   </span>
                 </div>
 
-                <h3 className="mt-5 font-syne text-3xl font-extrabold tracking-[-0.02em] text-[#000000] uppercase">
-                  KNITX CORE
+                <h3 className="mt-5 font-editorial text-3xl italic">
+                  KNITX Core
                 </h3>
 
-                <p className="mt-3 border-b border-black/10 pb-6 font-mono text-[11px] tracking-[0.14em] text-[#666666] uppercase">
-                  {activeColorCount} MINERAL COLORS · 400–460 GSM
+                <p
+                  style={{
+                    color: privePalette.muted,
+                    borderColor: privePalette.border,
+                  }}
+                  className="mt-3 border-b pb-6 font-mono text-[11px] tracking-[0.14em] uppercase"
+                >
+                  CURATED COLORWAYS · 400–460 GSM
                 </p>
 
-                <p className="mt-6 font-sans text-sm leading-relaxed text-[#666666]">
-                  Heavyweight hoodies, sweatshirts, and joggers in{" "}
-                  {activeColorCount} mineral tones with subtle signature KNITX
-                  branding, open independently of Drop schedules.
+                <p
+                  style={{ color: privePalette.muted }}
+                  className="mt-6 font-sans text-sm leading-relaxed"
+                >
+                  Heavyweight hoodies, sweatshirts, and joggers in curated
+                  mineral tones with subtle signature KNITX branding, open
+                  independently of Privé drop schedules.
                 </p>
               </div>
 
               <div>
-                <dl className="mt-10 divide-y divide-black/10 border-t border-black/10 font-mono text-[10px] tracking-[0.16em] uppercase">
-                  <div className="flex items-baseline justify-between gap-4 py-3.5">
-                    <dt className="text-[#666666]">ACCESS WINDOW</dt>
-                    <dd className="font-semibold text-[#000000]">
-                      COMMUNITY PRIORITY
-                    </dd>
+                <dl
+                  style={{ borderColor: privePalette.border }}
+                  className="mt-10 border-t font-mono text-[10px] tracking-[0.16em] uppercase"
+                >
+                  <div
+                    style={{ borderColor: privePalette.border }}
+                    className="flex items-baseline justify-between gap-4 border-b py-3.5"
+                  >
+                    <dt style={{ color: privePalette.muted }}>ACCESS WINDOW</dt>
+                    <dd className="font-semibold">COMMUNITY PRIORITY</dd>
+                  </div>
+                  <div
+                    style={{ borderColor: privePalette.border }}
+                    className="flex items-baseline justify-between gap-4 border-b py-3.5"
+                  >
+                    <dt style={{ color: privePalette.muted }}>PALETTE</dt>
+                    <dd className="font-semibold">MINERAL GARMENT DYE</dd>
                   </div>
                   <div className="flex items-baseline justify-between gap-4 py-3.5">
-                    <dt className="text-[#666666]">PALETTE</dt>
-                    <dd className="font-semibold text-[#000000]">
-                      MINERAL GARMENT DYE
-                    </dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-4 py-3.5">
-                    <dt className="text-[#666666]">BRANDING</dt>
-                    <dd className="font-semibold text-[#000000]">
-                      SUBTLE SIGNATURE KNITX
-                    </dd>
+                    <dt style={{ color: privePalette.muted }}>BRANDING</dt>
+                    <dd className="font-semibold">SUBTLE SIGNATURE KNITX</dd>
                   </div>
                 </dl>
 
                 <Link
                   href="/core"
-                  className="mt-6 inline-flex w-full items-center justify-center gap-2 border border-[#000000] bg-[#000000] px-5 py-3.5 font-sans text-[11px] font-semibold tracking-[0.2em] text-[#FFFFFF] uppercase transition-colors hover:border-[var(--flagship-accent)] hover:bg-[var(--flagship-accent)]"
+                  style={{
+                    backgroundColor: privePalette.ink,
+                    color: privePalette.bg,
+                    borderColor: privePalette.ink,
+                  }}
+                  className="mt-6 inline-flex w-full items-center justify-center gap-2 border px-5 py-3.5 font-sans text-[11px] font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-90"
                 >
                   <span>EXPLORE KNITX CORE</span>
                   <ArrowUpRight className="h-3.5 w-3.5 stroke-[2]" />
@@ -439,21 +630,32 @@ export default function FlagshipArchiveClient({
       </section>
 
       {/* 4-Column Revealed Contact Sheet */}
-      <section className="bg-[#FFFFFF] py-16 sm:py-24">
+      <section style={{ backgroundColor: privePalette.bg }} className="py-16 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-14">
-          <div className="flex flex-col justify-between gap-6 border-b border-black/10 pb-8 sm:flex-row sm:items-end">
+          <div
+            style={{ borderColor: privePalette.border }}
+            className="flex flex-col justify-between gap-6 border-b pb-8 sm:flex-row sm:items-end"
+          >
             <div>
-              <p className="font-mono text-[10px] tracking-[0.22em] text-[#666666] uppercase">
+              <p
+                style={{ color: privePalette.accent }}
+                className="font-mono text-[10px] tracking-[0.22em] uppercase"
+              >
                 {editionLabel} · {products.length} CURATED PIECES · PUBLIC CONTACT SHEET
               </p>
-              <h2 className="mt-2.5 font-syne text-3xl font-extrabold leading-[1.02] tracking-[-0.02em] text-[#000000] uppercase sm:text-5xl">
-                REVEALED SILHOUETTES
+              <h2 className="mt-2.5 font-editorial text-3xl leading-[1.02] italic sm:text-5xl">
+                Revealed Silhouettes
               </h2>
             </div>
 
             <Link
               href="/drops"
-              className="inline-flex items-center gap-2.5 self-start border border-[#000000] bg-[#000000] px-6 py-3.5 font-sans text-[11px] font-semibold tracking-[0.2em] text-[#FFFFFF] uppercase transition-colors hover:border-[var(--flagship-accent)] hover:bg-[var(--flagship-accent)] sm:self-auto"
+              style={{
+                backgroundColor: privePalette.accent,
+                color: privePalette.accentForeground,
+                borderColor: privePalette.accent,
+              }}
+              className="inline-flex items-center gap-2.5 self-start border px-6 py-3.5 font-sans text-[11px] font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-90 sm:self-auto"
             >
               <span>ENTER CURRENT DROP</span>
               <ArrowUpRight className="h-3.5 w-3.5 stroke-[2]" />
@@ -473,7 +675,13 @@ export default function FlagshipArchiveClient({
                   href={targetHref}
                   className="group block"
                 >
-                  <div className="relative aspect-[3/4] w-full overflow-hidden border border-black/10 bg-[#F4F4F5]">
+                  <div
+                    style={{
+                      backgroundColor: privePalette.surface,
+                      borderColor: privePalette.border,
+                    }}
+                    className="relative aspect-[3/4] w-full overflow-hidden border"
+                  >
                     <Image
                       src={getFlagshipCleanImage(piece.imageUrl, idx)}
                       alt={cleanLabel(piece.title)}
@@ -482,7 +690,14 @@ export default function FlagshipArchiveClient({
                       className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                     />
                     {!canOpenDropProducts ? (
-                      <span className="absolute top-3 left-3 inline-flex items-center gap-1 bg-white/92 px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.14em] text-[#000000] uppercase backdrop-blur-xs">
+                      <span
+                        style={{
+                          backgroundColor: privePalette.bg,
+                          color: privePalette.ink,
+                          borderColor: privePalette.border,
+                        }}
+                        className="absolute top-3 left-3 inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.14em] uppercase backdrop-blur-xs"
+                      >
                         <Lock className="h-2.5 w-2.5" />
                         <span>PREVIEW · ACCESS REQUIRED</span>
                       </span>
@@ -490,15 +705,20 @@ export default function FlagshipArchiveClient({
                   </div>
 
                   <div className="pt-4">
-                    <div className="flex items-center justify-between gap-2 border-b border-black/10 pb-2.5 font-mono text-[10px] tracking-[0.16em] uppercase">
-                      <span className="text-[#666666]">{piece.serialCode}</span>
+                    <div
+                      style={{ borderColor: privePalette.border }}
+                      className="flex items-center justify-between gap-2 border-b pb-2.5 font-mono text-[10px] tracking-[0.16em] uppercase"
+                    >
+                      <span style={{ color: privePalette.muted }}>
+                        {piece.serialCode}
+                      </span>
                       <span
-                        className={cn(
-                          "font-semibold",
-                          isOneOfOne
-                            ? "text-[var(--flagship-accent)]"
-                            : "text-[#000000]"
-                        )}
+                        style={{
+                          color: isOneOfOne
+                            ? privePalette.accent
+                            : privePalette.ink,
+                        }}
+                        className="font-semibold"
                       >
                         {isOneOfOne
                           ? "1 OF 1"
@@ -506,13 +726,19 @@ export default function FlagshipArchiveClient({
                       </span>
                     </div>
 
-                    <h3 className="mt-3 font-syne text-base font-bold leading-snug tracking-[-0.01em] text-[#000000] uppercase transition-colors group-hover:text-[var(--flagship-accent)]">
+                    <h3 className="mt-3 font-editorial text-lg leading-snug italic transition-colors group-hover:text-[var(--flagship-accent)]">
                       {cleanLabel(piece.title)}
                     </h3>
 
-                    <div className="mt-2 flex items-center justify-between gap-2 font-mono text-[11px] text-[#666666]">
+                    <div
+                      style={{ color: privePalette.muted }}
+                      className="mt-2 flex items-center justify-between gap-2 font-mono text-[11px]"
+                    >
                       <span>{piece.gsmWeight}</span>
-                      <span className="font-semibold text-[#000000]">
+                      <span
+                        style={{ color: privePalette.ink }}
+                        className="font-semibold"
+                      >
                         {formatInr(piece.priceInr)}
                       </span>
                     </div>

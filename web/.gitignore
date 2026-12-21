@@ -1,0 +1,3 @@
+# Local storefront runtime config cache (Sprint 10)
+.knitx-storefront-config.json
+.knitx-storefront-config.json.tmp-*

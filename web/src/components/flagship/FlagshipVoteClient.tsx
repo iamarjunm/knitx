@@ -69,8 +69,21 @@ export default function FlagshipVoteClient({
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const accent =
-    mounted && config.accentColor ? config.accentColor : "#E11D2E";
+  const priveConfig = config.subBrands?.prive;
+  const privePalette = useMemo(
+    () => ({
+      bg: priveConfig?.palette?.bg || "#070709",
+      surface: priveConfig?.palette?.surface || "#111114",
+      ink: priveConfig?.palette?.ink || "#F5F0E8",
+      muted: priveConfig?.palette?.muted || "#9D9589",
+      accent: priveConfig?.palette?.accent || "#C9A96E",
+      accentForeground: priveConfig?.palette?.accentForeground || "#070709",
+      border: priveConfig?.palette?.border || "#262320",
+    }),
+    [priveConfig?.palette]
+  );
+
+  const accent = privePalette.accent;
 
   const persistVotes = useCallback((nextIds: string[]) => {
     setVotedIds(nextIds);
@@ -204,53 +217,100 @@ export default function FlagshipVoteClient({
 
   return (
     <div
-      className="min-h-screen overflow-x-clip bg-[#FFFFFF] text-[#000000]"
-      style={{ "--flagship-accent": accent } as React.CSSProperties}
+      className="min-h-screen overflow-x-clip"
+      style={
+        {
+          backgroundColor: privePalette.bg,
+          color: privePalette.ink,
+          "--flagship-accent": accent,
+        } as React.CSSProperties
+      }
     >
-      {/* Flagship Header */}
-      <header className="border-b border-black/10 bg-[#FFFFFF] py-12 sm:py-20">
+      {/* Privé Luxury Ballot Header */}
+      <header
+        style={{
+          backgroundColor: privePalette.bg,
+          borderColor: privePalette.border,
+        }}
+        className="border-b py-12 sm:py-20"
+      >
         <div className="mx-auto max-w-[1440px] px-5 sm:px-10 lg:px-14">
           <div className="grid grid-cols-1 items-end gap-8 sm:gap-10 lg:grid-cols-12">
             <div className="lg:col-span-8">
-              <div className="flex items-center gap-2.5 font-mono text-[10px] tracking-[0.2em] text-[#666666] uppercase sm:tracking-[0.22em]">
+              <div
+                style={{ color: privePalette.accent }}
+                className="flex items-center gap-2.5 font-mono text-[10px] tracking-[0.2em] uppercase sm:tracking-[0.22em]"
+              >
                 <span className="inline-block h-2 w-2 shrink-0 bg-[var(--flagship-accent)]" />
-                <span>COMMUNITY BALLOT · LIVE CURATION ROOM</span>
+                <span>
+                  {priveConfig?.name || "KNITX PRIVÉ"} · COMMUNITY BALLOT · CURATION ROOM
+                </span>
               </div>
 
-              <h1 className="mt-4 font-syne text-[36px] font-extrabold leading-[0.94] tracking-[-0.03em] text-[#000000] uppercase break-words sm:text-6xl lg:text-[80px]">
-                VOTE NEXT DROP
+              <h1 className="mt-4 font-editorial text-[40px] leading-[0.94] font-normal italic tracking-[-0.01em] break-words sm:text-6xl lg:text-[80px]">
+                Vote Next Drop
               </h1>
 
-              <p className="mt-5 max-w-xl font-sans text-sm leading-relaxed text-[#666666] sm:mt-6 sm:text-base">
+              <p
+                style={{ color: privePalette.muted }}
+                className="mt-5 max-w-xl font-sans text-sm leading-relaxed sm:mt-6 sm:text-base"
+              >
                 Collectors decide which shortlisted silhouettes move into
                 physical sample cutting. Inspect each concept below and cast
-                your vote on the pieces that enter the next edition.
+                your vote on the pieces that enter the next Privé edition.
               </p>
             </div>
 
             {/* Live Tally Board */}
             <aside className="lg:col-span-4">
-              <div className="divide-y divide-black/10 border border-black/10 bg-[#F4F4F5]">
-                <div className="px-5 py-4 sm:px-6 sm:py-5">
-                  <p className="font-mono text-[10px] tracking-[0.2em] text-[#666666] uppercase">
+              <div
+                style={{
+                  backgroundColor: privePalette.surface,
+                  borderColor: privePalette.border,
+                }}
+                className="border"
+              >
+                <div
+                  style={{ borderColor: privePalette.border }}
+                  className="border-b px-5 py-4 sm:px-6 sm:py-5"
+                >
+                  <p
+                    style={{ color: privePalette.muted }}
+                    className="font-mono text-[10px] tracking-[0.2em] uppercase"
+                  >
                     LIVE TOTAL BALLOTS
                   </p>
-                  <p className="mt-2 font-poster text-4xl leading-none text-[#000000] sm:text-5xl">
+                  <p className="mt-2 font-editorial text-4xl leading-none italic sm:text-5xl">
                     {totalBallots.toLocaleString("en-IN")}
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 divide-x divide-black/10 bg-[#FFFFFF]">
-                  <div className="px-4 py-3.5 sm:px-6 sm:py-4">
-                    <p className="font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase sm:tracking-[0.18em]">
+                <div
+                  style={{
+                    backgroundColor: privePalette.bg,
+                    borderColor: privePalette.border,
+                  }}
+                  className="grid grid-cols-2 divide-x"
+                >
+                  <div
+                    style={{ borderColor: privePalette.border }}
+                    className="px-4 py-3.5 sm:px-6 sm:py-4"
+                  >
+                    <p
+                      style={{ color: privePalette.muted }}
+                      className="font-mono text-[10px] tracking-[0.16em] uppercase sm:tracking-[0.18em]"
+                    >
                       CANDIDATES
                     </p>
-                    <p className="mt-1.5 font-mono text-[11px] font-semibold tracking-[0.12em] text-[#000000] uppercase sm:tracking-[0.14em]">
+                    <p className="mt-1.5 font-mono text-[11px] font-semibold tracking-[0.12em] uppercase sm:tracking-[0.14em]">
                       {String(candidates.length).padStart(2, "0")} CONCEPTS
                     </p>
                   </div>
                   <div className="px-4 py-3.5 sm:px-6 sm:py-4">
-                    <p className="font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase sm:tracking-[0.18em]">
+                    <p
+                      style={{ color: privePalette.muted }}
+                      className="font-mono text-[10px] tracking-[0.16em] uppercase sm:tracking-[0.18em]"
+                    >
                       YOUR VOTES
                     </p>
                     <p className="mt-1.5 font-mono text-[11px] font-semibold tracking-[0.12em] text-[var(--flagship-accent)] uppercase sm:tracking-[0.14em]">
@@ -266,7 +326,13 @@ export default function FlagshipVoteClient({
       </header>
 
       {/* Filter & Sort Control Bar */}
-      <div className="border-b border-black/10 bg-[#F4F4F5]">
+      <div
+        style={{
+          backgroundColor: privePalette.surface,
+          borderColor: privePalette.border,
+        }}
+        className="border-b"
+      >
         <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-5 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 sm:px-10 sm:py-4 lg:px-14">
           <div
             role="tablist"
@@ -283,12 +349,20 @@ export default function FlagshipVoteClient({
                   aria-selected={active}
                   suppressHydrationWarning
                   onClick={() => setTierFilter(option.id)}
-                  className={cn(
-                    "min-h-[40px] shrink-0 cursor-pointer border px-4 py-2 font-mono text-[10px] font-semibold tracking-[0.18em] whitespace-nowrap uppercase transition-colors",
+                  style={
                     active
-                      ? "border-[#000000] bg-[#000000] text-[#FFFFFF]"
-                      : "border-black/15 bg-[#FFFFFF] text-[#666666] hover:border-[#000000] hover:text-[#000000]"
-                  )}
+                      ? {
+                          backgroundColor: privePalette.accent,
+                          borderColor: privePalette.accent,
+                          color: privePalette.accentForeground,
+                        }
+                      : {
+                          backgroundColor: privePalette.bg,
+                          borderColor: privePalette.border,
+                          color: privePalette.muted,
+                        }
+                  }
+                  className="min-h-[40px] shrink-0 cursor-pointer border px-4 py-2 font-mono text-[10px] font-semibold tracking-[0.18em] whitespace-nowrap uppercase transition-opacity hover:opacity-90"
                 >
                   {option.label}
                 </button>
@@ -297,20 +371,35 @@ export default function FlagshipVoteClient({
           </div>
 
           <div className="no-scrollbar flex items-center gap-2.5 overflow-x-auto">
-            <span className="shrink-0 font-mono text-[10px] tracking-[0.18em] text-[#666666] uppercase">
+            <span
+              style={{ color: privePalette.muted }}
+              className="shrink-0 font-mono text-[10px] tracking-[0.18em] uppercase"
+            >
               SORT
             </span>
-            <div className="inline-flex shrink-0 border border-black/15 bg-[#FFFFFF]">
+            <div
+              style={{
+                backgroundColor: privePalette.bg,
+                borderColor: privePalette.border,
+              }}
+              className="inline-flex shrink-0 border"
+            >
               <button
                 type="button"
                 suppressHydrationWarning
                 onClick={() => setSortBy("top")}
-                className={cn(
-                  "min-h-[40px] shrink-0 cursor-pointer px-4 py-2 font-mono text-[10px] font-semibold tracking-[0.16em] whitespace-nowrap uppercase transition-colors",
+                style={
                   sortBy === "top"
-                    ? "bg-[#000000] text-[#FFFFFF]"
-                    : "bg-[#FFFFFF] text-[#666666] hover:text-[#000000]"
-                )}
+                    ? {
+                        backgroundColor: privePalette.accent,
+                        color: privePalette.accentForeground,
+                      }
+                    : {
+                        backgroundColor: privePalette.bg,
+                        color: privePalette.muted,
+                      }
+                }
+                className="min-h-[40px] shrink-0 cursor-pointer px-4 py-2 font-mono text-[10px] font-semibold tracking-[0.16em] whitespace-nowrap uppercase transition-colors"
               >
                 TOP VOTED
               </button>
@@ -318,12 +407,20 @@ export default function FlagshipVoteClient({
                 type="button"
                 suppressHydrationWarning
                 onClick={() => setSortBy("code")}
-                className={cn(
-                  "min-h-[40px] shrink-0 cursor-pointer border-l border-black/15 px-4 py-2 font-mono text-[10px] font-semibold tracking-[0.16em] whitespace-nowrap uppercase transition-colors",
+                style={
                   sortBy === "code"
-                    ? "bg-[#000000] text-[#FFFFFF]"
-                    : "bg-[#FFFFFF] text-[#666666] hover:text-[#000000]"
-                )}
+                    ? {
+                        backgroundColor: privePalette.accent,
+                        color: privePalette.accentForeground,
+                        borderColor: privePalette.border,
+                      }
+                    : {
+                        backgroundColor: privePalette.bg,
+                        color: privePalette.muted,
+                        borderColor: privePalette.border,
+                      }
+                }
+                className="min-h-[40px] shrink-0 cursor-pointer border-l px-4 py-2 font-mono text-[10px] font-semibold tracking-[0.16em] whitespace-nowrap uppercase transition-colors"
               >
                 CODE
               </button>
@@ -336,19 +433,22 @@ export default function FlagshipVoteClient({
       {notice && (
         <div
           role="status"
-          className={cn(
-            "border-b border-black/10 px-6 py-3.5 sm:px-10 lg:px-14",
-            notice.tone === "error" ? "bg-[#F4F4F5]" : "bg-[#FFFFFF]"
-          )}
+          style={{
+            backgroundColor:
+              notice.tone === "error" ? privePalette.surface : privePalette.bg,
+            borderColor: privePalette.border,
+          }}
+          className="border-b px-6 py-3.5 sm:px-10 lg:px-14"
         >
           <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4">
             <p
-              className={cn(
-                "font-mono text-[11px] tracking-[0.12em] uppercase",
-                notice.tone === "error"
-                  ? "text-[var(--flagship-accent)]"
-                  : "text-[#000000]"
-              )}
+              style={{
+                color:
+                  notice.tone === "error"
+                    ? privePalette.accent
+                    : privePalette.ink,
+              }}
+              className="font-mono text-[11px] tracking-[0.12em] uppercase"
             >
               {notice.text}
             </p>
@@ -356,7 +456,8 @@ export default function FlagshipVoteClient({
               type="button"
               suppressHydrationWarning
               onClick={() => setNotice(null)}
-              className="cursor-pointer font-mono text-[10px] tracking-[0.18em] text-[#666666] uppercase hover:text-[#000000]"
+              style={{ color: privePalette.muted }}
+              className="cursor-pointer font-mono text-[10px] tracking-[0.18em] uppercase hover:opacity-80"
             >
               CLOSE
             </button>
@@ -365,18 +466,29 @@ export default function FlagshipVoteClient({
       )}
 
       {/* 3-Column Gallery Lookbook Ballot Grid */}
-      <section className="bg-[#FFFFFF] py-14 sm:py-20">
+      <section style={{ backgroundColor: privePalette.bg }} className="py-14 sm:py-20">
         <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-14">
           {visibleCandidates.length === 0 ? (
-            <div className="border border-black/10 bg-[#F4F4F5] px-8 py-16 text-center">
-              <p className="font-syne text-2xl font-bold text-[#000000] uppercase">
-                NO CONCEPTS IN THIS TIER
+            <div
+              style={{
+                backgroundColor: privePalette.surface,
+                borderColor: privePalette.border,
+              }}
+              className="border px-8 py-16 text-center"
+            >
+              <p className="font-editorial text-3xl italic">
+                No Concepts in This Tier
               </p>
               <button
                 type="button"
                 suppressHydrationWarning
                 onClick={() => setTierFilter("all")}
-                className="mt-6 cursor-pointer border border-[#000000] bg-[#000000] px-6 py-3 font-sans text-[11px] font-semibold tracking-[0.2em] text-[#FFFFFF] uppercase transition-colors hover:border-[var(--flagship-accent)] hover:bg-[var(--flagship-accent)]"
+                style={{
+                  backgroundColor: privePalette.accent,
+                  color: privePalette.accentForeground,
+                  borderColor: privePalette.accent,
+                }}
+                className="mt-6 cursor-pointer border px-6 py-3 font-sans text-[11px] font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-90"
               >
                 SHOW ALL CONCEPTS
               </button>
@@ -407,10 +519,20 @@ export default function FlagshipVoteClient({
                 return (
                   <article
                     key={candidate._id}
-                    className="group flex flex-col border border-black/10 bg-[#FFFFFF]"
+                    style={{
+                      backgroundColor: privePalette.surface,
+                      borderColor: privePalette.border,
+                    }}
+                    className="group flex flex-col border"
                   >
                     {/* Crisp 3:4 Lookbook Frame */}
-                    <div className="relative aspect-[3/4] w-full overflow-hidden border-b border-black/10 bg-[#F4F4F5]">
+                    <div
+                      style={{
+                        backgroundColor: privePalette.bg,
+                        borderColor: privePalette.border,
+                      }}
+                      className="relative aspect-[3/4] w-full overflow-hidden border-b"
+                    >
                       <Image
                         src={getFlagshipCleanImage(candidate.imageUrl, idx)}
                         alt={cleanFlagshipText(candidate.title)}
@@ -423,46 +545,55 @@ export default function FlagshipVoteClient({
                     {/* Spec Plate */}
                     <div className="flex flex-1 flex-col justify-between p-6">
                       <div>
-                        <div className="flex items-center justify-between gap-2 border-b border-black/10 pb-3 font-mono text-[10px] tracking-[0.16em] uppercase">
+                        <div
+                          style={{ borderColor: privePalette.border }}
+                          className="flex items-center justify-between gap-2 border-b pb-3 font-mono text-[10px] tracking-[0.16em] uppercase"
+                        >
                           <div className="flex items-center gap-2">
                             <span
-                              className={cn(
-                                "font-semibold",
-                                isLeading
-                                  ? "text-[var(--flagship-accent)]"
-                                  : "text-[#000000]"
-                              )}
+                              style={{
+                                color: isLeading
+                                  ? privePalette.accent
+                                  : privePalette.ink,
+                              }}
+                              className="font-semibold"
                             >
                               #{rankCode}
                             </span>
-                            <span className="text-black/20">·</span>
-                            <span className="text-[#666666]">
+                            <span style={{ color: privePalette.border }}>·</span>
+                            <span style={{ color: privePalette.muted }}>
                               {candidate.code}
                             </span>
                           </div>
 
                           <span
-                            className={cn(
-                              "font-semibold",
-                              isOneOfOne
-                                ? "text-[var(--flagship-accent)]"
-                                : "text-[#666666]"
-                            )}
+                            style={{
+                              color: isOneOfOne
+                                ? privePalette.accent
+                                : privePalette.muted,
+                            }}
+                            className="font-semibold"
                           >
                             {isOneOfOne ? "1 OF 1" : "SMALL BATCH"}
                           </span>
                         </div>
 
-                        <h2 className="mt-4 font-syne text-xl font-extrabold leading-[1.1] tracking-[-0.02em] text-[#000000] uppercase">
+                        <h2 className="mt-4 font-editorial text-2xl leading-[1.08] italic">
                           {cleanFlagshipText(candidate.title)}
                         </h2>
 
-                        <p className="mt-1.5 font-mono text-[10px] tracking-[0.12em] text-[#666666] uppercase">
+                        <p
+                          style={{ color: privePalette.muted }}
+                          className="mt-1.5 font-mono text-[10px] tracking-[0.12em] uppercase"
+                        >
                           {candidate.creatorName} ·{" "}
                           {formatHandle(candidate.creatorHandle)}
                         </p>
 
-                        <p className="mt-3 font-sans text-xs leading-relaxed text-[#666666]">
+                        <p
+                          style={{ color: privePalette.muted }}
+                          className="mt-3 font-sans text-xs leading-relaxed"
+                        >
                           {cleanFlagshipText(candidate.description)}
                         </p>
 
@@ -471,7 +602,12 @@ export default function FlagshipVoteClient({
                             {craftSpecs.map((spec, specIdx) => (
                               <span
                                 key={`${candidate._id}-spec-${specIdx}`}
-                                className="border border-black/10 bg-[#F4F4F5] px-2.5 py-1 font-mono text-[10px] tracking-[0.04em] text-[#000000]"
+                                style={{
+                                  backgroundColor: privePalette.bg,
+                                  borderColor: privePalette.border,
+                                  color: privePalette.ink,
+                                }}
+                                className="border px-2.5 py-1 font-mono text-[10px] tracking-[0.04em]"
                               >
                                 {spec}
                               </span>
@@ -481,32 +617,38 @@ export default function FlagshipVoteClient({
                       </div>
 
                       {/* 3px Progress Meter + Vote Action */}
-                      <div className="mt-6 border-t border-black/10 pt-4">
+                      <div
+                        style={{ borderColor: privePalette.border }}
+                        className="mt-6 border-t pt-4"
+                      >
                         <div className="flex items-baseline justify-between font-mono text-[11px] tracking-[0.12em] uppercase">
-                          <span className="font-semibold text-[#000000]">
+                          <span className="font-semibold">
                             {candidate.votesCount.toLocaleString("en-IN")} VOTES
                           </span>
                           <span
-                            className={cn(
-                              "font-semibold",
-                              isLeading
-                                ? "text-[var(--flagship-accent)]"
-                                : "text-[#666666]"
-                            )}
+                            style={{
+                              color: isLeading
+                                ? privePalette.accent
+                                : privePalette.muted,
+                            }}
+                            className="font-semibold"
                           >
                             {sharePercent}% SHARE
                           </span>
                         </div>
 
-                        <div className="mt-2.5 h-[3px] w-full overflow-hidden bg-black/10">
+                        <div
+                          style={{ backgroundColor: privePalette.bg }}
+                          className="mt-2.5 h-[3px] w-full overflow-hidden"
+                        >
                           <div
-                            className={cn(
-                              "h-full transition-all duration-500 ease-out",
-                              isLeading
-                                ? "bg-[var(--flagship-accent)]"
-                                : "bg-[#000000]"
-                            )}
-                            style={{ width: `${barWidth}%` }}
+                            className="h-full transition-all duration-500 ease-out"
+                            style={{
+                              width: `${barWidth}%`,
+                              backgroundColor: isLeading
+                                ? privePalette.accent
+                                : privePalette.ink,
+                            }}
                           />
                         </div>
 
@@ -515,16 +657,32 @@ export default function FlagshipVoteClient({
                           suppressHydrationWarning
                           disabled={isVoted || isSubmitting}
                           onClick={() => void handleVote(candidate._id)}
-                          className={cn(
-                            "mt-5 flex w-full items-center justify-center gap-2 border px-4 py-3.5 font-sans text-[11px] font-semibold tracking-[0.22em] uppercase transition-colors",
+                          style={
                             isVoted
-                              ? "cursor-default border-[#000000] bg-[#F4F4F5] text-[#000000]"
-                              : "cursor-pointer border-[#000000] bg-[#000000] text-[#FFFFFF] hover:border-[var(--flagship-accent)] hover:bg-[var(--flagship-accent)] disabled:cursor-wait disabled:opacity-60"
+                              ? {
+                                  backgroundColor: privePalette.bg,
+                                  borderColor: privePalette.accent,
+                                  color: privePalette.ink,
+                                }
+                              : {
+                                  backgroundColor: privePalette.accent,
+                                  borderColor: privePalette.accent,
+                                  color: privePalette.accentForeground,
+                                }
+                          }
+                          className={cn(
+                            "mt-5 flex w-full items-center justify-center gap-2 border px-4 py-3.5 font-sans text-[11px] font-semibold tracking-[0.22em] uppercase transition-opacity",
+                            isVoted
+                              ? "cursor-default"
+                              : "cursor-pointer hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
                           )}
                         >
                           {isVoted ? (
                             <>
-                              <Check className="h-3.5 w-3.5 stroke-[2.25] text-[var(--flagship-accent)]" />
+                              <Check
+                                className="h-3.5 w-3.5 stroke-[2.25]"
+                                style={{ color: privePalette.accent }}
+                              />
                               <span>VOTED</span>
                             </>
                           ) : isSubmitting ? (
@@ -544,16 +702,28 @@ export default function FlagshipVoteClient({
       </section>
 
       {/* Bottom Creator Residency CTA Strip */}
-      <section className="border-t border-black/10 bg-[#F4F4F5] py-14 sm:py-16">
+      <section
+        style={{
+          backgroundColor: privePalette.surface,
+          borderColor: privePalette.border,
+        }}
+        className="border-t py-14 sm:py-16"
+      >
         <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-8 px-6 sm:px-10 lg:flex-row lg:items-center lg:px-14">
           <div className="max-w-2xl">
-            <p className="font-mono text-[10px] tracking-[0.22em] text-[#666666] uppercase">
+            <p
+              style={{ color: privePalette.accent }}
+              className="font-mono text-[10px] tracking-[0.22em] uppercase"
+            >
               CREATOR RESIDENCY · OPEN GARMENT BRIEF
             </p>
-            <h2 className="mt-2.5 font-syne text-2xl font-extrabold leading-[1.05] tracking-[-0.02em] text-[#000000] uppercase sm:text-4xl">
-              PITCH YOUR SILHOUETTE FOR THE NEXT BALLOT.
+            <h2 className="mt-2.5 font-editorial text-3xl leading-[1.05] italic sm:text-4xl">
+              Pitch Your Silhouette for the Next Ballot
             </h2>
-            <p className="mt-2.5 font-sans text-sm leading-relaxed text-[#666666]">
+            <p
+              style={{ color: privePalette.muted }}
+              className="mt-2.5 font-sans text-sm leading-relaxed"
+            >
               Submit original garment specs for studio review. Top community
               selections enter sample cutting and receive full woven creator
               credit.
@@ -563,14 +733,24 @@ export default function FlagshipVoteClient({
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/submit"
-              className="inline-flex items-center gap-2.5 border border-[#000000] bg-[#000000] px-7 py-4 font-sans text-[11px] font-semibold tracking-[0.2em] text-[#FFFFFF] uppercase transition-colors hover:border-[var(--flagship-accent)] hover:bg-[var(--flagship-accent)]"
+              style={{
+                backgroundColor: privePalette.accent,
+                color: privePalette.accentForeground,
+                borderColor: privePalette.accent,
+              }}
+              className="inline-flex items-center gap-2.5 border px-7 py-4 font-sans text-[11px] font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-90"
             >
               <span>SUBMIT A CONCEPT</span>
               <ArrowUpRight className="h-3.5 w-3.5 stroke-[2]" />
             </Link>
             <Link
               href="/archive"
-              className="inline-flex items-center gap-2.5 border border-black/20 bg-[#FFFFFF] px-7 py-4 font-sans text-[11px] font-semibold tracking-[0.2em] text-[#000000] uppercase transition-colors hover:border-[#000000]"
+              style={{
+                backgroundColor: privePalette.bg,
+                borderColor: privePalette.border,
+                color: privePalette.ink,
+              }}
+              className="inline-flex items-center gap-2.5 border px-7 py-4 font-sans text-[11px] font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-80"
             >
               <span>EDITIONS CALENDAR</span>
             </Link>

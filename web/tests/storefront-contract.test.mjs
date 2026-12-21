@@ -60,8 +60,13 @@ const {
   DEFAULT_ENGAGEMENT_CONFIG,
   DEFAULT_HOME_SECTIONS,
   DEFAULT_SITE_ACCESS,
+  DEFAULT_SUB_BRANDS_CONFIG,
   DEFAULT_THEME_CONFIG,
   HOME_SECTION_CATALOG,
+  HOUSE_NAV_KEYS,
+  MANAGED_PAGE_KEYS,
+  NAV_PAGE_KEYS,
+  PRIVE_PAGE_KEYS,
   PRODUCT_CARD_DESIGNS,
   THEME_PRESETS,
   applyThemePreset,
@@ -69,11 +74,15 @@ const {
   calculateBundleDiscount,
   calculatePromoDiscount,
   isFutureLaunchDate,
+  isPriveRouteKey,
   matchOfferCode,
   mergeStorefrontConfigV2,
+  mergeSubBrandsConfig,
   parseThemePresetJson,
+  pickNewestStorefrontConfig,
   pickWeightedOfferReward,
   reorderOrderedItems,
+  resolveEffectiveGate,
   resolveThemePalette,
   resolveThemeVisuals,
   serializeThemePresetJson,
@@ -155,17 +164,18 @@ test("Reload & corrupt JSON recovery preserves Config v2 defaults and settings",
     assert.equal(recovered.coreStore.palette.length, 8);
     assert.deepEqual(
       recovered.siteAccess.navOrder,
-      ["core", "drops", "archive", "vote", "submit", "atelier"]
+      ["core", "prive", "drops", "archive", "vote", "submit", "atelier"]
     );
   }
 
   assert.equal(DEFAULT_SITE_ACCESS.pages.home.status, "live");
   assert.equal(DEFAULT_SITE_ACCESS.pages.core.status, "live");
+  assert.equal(DEFAULT_SITE_ACCESS.pages.prive.status, "coming_soon_undated");
   assert.equal(DEFAULT_SITE_ACCESS.pages.submit.status, "live");
   assert.equal(DEFAULT_SITE_ACCESS.pages.atelier.status, "live");
-  assert.equal(DEFAULT_SITE_ACCESS.pages.drops.status, "coming_soon_undated");
-  assert.equal(DEFAULT_SITE_ACCESS.pages.archive.status, "coming_soon_undated");
-  assert.equal(DEFAULT_SITE_ACCESS.pages.vote.status, "coming_soon_undated");
+  assert.equal(DEFAULT_SITE_ACCESS.pages.drops.status, "live");
+  assert.equal(DEFAULT_SITE_ACCESS.pages.archive.status, "live");
+  assert.equal(DEFAULT_SITE_ACCESS.pages.vote.status, "live");
 
   const reorderedPalette = reorderOrderedItems(
     DEFAULT_CORE_PALETTE,
@@ -202,7 +212,7 @@ test("Reload & corrupt JSON recovery preserves Config v2 defaults and settings",
   assert.equal(roundTripped.siteAccess.homeDropsDisplay, "teaser_strip");
   assert.deepEqual(
     roundTripped.siteAccess.navOrder,
-    ["drops", "core", "atelier", "archive", "vote", "submit"]
+    ["drops", "core", "atelier", "prive", "archive", "vote", "submit"]
   );
   assert.equal(roundTripped.coreStore.bundleDiscountInr, 750);
   assert.equal(roundTripped.engagement.gameEnabled, false);
@@ -1296,4 +1306,383 @@ test("Sprint 7, 8 & 9: 24 HomeSectionType catalog, 23 defaults (9 active + 14 hi
       );
     }
   }
+});
+
+test("Sprint 10: Two Sub-Brands (Core vs Privé), ComingSoonGate trailer/background, configUpdatedAt, and pickNewestStorefrontConfig", () => {
+  assert.deepEqual(MANAGED_PAGE_KEYS, [
+    "home",
+    "core",
+    "prive",
+    "drops",
+    "archive",
+    "vote",
+    "submit",
+    "atelier",
+  ]);
+  assert.deepEqual(NAV_PAGE_KEYS, [
+    "core",
+    "prive",
+    "drops",
+    "archive",
+    "vote",
+    "submit",
+    "atelier",
+  ]);
+
+  // Default Privé gate & ComingSoonGate trailer/background defaults
+  assert.equal(DEFAULT_SITE_ACCESS.siteGate.showTrailerButton, true);
+  assert.equal(
+    DEFAULT_SITE_ACCESS.siteGate.backgroundImage,
+    "/images/hero-editorial-light.jpg"
+  );
+  assert.equal(
+    DEFAULT_SITE_ACCESS.pages.core.backgroundImage,
+    "/images/v13-core-hoodie-obsidian.jpg"
+  );
+  assert.equal(
+    DEFAULT_SITE_ACCESS.pages.drops.backgroundImage,
+    "/images/v13-drops-shadow-runway.jpg"
+  );
+  assert.equal(DEFAULT_SITE_ACCESS.pages.prive.status, "coming_soon_undated");
+  assert.equal(
+    DEFAULT_SITE_ACCESS.pages.prive.eyebrow,
+    "KNITX PRIVÉ · HAUTE ARCHIVE"
+  );
+  assert.equal(DEFAULT_SITE_ACCESS.pages.prive.headline, "KNITX PRIVÉ");
+  assert.equal(DEFAULT_SITE_ACCESS.pages.prive.navBadge, "PRIVÉ");
+  assert.equal(DEFAULT_SITE_ACCESS.pages.prive.showTrailerButton, true);
+  assert.equal(
+    DEFAULT_SITE_ACCESS.pages.prive.backgroundImage,
+    "/images/v13-drops-shadow-runway.jpg"
+  );
+
+  // Sub-Brands defaults (AJIO vs AJIO Luxe)
+  assert.equal(DEFAULT_SUB_BRANDS_CONFIG.core.enabled, true);
+  assert.equal(DEFAULT_SUB_BRANDS_CONFIG.core.name, "KNITX CORE");
+  assert.equal(DEFAULT_SUB_BRANDS_CONFIG.prive.enabled, true);
+  assert.equal(
+    DEFAULT_SUB_BRANDS_CONFIG.prive.status,
+    "coming_soon_undated"
+  );
+  assert.equal(DEFAULT_SUB_BRANDS_CONFIG.prive.name, "KNITX PRIVÉ");
+  assert.equal(DEFAULT_SUB_BRANDS_CONFIG.prive.palette.bg, "#070709");
+  assert.equal(DEFAULT_SUB_BRANDS_CONFIG.prive.palette.accent, "#C9A96E");
+  assert.equal(
+    DEFAULT_SUB_BRANDS_CONFIG.prive.palette.displayFont,
+    "instrument_serif"
+  );
+
+  // mergeSubBrandsConfig toggles, custom palette & invalid status fallback
+  const mergedSub = mergeSubBrandsConfig(
+    {
+      core: { enabled: false, showInNav: false, name: "KNITX ESSENTIALS" },
+      prive: {
+        enabled: true,
+        status: "live",
+        trailerEnabled: false,
+        palette: {
+          bg: "#0B0B0F",
+          accent: "#D4AF37",
+          displayFont: "syne",
+        },
+      },
+    },
+    DEFAULT_SUB_BRANDS_CONFIG
+  );
+  assert.equal(mergedSub.core.enabled, false);
+  assert.equal(mergedSub.core.showInNav, false);
+  assert.equal(mergedSub.core.name, "KNITX ESSENTIALS");
+  assert.equal(mergedSub.prive.status, "live");
+  assert.equal(mergedSub.prive.trailerEnabled, false);
+  assert.equal(mergedSub.prive.palette.bg, "#0B0B0F");
+  assert.equal(mergedSub.prive.palette.accent, "#D4AF37");
+  assert.equal(mergedSub.prive.palette.displayFont, "syne");
+  assert.equal(mergedSub.prive.palette.ink, "#F5F0E8");
+
+  const invalidSub = mergeSubBrandsConfig(
+    {
+      prive: {
+        status: "bogus_status",
+        palette: { displayFont: "comic_sans" },
+      },
+    },
+    DEFAULT_SUB_BRANDS_CONFIG
+  );
+  assert.equal(invalidSub.prive.status, "coming_soon_undated");
+  assert.equal(invalidSub.prive.palette.displayFont, "instrument_serif");
+
+  // Full mergeStorefrontConfigV2 round-trip preserves configUpdatedAt, ComingSoonGate extensions, and subBrands
+  const savedConfig = mergeStorefrontConfigV2(
+    {
+      configUpdatedAt: 1766000001234,
+      siteAccess: {
+        siteGate: {
+          showTrailerButton: false,
+          backgroundImage: "/images/v12-atelier-sunlit.jpg",
+        },
+        pages: {
+          prive: {
+            status: "coming_soon_dated",
+            launchDate: "2027-02-01T12:00:00.000Z",
+            showTrailerButton: true,
+            backgroundImage: "/images/v12-drop-bomber-studio.jpg",
+          },
+        },
+      },
+      subBrands: {
+        prive: {
+          status: "coming_soon_dated",
+          launchDate: "2027-02-01T12:00:00.000Z",
+        },
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+
+  assert.equal(DEFAULT_STOREFRONT_CONFIG.configUpdatedAt, 0);
+  assert.equal(savedConfig.configUpdatedAt, 1766000001234);
+  assert.equal(savedConfig.siteAccess.siteGate.showTrailerButton, false);
+  assert.equal(
+    savedConfig.siteAccess.siteGate.backgroundImage,
+    "/images/v12-atelier-sunlit.jpg"
+  );
+  assert.equal(
+    savedConfig.siteAccess.pages.prive.status,
+    "coming_soon_dated"
+  );
+  assert.equal(
+    savedConfig.siteAccess.pages.prive.backgroundImage,
+    "/images/v12-drop-bomber-studio.jpg"
+  );
+  assert.equal(savedConfig.subBrands.prive.status, "coming_soon_dated");
+
+  // pickNewestStorefrontConfig precedence
+  const defaultCand = {
+    config: { ...DEFAULT_STOREFRONT_CONFIG, configUpdatedAt: 0 },
+    source: "default",
+  };
+  const olderStudio = {
+    config: { ...DEFAULT_STOREFRONT_CONFIG, configUpdatedAt: 1000 },
+    source: "studio",
+  };
+  const newerDisk = {
+    config: { ...DEFAULT_STOREFRONT_CONFIG, configUpdatedAt: 2000 },
+    source: "disk",
+  };
+  const newestMemory = {
+    config: { ...DEFAULT_STOREFRONT_CONFIG, configUpdatedAt: 3000 },
+    source: "memory",
+  };
+  const newestStudio = {
+    config: { ...DEFAULT_STOREFRONT_CONFIG, configUpdatedAt: 4000 },
+    source: "studio",
+  };
+
+  assert.equal(
+    pickNewestStorefrontConfig(olderStudio, newerDisk, defaultCand).source,
+    "disk"
+  );
+  assert.equal(
+    pickNewestStorefrontConfig(olderStudio, newerDisk, newestMemory, defaultCand)
+      .source,
+    "memory"
+  );
+  assert.equal(
+    pickNewestStorefrontConfig(newestStudio, newerDisk, newestMemory, defaultCand)
+      .source,
+    "studio"
+  );
+
+  // Tie at configUpdatedAt=0 prefers non-default over default
+  const zeroStudio = {
+    config: { ...DEFAULT_STOREFRONT_CONFIG, configUpdatedAt: 0 },
+    source: "studio",
+  };
+  assert.equal(
+    pickNewestStorefrontConfig(defaultCand, zeroStudio).source,
+    "studio"
+  );
+});
+
+test("Sprint 11: Unified House / Core / Privé route classification and resolveEffectiveGate inheritance", () => {
+  assert.deepEqual(PRIVE_PAGE_KEYS, [
+    "prive",
+    "drops",
+    "archive",
+    "vote",
+    "submit",
+  ]);
+  assert.deepEqual(HOUSE_NAV_KEYS, ["core", "prive", "atelier"]);
+  assert.equal(
+    DEFAULT_SUB_BRANDS_CONFIG.prive.eyebrow,
+    "KNITX PRIVÉ · EXCLUSIVE DROPS & SALON"
+  );
+
+  for (const k of ["prive", "drops", "archive", "vote", "submit"]) {
+    assert.equal(isPriveRouteKey(k), true);
+  }
+  for (const k of ["home", "core", "atelier", null, undefined]) {
+    assert.equal(isPriveRouteKey(k), false);
+  }
+
+  // Defaults: home, core, atelier live; all 5 Privé routes gated under brandMode="prive"
+  assert.equal(
+    resolveEffectiveGate(
+      DEFAULT_SITE_ACCESS,
+      DEFAULT_SUB_BRANDS_CONFIG,
+      true,
+      "home"
+    ),
+    null
+  );
+  assert.equal(
+    resolveEffectiveGate(
+      DEFAULT_SITE_ACCESS,
+      DEFAULT_SUB_BRANDS_CONFIG,
+      true,
+      "core"
+    ),
+    null
+  );
+  assert.equal(
+    resolveEffectiveGate(
+      DEFAULT_SITE_ACCESS,
+      DEFAULT_SUB_BRANDS_CONFIG,
+      true,
+      "atelier"
+    ),
+    null
+  );
+  assert.equal(
+    resolveEffectiveGate(
+      DEFAULT_SITE_ACCESS,
+      DEFAULT_SUB_BRANDS_CONFIG,
+      true,
+      null
+    ),
+    null
+  );
+
+  for (const priveKey of PRIVE_PAGE_KEYS) {
+    const resolved = resolveEffectiveGate(
+      DEFAULT_SITE_ACCESS,
+      DEFAULT_SUB_BRANDS_CONFIG,
+      true,
+      priveKey
+    );
+    assert.ok(resolved, `Expected ${priveKey} to be gated by default`);
+    assert.equal(resolved.brandMode, "prive");
+    assert.equal(resolved.pageKey, "prive");
+    assert.equal(resolved.gate.status, "coming_soon_undated");
+    assert.equal(resolved.gate.showTrailerButton, true);
+    assert.equal(
+      resolved.gate.backgroundImage,
+      "/images/v13-drops-shadow-runway.jpg"
+    );
+  }
+
+  // Flipping subBrands.prive.status = "live" unlocks all 5 Privé routes together
+  const priveLiveSub = {
+    ...DEFAULT_SUB_BRANDS_CONFIG,
+    prive: { ...DEFAULT_SUB_BRANDS_CONFIG.prive, status: "live" },
+  };
+  for (const priveKey of PRIVE_PAGE_KEYS) {
+    assert.equal(
+      resolveEffectiveGate(DEFAULT_SITE_ACCESS, priveLiveSub, true, priveKey),
+      null
+    );
+  }
+
+  // Gating only vote when Privé is live gates only vote
+  const voteGatedAccess = {
+    ...DEFAULT_SITE_ACCESS,
+    pages: {
+      ...DEFAULT_SITE_ACCESS.pages,
+      vote: {
+        ...DEFAULT_SITE_ACCESS.pages.vote,
+        status: "coming_soon_undated",
+      },
+    },
+  };
+  const voteGate = resolveEffectiveGate(
+    voteGatedAccess,
+    priveLiveSub,
+    true,
+    "vote"
+  );
+  assert.ok(voteGate);
+  assert.equal(voteGate.pageKey, "vote");
+  assert.equal(voteGate.brandMode, "prive");
+  assert.equal(
+    resolveEffectiveGate(voteGatedAccess, priveLiveSub, true, "drops"),
+    null
+  );
+
+  // Gating/disabling core gates only core
+  const coreDisabledSub = {
+    ...DEFAULT_SUB_BRANDS_CONFIG,
+    core: { ...DEFAULT_SUB_BRANDS_CONFIG.core, enabled: false },
+  };
+  const coreDisabledGate = resolveEffectiveGate(
+    DEFAULT_SITE_ACCESS,
+    coreDisabledSub,
+    true,
+    "core"
+  );
+  assert.ok(coreDisabledGate);
+  assert.equal(coreDisabledGate.pageKey, "core");
+  assert.equal(coreDisabledGate.brandMode, "core");
+  assert.equal(
+    resolveEffectiveGate(DEFAULT_SITE_ACCESS, coreDisabledSub, true, "atelier"),
+    null
+  );
+
+  const coreFlagFalseGate = resolveEffectiveGate(
+    DEFAULT_SITE_ACCESS,
+    DEFAULT_SUB_BRANDS_CONFIG,
+    false,
+    "core"
+  );
+  assert.equal(coreFlagFalseGate?.brandMode, "core");
+
+  const coreDatedAccess = {
+    ...DEFAULT_SITE_ACCESS,
+    pages: {
+      ...DEFAULT_SITE_ACCESS.pages,
+      core: {
+        ...DEFAULT_SITE_ACCESS.pages.core,
+        status: "coming_soon_dated",
+        launchDate: "2027-03-01T00:00:00.000Z",
+      },
+    },
+  };
+  const coreDatedGate = resolveEffectiveGate(
+    coreDatedAccess,
+    DEFAULT_SUB_BRANDS_CONFIG,
+    true,
+    "core"
+  );
+  assert.equal(coreDatedGate?.brandMode, "core");
+  assert.equal(coreDatedGate?.gate.status, "coming_soon_dated");
+
+  // siteWideComingSoon = true gates every route with brandMode = "site"
+  const siteWideAccess = {
+    ...DEFAULT_SITE_ACCESS,
+    siteWideComingSoon: true,
+  };
+  for (const key of ["home", "core", "atelier", "prive", "drops"]) {
+    const res = resolveEffectiveGate(
+      siteWideAccess,
+      priveLiveSub,
+      true,
+      key
+    );
+    assert.ok(res);
+    assert.equal(res.brandMode, "site");
+    assert.equal(res.pageKey, key);
+  }
+  assert.equal(
+    resolveEffectiveGate(siteWideAccess, priveLiveSub, true, null)?.pageKey,
+    "home"
+  );
 });

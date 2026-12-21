@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check } from "lucide-react";
 import type { CreatorSubmissionItem } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import {
   cleanFlagshipText,
@@ -55,23 +54,23 @@ function formatHandle(handle: string): string {
 
 function getStatusBadge(status: CreatorSubmissionItem["status"]): {
   label: string;
-  className: string;
+  tone: "accent" | "ink" | "muted";
 } {
   if (status === "selected") {
     return {
       label: "SELECTED",
-      className: "text-[var(--flagship-accent)]",
+      tone: "accent",
     };
   }
   if (status === "approved_for_vote") {
     return {
       label: "ON BALLOT",
-      className: "text-[#000000]",
+      tone: "ink",
     };
   }
   return {
     label: "UNDER REVIEW",
-    className: "text-[#666666]",
+    tone: "muted",
   };
 }
 
@@ -113,8 +112,18 @@ export default function FlagshipSubmitClient({
     setPreviewFailed(false);
   }, [imageUrl]);
 
-  const accent =
-    mounted && config.accentColor ? config.accentColor : "#E11D2E";
+  const priveConfig = config.subBrands?.prive;
+  const privePalette = {
+    bg: priveConfig?.palette?.bg || "#070709",
+    surface: priveConfig?.palette?.surface || "#111114",
+    ink: priveConfig?.palette?.ink || "#F5F0E8",
+    muted: priveConfig?.palette?.muted || "#9D9589",
+    accent: priveConfig?.palette?.accent || "#C9A96E",
+    accentForeground: priveConfig?.palette?.accentForeground || "#070709",
+    border: priveConfig?.palette?.border || "#262320",
+  };
+
+  const accent = privePalette.accent;
 
   const trimmedImageUrl = imageUrl.trim();
   const showImagePreview =
@@ -202,24 +211,44 @@ export default function FlagshipSubmitClient({
 
   return (
     <div
-      className="min-h-screen overflow-x-clip bg-[#FFFFFF] text-[#000000]"
-      style={{ "--flagship-accent": accent } as React.CSSProperties}
+      className="min-h-screen overflow-x-clip"
+      style={
+        {
+          backgroundColor: privePalette.bg,
+          color: privePalette.ink,
+          "--flagship-accent": accent,
+        } as React.CSSProperties
+      }
     >
-      {/* Pure-White Flagship Header */}
-      <header className="border-b border-black/10 bg-[#FFFFFF] py-12 sm:py-20">
+      {/* Privé Luxury Creator Residency Header */}
+      <header
+        style={{
+          backgroundColor: privePalette.bg,
+          borderColor: privePalette.border,
+        }}
+        className="border-b py-12 sm:py-20"
+      >
         <div className="mx-auto max-w-[1440px] px-5 sm:px-10 lg:px-14">
-          <div className="flex items-center gap-2.5 font-mono text-[10px] tracking-[0.2em] text-[#666666] uppercase sm:tracking-[0.22em]">
+          <div
+            style={{ color: privePalette.accent }}
+            className="flex items-center gap-2.5 font-mono text-[10px] tracking-[0.2em] uppercase sm:tracking-[0.22em]"
+          >
             <span className="inline-block h-2 w-2 shrink-0 bg-[var(--flagship-accent)]" />
-            <span>CREATOR RESIDENCY · OPEN DESIGN SUBMISSIONS</span>
+            <span>
+              {priveConfig?.name || "KNITX PRIVÉ"} · CREATOR RESIDENCY · OPEN DESIGN SUBMISSIONS
+            </span>
           </div>
 
-          <h1 className="mt-4 max-w-4xl font-syne text-[36px] font-extrabold leading-[0.94] tracking-[-0.03em] text-[#000000] uppercase break-words sm:text-6xl lg:text-[80px]">
-            SUBMIT A SILHOUETTE.
+          <h1 className="mt-4 max-w-4xl font-editorial text-[40px] leading-[0.94] font-normal italic tracking-[-0.01em] break-words sm:text-6xl lg:text-[80px]">
+            Submit a Silhouette
           </h1>
 
-          <p className="mt-5 max-w-2xl font-sans text-sm leading-relaxed text-[#666666] sm:mt-6 sm:text-base">
+          <p
+            style={{ color: privePalette.muted }}
+            className="mt-5 max-w-2xl font-sans text-sm leading-relaxed sm:mt-6 sm:text-base"
+          >
             Independent designers and garment makers can pitch original pieces
-            for upcoming KNITX editions. Community-selected silhouettes are
+            for upcoming KNITX Privé editions. Community-selected silhouettes are
             sampled in-house, produced in numbered micro-runs, and credited by
             name.
           </p>
@@ -227,29 +256,45 @@ export default function FlagshipSubmitClient({
       </header>
 
       {/* 12-Column Split: Brief + Shortlisted Ledger (Left) | Submission Form (Right) */}
-      <section className="bg-[#FFFFFF] py-12 sm:py-20">
+      <section style={{ backgroundColor: privePalette.bg }} className="py-12 sm:py-20">
         <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-start gap-10 px-5 sm:gap-12 sm:px-10 lg:grid-cols-12 lg:gap-16 lg:px-14">
           {/* Left Column (5 Cols): 3-Step Creator Brief + Recent Shortlisted Concepts */}
           <div className="lg:col-span-5">
-            <p className="font-mono text-[10px] tracking-[0.22em] text-[#666666] uppercase">
+            <p
+              style={{ color: privePalette.accent }}
+              className="font-mono text-[10px] tracking-[0.22em] uppercase"
+            >
               03-STEP CREATOR RESIDENCY BRIEF
             </p>
 
-            <ol className="mt-4 divide-y divide-black/10 border-t border-b border-black/10">
+            <ol
+              style={{ borderColor: privePalette.border }}
+              className="mt-4 border-t border-b"
+            >
               {CREATOR_BRIEF_STEPS.map((item) => (
-                <li key={item.step} className="py-6">
+                <li
+                  key={item.step}
+                  style={{ borderColor: privePalette.border }}
+                  className="border-b py-6 last:border-b-0"
+                >
                   <div className="flex items-baseline gap-3">
-                    <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[var(--flagship-accent)]">
+                    <span
+                      style={{ color: privePalette.accent }}
+                      className="font-mono text-[11px] font-semibold tracking-[0.18em]"
+                    >
                       {item.step}
                     </span>
-                    <h2 className="font-syne text-sm font-extrabold tracking-[0.06em] text-[#000000] uppercase">
+                    <h2 className="font-editorial text-xl italic tracking-[0.01em]">
                       {item.title}
                     </h2>
                   </div>
-                  <p className="mt-2 font-sans text-sm font-medium text-[#000000]">
+                  <p className="mt-2 font-sans text-sm font-medium">
                     {item.summary}
                   </p>
-                  <p className="mt-1.5 font-sans text-xs leading-relaxed text-[#666666]">
+                  <p
+                    style={{ color: privePalette.muted }}
+                    className="mt-1.5 font-sans text-xs leading-relaxed"
+                  >
                     {item.detail}
                   </p>
                 </li>
@@ -258,40 +303,67 @@ export default function FlagshipSubmitClient({
 
             {/* Live Recent Shortlisted Concepts */}
             <div className="mt-12">
-              <div className="flex items-baseline justify-between gap-4 border-b border-black/10 pb-3.5">
-                <p className="font-syne text-xs font-extrabold tracking-[0.14em] text-[#000000] uppercase">
+              <div
+                style={{ borderColor: privePalette.border }}
+                className="flex items-baseline justify-between gap-4 border-b pb-3.5"
+              >
+                <p className="font-syne text-xs font-extrabold tracking-[0.14em] uppercase">
                   RECENT SHORTLISTED CONCEPTS
                 </p>
-                <span className="font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase">
+                <span
+                  style={{ color: privePalette.muted }}
+                  className="font-mono text-[10px] tracking-[0.16em] uppercase"
+                >
                   {String(submissions.length).padStart(2, "0")} LOGGED
                 </span>
               </div>
 
-              <div className="divide-y divide-black/10 border-b border-black/10">
+              <div
+                style={{ borderColor: privePalette.border }}
+                className="border-b"
+              >
                 {submissions.map((item) => {
                   const statusMeta = getStatusBadge(item.status);
                   return (
-                    <article key={item._id} className="py-5">
+                    <article
+                      key={item._id}
+                      style={{ borderColor: privePalette.border }}
+                      className="border-b py-5 last:border-b-0"
+                    >
                       <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tracking-[0.16em] uppercase">
                         <span
-                          className={cn("font-semibold", statusMeta.className)}
+                          style={{
+                            color:
+                              statusMeta.tone === "accent"
+                                ? privePalette.accent
+                                : statusMeta.tone === "ink"
+                                  ? privePalette.ink
+                                  : privePalette.muted,
+                          }}
+                          className="font-semibold"
                         >
                           {statusMeta.label}
                         </span>
-                        <span className="text-[#666666]">
+                        <span style={{ color: privePalette.muted }}>
                           {cleanFlagshipText(item.category)}
                         </span>
                       </div>
 
-                      <h3 className="mt-2 font-syne text-base font-bold leading-snug text-[#000000] uppercase">
+                      <h3 className="mt-2 font-editorial text-xl leading-snug italic">
                         {cleanFlagshipText(item.title)}
                       </h3>
 
-                      <p className="mt-1 font-mono text-[10px] tracking-[0.1em] text-[#666666] uppercase">
+                      <p
+                        style={{ color: privePalette.muted }}
+                        className="mt-1 font-mono text-[10px] tracking-[0.1em] uppercase"
+                      >
                         {item.creatorName} · {formatHandle(item.creatorHandle)}
                       </p>
 
-                      <p className="mt-2 font-sans text-xs leading-relaxed text-[#666666]">
+                      <p
+                        style={{ color: privePalette.muted }}
+                        className="mt-2 font-sans text-xs leading-relaxed"
+                      >
                         {cleanFlagshipText(item.craftsmanshipNotes)}
                       </p>
                     </article>
@@ -301,66 +373,123 @@ export default function FlagshipSubmitClient({
             </div>
           </div>
 
-          {/* Right Column (7 Cols): Pure-White & Cool-Silver Submission Form */}
+          {/* Right Column (7 Cols): Dark Onyx Submission Form */}
           <div className="lg:col-span-7">
-            <div className="border border-black/10 bg-[#F4F4F5] p-6 sm:p-10 lg:p-12">
+            <div
+              style={{
+                backgroundColor: privePalette.surface,
+                borderColor: privePalette.border,
+              }}
+              className="border p-6 sm:p-10 lg:p-12"
+            >
               {receipt ? (
-                <div className="border border-black/10 bg-[#FFFFFF] p-6 sm:p-10">
-                  <div className="inline-flex items-center gap-2 bg-[#000000] px-3 py-1.5 font-mono text-[10px] tracking-[0.2em] text-[#FFFFFF] uppercase">
-                    <Check className="h-3.5 w-3.5 stroke-[2.25] text-[var(--flagship-accent)]" />
+                <div
+                  style={{
+                    backgroundColor: privePalette.bg,
+                    borderColor: privePalette.border,
+                  }}
+                  className="border p-6 sm:p-10"
+                >
+                  <div
+                    style={{
+                      backgroundColor: privePalette.accent,
+                      color: privePalette.accentForeground,
+                    }}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 font-mono text-[10px] font-bold tracking-[0.2em] uppercase"
+                  >
+                    <Check className="h-3.5 w-3.5 stroke-[2.25]" />
                     <span>CONCEPT LOGGED</span>
                   </div>
 
-                  <h2 className="mt-5 font-syne text-3xl font-extrabold leading-[1.02] tracking-[-0.02em] text-[#000000] uppercase sm:text-4xl">
-                    DOSSIER RECEIVED FOR STUDIO REVIEW.
+                  <h2 className="mt-5 font-editorial text-3xl leading-[1.02] italic sm:text-4xl">
+                    Dossier Received for Studio Review
                   </h2>
 
-                  <p className="mt-3 max-w-lg font-sans text-sm leading-relaxed text-[#666666]">
+                  <p
+                    style={{ color: privePalette.muted }}
+                    className="mt-3 max-w-lg font-sans text-sm leading-relaxed"
+                  >
                     Your silhouette has been prepended to the live curation
                     registry. Shortlisted entries advance directly to the
                     community ballot ahead of sample cutting.
                   </p>
 
-                  <dl className="mt-8 divide-y divide-black/10 border-t border-b border-black/10">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 py-4">
-                      <dt className="font-mono text-[10px] tracking-[0.18em] text-[#666666] uppercase">
+                  <dl
+                    style={{ borderColor: privePalette.border }}
+                    className="mt-8 border-t border-b"
+                  >
+                    <div
+                      style={{ borderColor: privePalette.border }}
+                      className="flex flex-wrap items-baseline justify-between gap-2 border-b py-4"
+                    >
+                      <dt
+                        style={{ color: privePalette.muted }}
+                        className="font-mono text-[10px] tracking-[0.18em] uppercase"
+                      >
                         DESIGN TITLE
                       </dt>
-                      <dd className="font-syne text-sm font-bold text-[#000000] uppercase">
+                      <dd className="font-editorial text-lg italic">
                         {cleanFlagshipText(receipt.title)}
                       </dd>
                     </div>
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 py-4">
-                      <dt className="font-mono text-[10px] tracking-[0.18em] text-[#666666] uppercase">
+                    <div
+                      style={{ borderColor: privePalette.border }}
+                      className="flex flex-wrap items-baseline justify-between gap-2 border-b py-4"
+                    >
+                      <dt
+                        style={{ color: privePalette.muted }}
+                        className="font-mono text-[10px] tracking-[0.18em] uppercase"
+                      >
                         CREATOR
                       </dt>
-                      <dd className="font-mono text-[11px] text-[#000000]">
+                      <dd className="font-mono text-[11px]">
                         {receipt.creatorName} ·{" "}
                         {formatHandle(receipt.creatorHandle)}
                       </dd>
                     </div>
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 py-4">
-                      <dt className="font-mono text-[10px] tracking-[0.18em] text-[#666666] uppercase">
+                    <div
+                      style={{ borderColor: privePalette.border }}
+                      className="flex flex-wrap items-baseline justify-between gap-2 border-b py-4"
+                    >
+                      <dt
+                        style={{ color: privePalette.muted }}
+                        className="font-mono text-[10px] tracking-[0.18em] uppercase"
+                      >
                         CATEGORY
                       </dt>
-                      <dd className="font-mono text-[11px] tracking-[0.12em] text-[#000000] uppercase">
+                      <dd className="font-mono text-[11px] tracking-[0.12em] uppercase">
                         {receipt.category}
                       </dd>
                     </div>
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 py-4">
-                      <dt className="font-mono text-[10px] tracking-[0.18em] text-[#666666] uppercase">
+                    <div
+                      style={{ borderColor: privePalette.border }}
+                      className="flex flex-wrap items-baseline justify-between gap-2 border-b py-4"
+                    >
+                      <dt
+                        style={{ color: privePalette.muted }}
+                        className="font-mono text-[10px] tracking-[0.18em] uppercase"
+                      >
                         STATUS
                       </dt>
-                      <dd className="font-mono text-[10px] font-semibold tracking-[0.18em] text-[var(--flagship-accent)] uppercase">
+                      <dd
+                        style={{ color: privePalette.accent }}
+                        className="font-mono text-[10px] font-semibold tracking-[0.18em] uppercase"
+                      >
                         UNDER REVIEW
                       </dd>
                     </div>
                     {mounted && (
                       <div className="flex flex-wrap items-baseline justify-between gap-2 py-4">
-                        <dt className="font-mono text-[10px] tracking-[0.18em] text-[#666666] uppercase">
+                        <dt
+                          style={{ color: privePalette.muted }}
+                          className="font-mono text-[10px] tracking-[0.18em] uppercase"
+                        >
                           RECEIPT ID
                         </dt>
-                        <dd className="font-mono text-[11px] tracking-[0.12em] text-[#666666] uppercase">
+                        <dd
+                          style={{ color: privePalette.muted }}
+                          className="font-mono text-[11px] tracking-[0.12em] uppercase"
+                        >
                           {receipt._id}
                         </dd>
                       </div>
@@ -372,13 +501,23 @@ export default function FlagshipSubmitClient({
                       type="button"
                       suppressHydrationWarning
                       onClick={() => setReceipt(null)}
-                      className="cursor-pointer border border-[#000000] bg-[#000000] px-6 py-4 font-sans text-[11px] font-semibold tracking-[0.2em] text-[#FFFFFF] uppercase transition-colors hover:border-[var(--flagship-accent)] hover:bg-[var(--flagship-accent)]"
+                      style={{
+                        backgroundColor: privePalette.accent,
+                        color: privePalette.accentForeground,
+                        borderColor: privePalette.accent,
+                      }}
+                      className="cursor-pointer border px-6 py-4 font-sans text-[11px] font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-90"
                     >
                       SUBMIT ANOTHER CONCEPT
                     </button>
                     <Link
                       href="/vote"
-                      className="inline-flex items-center justify-center gap-2 border border-black/20 bg-[#FFFFFF] px-6 py-4 font-sans text-[11px] font-semibold tracking-[0.2em] text-[#000000] uppercase transition-colors hover:border-[#000000]"
+                      style={{
+                        backgroundColor: privePalette.surface,
+                        borderColor: privePalette.border,
+                        color: privePalette.ink,
+                      }}
+                      className="inline-flex items-center justify-center gap-2 border px-6 py-4 font-sans text-[11px] font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-80"
                     >
                       <span>OPEN BALLOT</span>
                       <ArrowUpRight className="h-3.5 w-3.5 stroke-[2]" />
@@ -387,12 +526,18 @@ export default function FlagshipSubmitClient({
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} noValidate>
-                  <div className="border-b border-black/10 pb-6">
-                    <p className="font-mono text-[10px] tracking-[0.22em] text-[#666666] uppercase">
+                  <div
+                    style={{ borderColor: privePalette.border }}
+                    className="border-b pb-6"
+                  >
+                    <p
+                      style={{ color: privePalette.accent }}
+                      className="font-mono text-[10px] tracking-[0.22em] uppercase"
+                    >
                       SUBMISSION SPEC SHEET · FUTURE EDITIONS
                     </p>
-                    <h2 className="mt-2 font-syne text-2xl font-extrabold tracking-[-0.02em] text-[#000000] uppercase sm:text-3xl">
-                      GARMENT CONCEPT FORM
+                    <h2 className="mt-2 font-editorial text-2xl italic sm:text-3xl">
+                      Garment Concept Form
                     </h2>
                   </div>
 
@@ -401,7 +546,7 @@ export default function FlagshipSubmitClient({
                     <div>
                       <label
                         htmlFor="flagship-submit-title"
-                        className="block font-mono text-[10px] font-semibold tracking-[0.18em] text-[#000000] uppercase"
+                        className="block font-mono text-[10px] font-semibold tracking-[0.18em] uppercase"
                       >
                         DESIGN TITLE{" "}
                         <span className="text-[var(--flagship-accent)]">*</span>
@@ -414,7 +559,12 @@ export default function FlagshipSubmitClient({
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                         placeholder="e.g. Heavyweight Slub Raw-Seam Field Jacket"
-                        className="mt-2.5 w-full border border-black/15 bg-[#FFFFFF] px-4 py-3.5 font-sans text-base text-[#000000] placeholder:text-[#666666]/60 transition-colors focus:border-[#000000] focus:outline-none sm:text-sm"
+                        style={{
+                          backgroundColor: privePalette.bg,
+                          borderColor: privePalette.border,
+                          color: privePalette.ink,
+                        }}
+                        className="mt-2.5 w-full border px-4 py-3.5 font-sans text-base placeholder:opacity-45 focus:outline-none sm:text-sm"
                       />
                     </div>
 
@@ -423,7 +573,7 @@ export default function FlagshipSubmitClient({
                       <div>
                         <label
                           htmlFor="flagship-submit-name"
-                          className="block font-mono text-[10px] font-semibold tracking-[0.18em] text-[#000000] uppercase"
+                          className="block font-mono text-[10px] font-semibold tracking-[0.18em] uppercase"
                         >
                           CREATOR NAME{" "}
                           <span className="text-[var(--flagship-accent)]">
@@ -438,14 +588,19 @@ export default function FlagshipSubmitClient({
                           value={creatorName}
                           onChange={(e) => setCreatorName(e.target.value)}
                           placeholder="Full name or studio"
-                          className="mt-2.5 w-full border border-black/15 bg-[#FFFFFF] px-4 py-3.5 font-sans text-base text-[#000000] placeholder:text-[#666666]/60 transition-colors focus:border-[#000000] focus:outline-none sm:text-sm"
+                          style={{
+                            backgroundColor: privePalette.bg,
+                            borderColor: privePalette.border,
+                            color: privePalette.ink,
+                          }}
+                          className="mt-2.5 w-full border px-4 py-3.5 font-sans text-base placeholder:opacity-45 focus:outline-none sm:text-sm"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor="flagship-submit-handle"
-                          className="block font-mono text-[10px] font-semibold tracking-[0.18em] text-[#000000] uppercase"
+                          className="block font-mono text-[10px] font-semibold tracking-[0.18em] uppercase"
                         >
                           INSTAGRAM / PORTFOLIO HANDLE
                         </label>
@@ -456,7 +611,12 @@ export default function FlagshipSubmitClient({
                           value={creatorHandle}
                           onChange={(e) => setCreatorHandle(e.target.value)}
                           placeholder="@your.studio"
-                          className="mt-2.5 w-full border border-black/15 bg-[#FFFFFF] px-4 py-3.5 font-sans text-base text-[#000000] placeholder:text-[#666666]/60 transition-colors focus:border-[#000000] focus:outline-none sm:text-sm"
+                          style={{
+                            backgroundColor: privePalette.bg,
+                            borderColor: privePalette.border,
+                            color: privePalette.ink,
+                          }}
+                          className="mt-2.5 w-full border px-4 py-3.5 font-sans text-base placeholder:opacity-45 focus:outline-none sm:text-sm"
                         />
                       </div>
                     </div>
@@ -465,10 +625,13 @@ export default function FlagshipSubmitClient({
                     <div>
                       <label
                         htmlFor="flagship-submit-email"
-                        className="block font-mono text-[10px] font-semibold tracking-[0.18em] text-[#000000] uppercase"
+                        className="block font-mono text-[10px] font-semibold tracking-[0.18em] uppercase"
                       >
                         CONTACT EMAIL{" "}
-                        <span className="font-normal text-[#666666]">
+                        <span
+                          style={{ color: privePalette.muted }}
+                          className="font-normal"
+                        >
                           (OPTIONAL)
                         </span>
                       </label>
@@ -479,13 +642,18 @@ export default function FlagshipSubmitClient({
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="studio@yourdomain.com"
-                        className="mt-2.5 w-full border border-black/15 bg-[#FFFFFF] px-4 py-3.5 font-sans text-base text-[#000000] placeholder:text-[#666666]/60 transition-colors focus:border-[#000000] focus:outline-none sm:text-sm"
+                        style={{
+                          backgroundColor: privePalette.bg,
+                          borderColor: privePalette.border,
+                          color: privePalette.ink,
+                        }}
+                        className="mt-2.5 w-full border px-4 py-3.5 font-sans text-base placeholder:opacity-45 focus:outline-none sm:text-sm"
                       />
                     </div>
 
                     {/* Category Buttons */}
                     <div>
-                      <p className="font-mono text-[10px] font-semibold tracking-[0.18em] text-[#000000] uppercase">
+                      <p className="font-mono text-[10px] font-semibold tracking-[0.18em] uppercase">
                         SILHOUETTE CATEGORY
                       </p>
                       <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-3">
@@ -497,12 +665,20 @@ export default function FlagshipSubmitClient({
                               type="button"
                               suppressHydrationWarning
                               onClick={() => setCategory(option)}
-                              className={cn(
-                                "cursor-pointer border px-3.5 py-3 text-left font-mono text-[10px] font-semibold tracking-[0.14em] uppercase transition-colors",
+                              style={
                                 selected
-                                  ? "border-[#000000] bg-[#000000] text-[#FFFFFF]"
-                                  : "border-black/15 bg-[#FFFFFF] text-[#000000] hover:border-[#000000]"
-                              )}
+                                  ? {
+                                      backgroundColor: privePalette.accent,
+                                      borderColor: privePalette.accent,
+                                      color: privePalette.accentForeground,
+                                    }
+                                  : {
+                                      backgroundColor: privePalette.bg,
+                                      borderColor: privePalette.border,
+                                      color: privePalette.ink,
+                                    }
+                              }
+                              className="cursor-pointer border px-3.5 py-3 text-left font-mono text-[10px] font-semibold tracking-[0.14em] uppercase transition-opacity hover:opacity-90"
                             >
                               {option}
                             </button>
@@ -515,7 +691,7 @@ export default function FlagshipSubmitClient({
                     <div>
                       <label
                         htmlFor="flagship-submit-notes"
-                        className="block font-mono text-[10px] font-semibold tracking-[0.18em] text-[#000000] uppercase"
+                        className="block font-mono text-[10px] font-semibold tracking-[0.18em] uppercase"
                       >
                         FABRIC &amp; CRAFTSMANSHIP NOTES{" "}
                         <span className="text-[var(--flagship-accent)]">*</span>
@@ -528,7 +704,12 @@ export default function FlagshipSubmitClient({
                         value={craftsmanshipNotes}
                         onChange={(e) => setCraftsmanshipNotes(e.target.value)}
                         placeholder="Specify textile weight (GSM), weave, embroidery or print method, hardware, silhouette block, and finishing..."
-                        className="mt-2.5 w-full resize-y border border-black/15 bg-[#FFFFFF] p-4 font-sans text-base leading-relaxed text-[#000000] placeholder:text-[#666666]/60 transition-colors focus:border-[#000000] focus:outline-none sm:text-sm"
+                        style={{
+                          backgroundColor: privePalette.bg,
+                          borderColor: privePalette.border,
+                          color: privePalette.ink,
+                        }}
+                        className="mt-2.5 w-full resize-y border p-4 font-sans text-base leading-relaxed placeholder:opacity-45 focus:outline-none sm:text-sm"
                       />
                     </div>
 
@@ -536,10 +717,13 @@ export default function FlagshipSubmitClient({
                     <div>
                       <label
                         htmlFor="flagship-submit-image"
-                        className="block font-mono text-[10px] font-semibold tracking-[0.18em] text-[#000000] uppercase"
+                        className="block font-mono text-[10px] font-semibold tracking-[0.18em] uppercase"
                       >
                         CONCEPT IMAGE URL{" "}
-                        <span className="font-normal text-[#666666]">
+                        <span
+                          style={{ color: privePalette.muted }}
+                          className="font-normal"
+                        >
                           (OPTIONAL)
                         </span>
                       </label>
@@ -550,17 +734,34 @@ export default function FlagshipSubmitClient({
                         value={imageUrl}
                         onChange={(e) => setImageUrl(e.target.value)}
                         placeholder="https://... or /images/..."
-                        className="mt-2.5 w-full border border-black/15 bg-[#FFFFFF] px-4 py-3.5 font-mono text-base text-[#000000] placeholder:text-[#666666]/60 transition-colors focus:border-[#000000] focus:outline-none sm:text-xs"
+                        style={{
+                          backgroundColor: privePalette.bg,
+                          borderColor: privePalette.border,
+                          color: privePalette.ink,
+                        }}
+                        className="mt-2.5 w-full border px-4 py-3.5 font-mono text-base placeholder:opacity-45 focus:outline-none sm:text-xs"
                       />
 
                       {showImagePreview && (
                         <div className="mt-4">
-                          <p className="font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase">
+                          <p
+                            style={{ color: privePalette.muted }}
+                            className="font-mono text-[10px] tracking-[0.16em] uppercase"
+                          >
                             INSTANT REFERENCE PREVIEW
                           </p>
-                          <div className="relative mt-2 aspect-[4/3] w-full overflow-hidden border border-black/15 bg-[#FFFFFF]">
+                          <div
+                            style={{
+                              backgroundColor: privePalette.bg,
+                              borderColor: privePalette.border,
+                            }}
+                            className="relative mt-2 aspect-[4/3] w-full overflow-hidden border"
+                          >
                             {previewFailed ? (
-                              <div className="flex h-full w-full items-center justify-center px-6 text-center font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase">
+                              <div
+                                style={{ color: privePalette.muted }}
+                                className="flex h-full w-full items-center justify-center px-6 text-center font-mono text-[10px] tracking-[0.16em] uppercase"
+                              >
                                 PREVIEW UNAVAILABLE — CHECK IMAGE URL
                               </div>
                             ) : (
@@ -580,7 +781,12 @@ export default function FlagshipSubmitClient({
                     {errorMessage && (
                       <div
                         role="alert"
-                        className="border border-[var(--flagship-accent)] bg-[#FFFFFF] px-4 py-3 font-mono text-[11px] text-[var(--flagship-accent)]"
+                        style={{
+                          borderColor: privePalette.accent,
+                          backgroundColor: privePalette.bg,
+                          color: privePalette.accent,
+                        }}
+                        className="border px-4 py-3 font-mono text-[11px]"
                       >
                         {errorMessage}
                       </div>
@@ -591,14 +797,22 @@ export default function FlagshipSubmitClient({
                         type="submit"
                         suppressHydrationWarning
                         disabled={isSubmitting}
-                        className="w-full cursor-pointer border border-[#000000] bg-[#000000] px-6 py-4 font-sans text-[11px] font-semibold tracking-[0.22em] text-[#FFFFFF] uppercase transition-colors hover:border-[var(--flagship-accent)] hover:bg-[var(--flagship-accent)] disabled:cursor-wait disabled:opacity-60"
+                        style={{
+                          backgroundColor: privePalette.accent,
+                          borderColor: privePalette.accent,
+                          color: privePalette.accentForeground,
+                        }}
+                        className="w-full cursor-pointer border px-6 py-4 font-sans text-[11px] font-semibold tracking-[0.22em] uppercase transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
                       >
                         {isSubmitting
                           ? "SUBMITTING CONCEPT..."
                           : "SUBMIT CONCEPT TO STUDIO"}
                       </button>
 
-                      <p className="mt-4 font-mono text-[10px] leading-relaxed tracking-[0.06em] text-[#666666]">
+                      <p
+                        style={{ color: privePalette.muted }}
+                        className="mt-4 font-mono text-[10px] leading-relaxed tracking-[0.06em]"
+                      >
                         Creators retain full design credit. Community-selected
                         silhouettes are prototyped by KNITX and issued in
                         strictly numbered runs.

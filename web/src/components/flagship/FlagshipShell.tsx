@@ -10,7 +10,13 @@ import { useVault } from "@/context/VaultContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import AmbientThemeOverlay from "@/components/AmbientThemeOverlay";
 import ComingSoonGateView from "@/components/ComingSoonGateView";
-import type { ManagedPageKey } from "@/lib/core-catalog";
+import {
+  HOUSE_NAV_KEYS,
+  PRIVE_PAGE_KEYS,
+  isPriveRouteKey,
+  resolveEffectiveGate,
+  type ManagedPageKey,
+} from "@/lib/core-catalog";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -26,6 +32,7 @@ const PAGE_META: Record<
   { href: string; label: string }
 > = {
   core: { href: "/core", label: "CORE" },
+  prive: { href: "/prive", label: "PRIVÉ" },
   drops: { href: "/drops", label: "DROPS" },
   archive: { href: "/archive", label: "ARCHIVE" },
   vote: { href: "/vote", label: "VOTE" },
@@ -43,6 +50,9 @@ function resolvePageKeyFromPath(normalizedPath: string): ManagedPageKey | null {
   }
   if (normalizedPath === "/core" || normalizedPath.startsWith("/core/")) {
     return "core";
+  }
+  if (normalizedPath === "/prive" || normalizedPath.startsWith("/prive/")) {
+    return "prive";
   }
   if (
     normalizedPath === "/drops" ||
@@ -93,7 +103,8 @@ export default function FlagshipShell({
   const pathname = usePathname();
   const { user, setAuthModalOpen, logout } = useAuth();
   const { cartCount, setCartOpen } = useVault();
-  const { config, resolvedPalette, resolvedVisuals } = useStorefrontConfig();
+  const { config, resolvedPalette, resolvedVisuals, loading } =
+    useStorefrontConfig();
 
   const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -170,62 +181,191 @@ export default function FlagshipShell({
     };
   }, [drawerOpen]);
 
+  const coreSubBrandEnabled =
+    config.subBrands?.core?.enabled !== false && config.coreEnabled !== false;
+  const priveSubBrandEnabled = config.subBrands?.prive?.enabled !== false;
+
+  const isPriveChrome =
+    priveSubBrandEnabled && isPriveRouteKey(currentPageKey);
+
   const navItems = useMemo<NavItem[]>(() => {
     const order = config.siteAccess?.navOrder || [
       "core",
+      "prive",
       "drops",
       "archive",
       "vote",
       "submit",
       "atelier",
     ];
+    const allowedSet = new Set<string>(
+      isPriveChrome ? PRIVE_PAGE_KEYS : HOUSE_NAV_KEYS
+    );
     const items: NavItem[] = [];
-    for (let i = 0; i < order.length; i += 1) {
-      const key = order[i];
-      if (key === "home") continue;
+
+    const appendKey = (key: Exclude<ManagedPageKey, "home">) => {
+      if (!allowedSet.has(key)) return;
+      if (
+        key === "core" &&
+        (!coreSubBrandEnabled || config.subBrands?.core?.showInNav === false)
+      ) {
+        return;
+      }
+      if (
+        key === "prive" &&
+        (!priveSubBrandEnabled || config.subBrands?.prive?.showInNav === false)
+      ) {
+        return;
+      }
       const meta = PAGE_META[key];
-      if (!meta) continue;
+      if (!meta) return;
       const pageGate = config.siteAccess?.pages?.[key];
-      if (pageGate?.status === "hidden") continue;
-      const badge = pageGate?.navBadge?.trim() || undefined;
+      if (key === "prive") {
+        const priveStatus =
+          config.subBrands?.prive?.status || pageGate?.status || "coming_soon_undated";
+        if (priveStatus === "hidden") return;
+      } else if (pageGate?.status === "hidden") {
+        return;
+      }
+
+      const label =
+        isPriveChrome && key === "prive"
+          ? "SALON"
+          : key === "core"
+            ? config.subBrands?.core?.navLabel?.trim() || meta.label
+            : key === "prive"
+              ? config.subBrands?.prive?.navLabel?.trim() || meta.label
+              : meta.label;
+
+      let badge: string | undefined;
+      if (!isPriveChrome && key === "prive") {
+        const priveStatus =
+          config.subBrands?.prive?.status || pageGate?.status || "coming_soon_undated";
+        badge =
+          priveStatus !== "live"
+            ? pageGate?.navBadge?.trim() || "SOON"
+            : pageGate?.navBadge?.trim() || undefined;
+      } else {
+        badge = pageGate?.navBadge?.trim() || undefined;
+      }
+
       items.push({
         key,
         href: meta.href,
-        label: meta.label,
+        label,
         num: String(items.length + 1).padStart(2, "0"),
         badge,
       });
+    };
+
+    for (let i = 0; i < order.length; i += 1) {
+      const key = order[i];
+      if (key === "home") continue;
+      appendKey(key);
     }
+
+    // Ensure required keys from the active house/privé set appear even if omitted from older saved navOrder
+    const requiredList = isPriveChrome ? PRIVE_PAGE_KEYS : HOUSE_NAV_KEYS;
+    for (const key of requiredList) {
+      if (!items.some((item) => item.key === key)) {
+        appendKey(key);
+      }
+    }
+
     return items;
-  }, [config.siteAccess]);
+  }, [
+    isPriveChrome,
+    config.siteAccess,
+    config.subBrands,
+    coreSubBrandEnabled,
+    priveSubBrandEnabled,
+  ]);
 
   const activeGate = useMemo(() => {
     if (bypassChrome) return null;
     if (mounted && gateBypassed) return null;
-    if (config.siteAccess?.siteWideComingSoon) {
-      return {
-        gate: config.siteAccess.siteGate,
-        pageKey: currentPageKey || ("home" as ManagedPageKey),
-      };
-    }
-    if (currentPageKey) {
-      const pageGate = config.siteAccess?.pages?.[currentPageKey];
-      if (pageGate && pageGate.status !== "live") {
-        return { gate: pageGate, pageKey: currentPageKey };
-      }
-    }
-    return null;
-  }, [bypassChrome, mounted, gateBypassed, config.siteAccess, currentPageKey]);
+    return resolveEffectiveGate(
+      config.siteAccess,
+      config.subBrands,
+      config.coreEnabled !== false,
+      currentPageKey
+    );
+  }, [
+    bypassChrome,
+    mounted,
+    gateBypassed,
+    config.siteAccess,
+    config.subBrands,
+    config.coreEnabled,
+    currentPageKey,
+  ]);
 
   if (bypassChrome) {
     return <>{children}</>;
   }
 
-  const brandName = (config.brandName || "KNITX").trim() || "KNITX";
-  const accentColor = resolvedPalette.accent || config.accentColor || "#E11D2E";
-  const navbarStyle = resolvedVisuals.navbarStyle || "glass_float";
-  const announcementBg = resolvedVisuals.announcementBg || resolvedPalette.ink;
-  const announcementInk = resolvedVisuals.announcementInk || resolvedPalette.bg;
+  if (loading) {
+    return (
+      <div
+        id="kx-boot-loader"
+        role="status"
+        aria-live="polite"
+        aria-label="Loading storefront configuration"
+        className="fixed inset-0 z-50 flex h-[100svh] w-full flex-col items-center justify-center bg-[#070709] text-[#F5F0E8]"
+      >
+        <div className="flex flex-col items-center gap-5 px-6 text-center">
+          <div className="inline-flex items-center gap-2.5 font-syne text-lg font-extrabold uppercase tracking-[0.34em]">
+            <span aria-hidden="true" className="h-1.5 w-1.5 bg-[#C9A96E]" />
+            <span>KNITX</span>
+          </div>
+          <div className="relative h-[1px] w-40 overflow-hidden bg-white/15">
+            <div className="h-full w-1/2 animate-[pulse_1.1s_ease-in-out_infinite] bg-[#C9A96E]" />
+          </div>
+          <span className="font-mono text-[9px] uppercase tracking-[0.28em] text-[#9D9589]">
+            PREPARING STOREFRONT
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  // Zero-header, zero-navbar, zero-footer full-screen Coming Soon Gate
+  if (activeGate) {
+    return (
+      <ComingSoonGateView
+        gate={activeGate.gate}
+        pageKey={activeGate.pageKey}
+        onBypassGranted={() => setGateBypassed(true)}
+      />
+    );
+  }
+
+  const privePalette = config.subBrands?.prive?.palette;
+  const shellPalette = isPriveChrome
+    ? {
+        bg: privePalette?.bg || "#070709",
+        surface: privePalette?.surface || "#111114",
+        ink: privePalette?.ink || "#F5F0E8",
+        muted: privePalette?.muted || "#9D9589",
+        accent: privePalette?.accent || "#C9A96E",
+        accentForeground: privePalette?.accentForeground || "#070709",
+        border: privePalette?.border || "#262320",
+      }
+    : resolvedPalette;
+
+  const brandName = isPriveChrome
+    ? config.subBrands?.prive?.name?.trim() || "KNITX PRIVÉ"
+    : (config.brandName || "KNITX").trim() || "KNITX";
+  const accentColor = shellPalette.accent || config.accentColor || "#E11D2E";
+  const navbarStyle = isPriveChrome
+    ? "solid_minimal"
+    : resolvedVisuals.navbarStyle || "glass_float";
+  const announcementBg = isPriveChrome
+    ? shellPalette.surface
+    : resolvedVisuals.announcementBg || shellPalette.ink;
+  const announcementInk = isPriveChrome
+    ? shellPalette.ink
+    : resolvedVisuals.announcementInk || shellPalette.bg;
   const seasonalBadge = (
     resolvedVisuals.seasonalBadgeText ||
     config.theme?.seasonalBadgeText ||
@@ -248,10 +388,8 @@ export default function FlagshipShell({
   const showAnnouncement =
     mounted &&
     (announcementText.length > 0 || seasonalBadge.length > 0);
-  const isGateActive = Boolean(activeGate);
   const isTransparent =
     isHome &&
-    !isGateActive &&
     !(mounted && scrolled) &&
     navbarStyle !== "inverted_bar" &&
     navbarStyle !== "floating_pill";
@@ -266,8 +404,8 @@ export default function FlagshipShell({
   return (
     <div
       style={{
-        backgroundColor: resolvedPalette.bg,
-        color: resolvedPalette.ink,
+        backgroundColor: shellPalette.bg,
+        color: shellPalette.ink,
       }}
       className="kx-surface-texture min-h-screen selection:bg-[var(--kx-ink,#0A0A0A)] selection:text-[var(--kx-bg,#FFFFFF)]"
     >
@@ -303,7 +441,7 @@ export default function FlagshipShell({
               <span
                 style={{
                   backgroundColor: accentColor,
-                  color: resolvedPalette.accentForeground,
+                  color: shellPalette.accentForeground,
                 }}
                 className="shrink-0 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.18em]"
               >
@@ -331,18 +469,18 @@ export default function FlagshipShell({
             ? undefined
             : isInvertedNav
               ? {
-                  backgroundColor: resolvedPalette.ink,
-                  color: resolvedPalette.bg,
-                  borderColor: resolvedPalette.border,
+                  backgroundColor: shellPalette.ink,
+                  color: shellPalette.bg,
+                  borderColor: shellPalette.border,
                 }
               : !isTransparent
                 ? {
                     backgroundColor:
                       navbarStyle === "glass_float"
-                        ? `color-mix(in srgb, ${resolvedPalette.bg} 82%, transparent)`
-                        : resolvedPalette.bg,
-                    color: resolvedPalette.ink,
-                    borderColor: resolvedPalette.border,
+                        ? `color-mix(in srgb, ${shellPalette.bg} 82%, transparent)`
+                        : shellPalette.bg,
+                    color: shellPalette.ink,
+                    borderColor: shellPalette.border,
                   }
                 : undefined
         }
@@ -363,17 +501,17 @@ export default function FlagshipShell({
             isFloatingPillNav
               ? {
                   backgroundColor:
-                    isHome && !isGateActive && !(mounted && scrolled)
+                    isHome && !(mounted && scrolled)
                       ? "rgba(12, 12, 14, 0.72)"
-                      : `color-mix(in srgb, ${resolvedPalette.bg} 88%, transparent)`,
+                      : `color-mix(in srgb, ${shellPalette.bg} 88%, transparent)`,
                   color:
-                    isHome && !isGateActive && !(mounted && scrolled)
+                    isHome && !(mounted && scrolled)
                       ? "#FFFFFF"
-                      : resolvedPalette.ink,
+                      : shellPalette.ink,
                   borderColor:
-                    isHome && !isGateActive && !(mounted && scrolled)
+                    isHome && !(mounted && scrolled)
                       ? "rgba(255, 255, 255, 0.18)"
-                      : resolvedPalette.border,
+                      : shellPalette.border,
                 }
               : undefined
           }
@@ -384,34 +522,55 @@ export default function FlagshipShell({
               : "h-full max-w-[1600px] px-4 sm:px-8"
           )}
         >
-          {/* Left: Bold Geometric Wordmark */}
-          <Link
-            href="/"
-            style={
-              isInvertedNav
-                ? { color: resolvedPalette.bg }
-                : !isTransparent && !isFloatingPillNav
-                  ? { color: resolvedPalette.ink }
-                  : undefined
-            }
-            className={cn(
-              "group inline-flex items-center gap-2.5 transition-colors",
-              isTransparent ? "text-white" : ""
-            )}
-          >
-            <span
-              aria-hidden="true"
-              style={{
-                backgroundColor: isInvertedNav
-                  ? resolvedPalette.bg
-                  : accentColor,
-              }}
-              className="h-1.5 w-1.5 transition-transform duration-300 group-hover:scale-125"
-            />
-            <span className="font-syne text-[16px] font-extrabold uppercase tracking-[0.26em]">
-              {brandName}
-            </span>
-          </Link>
+          {/* Left: Bold Geometric Wordmark + Optional Privé <-> Core Sub-Brand Switch */}
+          <div className="flex items-center gap-3">
+            <Link
+              href={isPriveChrome ? "/prive" : "/"}
+              style={
+                isInvertedNav
+                  ? { color: shellPalette.bg }
+                  : !isTransparent && !isFloatingPillNav
+                    ? { color: shellPalette.ink }
+                    : undefined
+              }
+              className={cn(
+                "group inline-flex items-center gap-2.5 transition-colors",
+                isTransparent ? "text-white" : ""
+              )}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  backgroundColor: isInvertedNav
+                    ? shellPalette.bg
+                    : accentColor,
+                }}
+                className="h-1.5 w-1.5 transition-transform duration-300 group-hover:scale-125"
+              />
+              <span
+                className={
+                  isPriveChrome
+                    ? "font-editorial text-[20px] italic font-normal tracking-[0.06em]"
+                    : "font-syne text-[16px] font-extrabold uppercase tracking-[0.26em]"
+                }
+              >
+                {brandName}
+              </span>
+            </Link>
+
+            {isPriveChrome ? (
+              <Link
+                href={coreSubBrandEnabled ? "/core" : "/"}
+                style={{
+                  borderColor: shellPalette.border,
+                  color: shellPalette.muted,
+                }}
+                className="hidden items-center gap-1 border px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] transition-colors hover:border-current hover:text-current sm:inline-flex"
+              >
+                <span>{coreSubBrandEnabled ? "← KNITX CORE" : "← KNITX"}</span>
+              </Link>
+            ) : null}
+          </div>
 
           {/* Center: Desktop Primary Navigation */}
           <nav
@@ -425,7 +584,6 @@ export default function FlagshipShell({
               const pillDarkHero =
                 isFloatingPillNav &&
                 isHome &&
-                !isGateActive &&
                 !(mounted && scrolled);
               return (
                 <Link
@@ -436,14 +594,14 @@ export default function FlagshipShell({
                     isInvertedNav
                       ? {
                           color: isActive
-                            ? resolvedPalette.bg
-                            : `color-mix(in srgb, ${resolvedPalette.bg} 68%, transparent)`,
+                            ? shellPalette.bg
+                            : `color-mix(in srgb, ${shellPalette.bg} 68%, transparent)`,
                         }
                       : !isTransparent && !pillDarkHero
                         ? {
                             color: isActive
-                              ? resolvedPalette.ink
-                              : resolvedPalette.muted,
+                              ? shellPalette.ink
+                              : shellPalette.muted,
                           }
                         : undefined
                   }
@@ -465,17 +623,17 @@ export default function FlagshipShell({
                             ? "rgba(255,255,255,0.16)"
                             : isInvertedNav
                               ? "rgba(255,255,255,0.12)"
-                              : resolvedPalette.surface,
+                              : shellPalette.surface,
                         color:
                           isTransparent || pillDarkHero
                             ? "#FFFFFF"
                             : isInvertedNav
-                              ? resolvedPalette.bg
-                              : resolvedPalette.ink,
+                              ? shellPalette.bg
+                              : shellPalette.ink,
                         borderColor:
                           isTransparent || pillDarkHero
                             ? "rgba(255,255,255,0.25)"
-                            : resolvedPalette.border,
+                            : shellPalette.border,
                       }}
                       className="border px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.14em]"
                     >
@@ -488,9 +646,9 @@ export default function FlagshipShell({
                       transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
                       style={
                         isInvertedNav
-                          ? { backgroundColor: resolvedPalette.bg }
+                          ? { backgroundColor: shellPalette.bg }
                           : !isTransparent && !pillDarkHero
-                            ? { backgroundColor: resolvedPalette.ink }
+                            ? { backgroundColor: shellPalette.ink }
                             : undefined
                       }
                       className={cn(
@@ -601,7 +759,7 @@ export default function FlagshipShell({
         </div>
       </header>
 
-      {/* Full-Height Pure-White Mobile Drawer */}
+      {/* Full-Height Mobile Drawer (Theme & Sub-Brand Aware) */}
       <AnimatePresence>
         {drawerOpen ? (
           <div className="fixed inset-0 z-50 md:hidden">
@@ -611,7 +769,7 @@ export default function FlagshipShell({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={() => setDrawerOpen(false)}
-              className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+              className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"
             />
 
             <motion.aside
@@ -620,21 +778,36 @@ export default function FlagshipShell({
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-              className="relative ml-auto flex h-full w-full max-w-sm flex-col justify-between gap-8 overflow-y-auto bg-white px-5 py-5 text-black sm:px-6"
+              style={{
+                backgroundColor: shellPalette.bg,
+                color: shellPalette.ink,
+                borderColor: shellPalette.border,
+              }}
+              className="relative ml-auto flex h-full w-full max-w-sm flex-col justify-between gap-8 overflow-y-auto border-l px-5 py-5 sm:px-6"
             >
               <div>
-                <div className="flex min-h-[44px] shrink-0 items-center justify-between border-b border-black/10 pb-3">
+                <div
+                  style={{ borderColor: shellPalette.border }}
+                  className="flex min-h-[44px] shrink-0 items-center justify-between border-b pb-3"
+                >
                   <Link
-                    href="/"
+                    href={isPriveChrome ? "/prive" : "/"}
                     onClick={() => setDrawerOpen(false)}
-                    className="inline-flex min-h-[40px] items-center gap-2.5 text-black"
+                    style={{ color: shellPalette.ink }}
+                    className="inline-flex min-h-[40px] items-center gap-2.5"
                   >
                     <span
                       aria-hidden="true"
                       style={{ backgroundColor: accentColor }}
                       className="h-1.5 w-1.5"
                     />
-                    <span className="font-syne text-[15px] font-extrabold uppercase tracking-[0.26em]">
+                    <span
+                      className={
+                        isPriveChrome
+                          ? "font-editorial text-[20px] italic font-normal tracking-[0.06em]"
+                          : "font-syne text-[15px] font-extrabold uppercase tracking-[0.26em]"
+                      }
+                    >
                       {brandName}
                     </span>
                   </Link>
@@ -643,13 +816,17 @@ export default function FlagshipShell({
                     type="button"
                     onClick={() => setDrawerOpen(false)}
                     aria-label="Close navigation menu"
-                    className="-mr-2 inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center text-black transition-colors hover:text-[#666666]"
+                    style={{ color: shellPalette.ink }}
+                    className="-mr-2 inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center transition-opacity hover:opacity-70"
                   >
                     <X className="h-5 w-5 stroke-[1.75]" />
                   </button>
                 </div>
 
-                <nav className="mt-5 divide-y divide-black/10 border-y border-black/10">
+                <nav
+                  style={{ borderColor: shellPalette.border }}
+                  className="mt-5 border-y"
+                >
                   {navItems.map((item) => {
                     const isActive =
                       pathname === item.href ||
@@ -660,50 +837,114 @@ export default function FlagshipShell({
                         href={item.href}
                         data-page-key={item.key}
                         onClick={() => setDrawerOpen(false)}
-                        className="flex min-h-[52px] items-center justify-between py-3.5 transition-colors hover:opacity-75 sm:py-4"
+                        style={{ borderColor: shellPalette.border }}
+                        className="flex min-h-[52px] items-center justify-between border-b py-3.5 transition-opacity last:border-b-0 hover:opacity-75 sm:py-4"
                       >
                         <div className="flex items-baseline gap-4">
-                          <span className="font-mono text-[10px] tracking-[0.18em] text-[#666666]">
+                          <span
+                            style={{ color: shellPalette.muted }}
+                            className="font-mono text-[10px] tracking-[0.18em]"
+                          >
                             {item.num}
                           </span>
                           <span
-                            style={isActive ? { color: accentColor } : undefined}
-                            className="font-syne text-xl font-extrabold uppercase tracking-[0.04em] text-black"
+                            style={{
+                              color: isActive ? accentColor : shellPalette.ink,
+                            }}
+                            className="font-syne text-xl font-extrabold uppercase tracking-[0.04em]"
                           >
                             {item.label}
                           </span>
                           {item.badge ? (
-                            <span className="border border-black/15 bg-[#F4F4F5] px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-black">
+                            <span
+                              style={{
+                                borderColor: shellPalette.border,
+                                backgroundColor: shellPalette.surface,
+                                color: shellPalette.ink,
+                              }}
+                              className="border px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.14em]"
+                            >
                               {item.badge}
                             </span>
                           ) : null}
                         </div>
-                        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#666666]">
+                        <span
+                          style={{ color: shellPalette.muted }}
+                          className="font-mono text-[10px] uppercase tracking-[0.18em]"
+                        >
                           {isActive ? "ACTIVE" : "→"}
                         </span>
                       </Link>
                     );
                   })}
                 </nav>
+
+                {/* Mobile House <-> Privé Sub-Brand Switcher */}
+                {isPriveChrome ? (
+                  <Link
+                    href={coreSubBrandEnabled ? "/core" : "/"}
+                    onClick={() => setDrawerOpen(false)}
+                    style={{
+                      borderColor: shellPalette.border,
+                      backgroundColor: shellPalette.surface,
+                      color: shellPalette.ink,
+                    }}
+                    className="mt-4 flex min-h-[44px] items-center justify-between border px-4 font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
+                  >
+                    <span>
+                      {coreSubBrandEnabled
+                        ? "← SWITCH TO KNITX CORE"
+                        : "← KNITX HOUSE"}
+                    </span>
+                    <span style={{ color: accentColor }}>HOUSE</span>
+                  </Link>
+                ) : priveSubBrandEnabled ? (
+                  <Link
+                    href="/prive"
+                    onClick={() => setDrawerOpen(false)}
+                    style={{
+                      borderColor: shellPalette.border,
+                      backgroundColor: shellPalette.surface,
+                      color: shellPalette.ink,
+                    }}
+                    className="mt-4 flex min-h-[44px] items-center justify-between border px-4 font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
+                  >
+                    <span>
+                      ENTER {config.subBrands?.prive?.name || "KNITX PRIVÉ"} →
+                    </span>
+                    <span style={{ color: accentColor }}>PRIVÉ</span>
+                  </Link>
+                ) : null}
               </div>
 
-              <div className="shrink-0 space-y-4 border-t border-black/10 pt-5 pb-2">
+              <div
+                style={{ borderColor: shellPalette.border }}
+                className="shrink-0 space-y-4 border-t pt-5 pb-2"
+              >
                 {showUser ? (
                   <div className="space-y-2.5">
                     <Link
                       href="/profile"
                       onClick={() => setDrawerOpen(false)}
-                      className="flex min-h-[44px] items-center justify-between gap-3 border border-black/15 bg-[#F4F4F5] px-3.5 py-2.5 transition-colors hover:border-black"
+                      style={{
+                        borderColor: shellPalette.border,
+                        backgroundColor: shellPalette.surface,
+                        color: shellPalette.ink,
+                      }}
+                      className="flex min-h-[44px] items-center justify-between gap-3 border px-3.5 py-2.5 transition-opacity hover:opacity-85"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-sans text-xs font-semibold uppercase tracking-[0.14em] text-black">
+                        <p className="truncate font-sans text-xs font-semibold uppercase tracking-[0.14em]">
                           {showUser.displayName}
                         </p>
-                        <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#666666]">
+                        <p
+                          style={{ color: shellPalette.muted }}
+                          className="font-mono text-[9px] uppercase tracking-[0.16em]"
+                        >
                           VIEW MEMBER PROFILE
                         </p>
                       </div>
-                      <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.16em] text-black">
+                      <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.16em]">
                         →
                       </span>
                     </Link>
@@ -728,13 +969,20 @@ export default function FlagshipShell({
                       setDrawerOpen(false);
                       setAuthModalOpen(true);
                     }}
-                    className="min-h-[46px] w-full cursor-pointer bg-black py-3.5 text-center font-sans text-[11px] font-bold uppercase tracking-[0.18em] text-white transition-opacity hover:opacity-85"
+                    style={{
+                      backgroundColor: shellPalette.ink,
+                      color: shellPalette.bg,
+                    }}
+                    className="min-h-[46px] w-full cursor-pointer py-3.5 text-center font-sans text-[11px] font-bold uppercase tracking-[0.18em] transition-opacity hover:opacity-85"
                   >
                     SIGN IN / ACCOUNT
                   </button>
                 )}
 
-                <p className="font-mono text-[10px] leading-relaxed uppercase tracking-[0.18em] text-[#666666]">
+                <p
+                  style={{ color: shellPalette.muted }}
+                  className="font-mono text-[10px] leading-relaxed uppercase tracking-[0.18em]"
+                >
                   {config.footerTagline}
                 </p>
               </div>
@@ -743,8 +991,8 @@ export default function FlagshipShell({
         ) : null}
       </AnimatePresence>
 
-      {/* Top Offset Spacer for Non-Home Routes or Gated Home (Prevents React 19 Stale pt-[60px] Hydration Bug) */}
-      {!isHome || isGateActive ? (
+      {/* Top Offset Spacer for Non-Home Routes (Prevents React 19 Stale pt-[60px] Hydration Bug) */}
+      {!isHome ? (
         <div
           aria-hidden="true"
           className={showAnnouncement ? "h-[92px]" : "h-[60px]"}
@@ -753,30 +1001,22 @@ export default function FlagshipShell({
 
       {/* Main Content Canvas */}
       <main className="overflow-x-clip pt-0" style={{ paddingTop: 0 }}>
-        {activeGate ? (
-          <ComingSoonGateView
-            gate={activeGate.gate}
-            pageKey={activeGate.pageKey}
-            onBypassGranted={() => setGateBypassed(true)}
-          />
-        ) : (
-          children
-        )}
+        {children}
       </main>
 
       {/* Minimalist Gallery Flagship Footer */}
       <footer
         style={{
-          backgroundColor: resolvedPalette.bg,
-          color: resolvedPalette.ink,
-          borderColor: resolvedPalette.border,
+          backgroundColor: shellPalette.bg,
+          color: shellPalette.ink,
+          borderColor: shellPalette.border,
         }}
         className="overflow-x-clip border-t"
       >
         <div className="mx-auto max-w-[1600px] px-4 pt-12 pb-16 sm:px-8 sm:pt-16 sm:pb-20">
-          {/* Clean 4-Column SSENSE / Acne-Style Grid */}
+          {/* Clean 4-Column Two-House Footer Grid */}
           <div
-            style={{ borderColor: resolvedPalette.border }}
+            style={{ borderColor: shellPalette.border }}
             className="grid grid-cols-2 gap-x-6 gap-y-9 border-b pb-12 sm:gap-10 sm:pb-14 lg:grid-cols-4"
           >
             <div className="col-span-2 lg:col-span-1">
@@ -786,54 +1026,62 @@ export default function FlagshipShell({
                   style={{ backgroundColor: accentColor }}
                   className="h-1.5 w-1.5"
                 />
-                <span className="font-syne text-xs font-extrabold uppercase tracking-[0.24em]">
+                <span
+                  className={
+                    isPriveChrome
+                      ? "font-editorial text-sm italic tracking-[0.08em]"
+                      : "font-syne text-xs font-extrabold uppercase tracking-[0.24em]"
+                  }
+                >
                   {brandName}
                 </span>
               </div>
               <p
-                style={{ color: resolvedPalette.muted }}
+                style={{ color: shellPalette.muted }}
                 className="mt-4 max-w-xs text-[13px] leading-relaxed"
               >
-                Limited-run Indian streetwear. Curated limited-edition runs,
-                cut to order with zero deadstock alongside the heavyweight
-                Core wardrobe.
+                {isPriveChrome
+                  ? "KNITX Privé — exclusive numbered drops, one-of-one collector works, community ballots, and creator residencies."
+                  : "KNITX House — heavyweight 400–460 GSM KNITX Core essentials alongside strictly limited KNITX Privé editions."}
               </p>
             </div>
 
             <div>
               <h2
-                style={{ color: resolvedPalette.muted }}
+                style={{ color: shellPalette.muted }}
                 className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
               >
-                COLLECTIONS
+                KNITX HOUSE &amp; CORE
               </h2>
               <ul className="mt-4 space-y-2.5 text-[13px] font-medium">
                 <li>
                   <Link
-                    href="/drops"
+                    href="/"
                     className="transition-opacity hover:opacity-60"
                   >
-                    Current Drop
+                    Flagship Home
                   </Link>
                 </li>
-                {config.coreEnabled ? (
+                {coreSubBrandEnabled ? (
                   <li>
                     <Link
                       href="/core"
                       className="transition-opacity hover:opacity-60"
                     >
-                      {config.coreTitle}
+                      {config.subBrands?.core?.name || config.coreTitle}
                     </Link>
                   </li>
                 ) : null}
-                <li>
-                  <Link
-                    href="/archive"
-                    className="transition-opacity hover:opacity-60"
-                  >
-                    Editions Archive
-                  </Link>
-                </li>
+                {config.showAtelierSection ? (
+                  <li>
+                    <Link
+                      href="/atelier"
+                      className="transition-opacity hover:opacity-60"
+                    >
+                      Inside The Atelier
+                    </Link>
+                  </li>
+                ) : null}
                 <li>
                   <Link
                     href="/trailer"
@@ -855,43 +1103,97 @@ export default function FlagshipShell({
 
             <div>
               <h2
-                style={{ color: resolvedPalette.muted }}
+                style={{ color: shellPalette.muted }}
                 className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
               >
-                COMMUNITY
+                {priveSubBrandEnabled ? "KNITX PRIVÉ" : "MEMBER ACCESS"}
               </h2>
               <ul className="mt-4 space-y-2.5 text-[13px] font-medium">
-                {config.showVoteSection ? (
-                  <li>
-                    <Link
-                      href="/vote"
-                      className="transition-opacity hover:opacity-60"
-                    >
-                      Vote Next Drop
-                    </Link>
-                  </li>
-                ) : null}
-                {config.showSubmitSection ? (
-                  <li>
-                    <Link
-                      href="/submit"
-                      className="transition-opacity hover:opacity-60"
-                    >
-                      Submit Your Design
-                    </Link>
-                  </li>
-                ) : null}
-                {config.showAtelierSection ? (
-                  <li>
-                    <Link
-                      href="/atelier"
-                      className="transition-opacity hover:opacity-60"
-                    >
-                      Inside The Atelier
-                    </Link>
-                  </li>
-                ) : null}
-                <li>
+                {priveSubBrandEnabled ? (
+                  <>
+                    <li>
+                      <Link
+                        href="/prive"
+                        className="transition-opacity hover:opacity-60"
+                      >
+                        Privé Salon
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/drops"
+                        className="transition-opacity hover:opacity-60"
+                      >
+                        Exclusive Drops
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/archive"
+                        className="transition-opacity hover:opacity-60"
+                      >
+                        Editions Archive
+                      </Link>
+                    </li>
+                    {config.showVoteSection ? (
+                      <li>
+                        <Link
+                          href="/vote"
+                          className="transition-opacity hover:opacity-60"
+                        >
+                          Vote Next Drop
+                        </Link>
+                      </li>
+                    ) : null}
+                    {config.showSubmitSection ? (
+                      <li>
+                        <Link
+                          href="/submit"
+                          className="transition-opacity hover:opacity-60"
+                        >
+                          Submit Your Design
+                        </Link>
+                      </li>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <li>
+                      <Link
+                        href="/profile"
+                        className="transition-opacity hover:opacity-60"
+                      >
+                        Member Profile
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/#waitlist"
+                        className="transition-opacity hover:opacity-60"
+                      >
+                        Priority Waitlist
+                      </Link>
+                    </li>
+                  </>
+                )}
+              </ul>
+            </div>
+
+            <div className="col-span-2 lg:col-span-1">
+              <h2
+                style={{ color: shellPalette.muted }}
+                className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
+              >
+                CLIENT CARE
+              </h2>
+              <ul
+                style={{ color: shellPalette.muted }}
+                className="mt-4 space-y-2 text-[13px]"
+              >
+                <li>Cut-to-order atelier lead time: 5–14 business days</li>
+                <li>Complimentary insured pan-India dispatch</li>
+                <li>Zero deadstock · Strictly zero restocks</li>
+                <li className="pt-1 font-medium" style={{ color: shellPalette.ink }}>
                   <Link
                     href="/profile"
                     className="transition-opacity hover:opacity-60"
@@ -901,35 +1203,22 @@ export default function FlagshipShell({
                 </li>
               </ul>
             </div>
-
-            <div className="col-span-2 lg:col-span-1">
-              <h2
-                style={{ color: resolvedPalette.muted }}
-                className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
-              >
-                CLIENT CARE
-              </h2>
-              <ul
-                style={{ color: resolvedPalette.muted }}
-                className="mt-4 space-y-2 text-[13px]"
-              >
-                <li>Cut-to-order atelier lead time: 5–14 business days</li>
-                <li>Complimentary insured pan-India dispatch</li>
-                <li>Zero deadstock · Strictly zero restocks</li>
-              </ul>
-            </div>
           </div>
 
           {/* Monumental V11-Style Solid Edge-to-Edge Wordmark */}
           <div className="pt-8 sm:pt-10">
             <Link
-              href="/"
+              href={isPriveChrome ? "/prive" : "/"}
               aria-label={`${brandName} Flagship Home`}
               className="block overflow-hidden"
             >
               <span
-                style={{ color: resolvedPalette.ink }}
-                className="block w-full select-none font-syne text-[clamp(3.6rem,18vw,15rem)] font-extrabold uppercase leading-[0.82] tracking-[-0.04em]"
+                style={{ color: shellPalette.ink }}
+                className={
+                  isPriveChrome
+                    ? "block w-full select-none font-editorial italic text-[clamp(3.2rem,14vw,11rem)] font-normal leading-[0.88] tracking-[-0.02em]"
+                    : "block w-full select-none font-syne text-[clamp(3.6rem,18vw,15rem)] font-extrabold uppercase leading-[0.82] tracking-[-0.04em]"
+                }
               >
                 {brandName}
               </span>
@@ -937,8 +1226,8 @@ export default function FlagshipShell({
 
             <div
               style={{
-                borderColor: resolvedPalette.border,
-                color: resolvedPalette.muted,
+                borderColor: shellPalette.border,
+                color: shellPalette.muted,
               }}
               className="mt-7 flex flex-col gap-3 border-t pt-6 font-mono text-[10px] leading-relaxed uppercase tracking-[0.18em] sm:mt-8 sm:flex-row sm:items-center sm:justify-between sm:tracking-[0.2em]"
             >

@@ -21,6 +21,7 @@ export interface DropProductCardProps {
   resolvedPalette: ThemePalette;
   accentColor: string;
   hoverBarLabel?: string;
+  surfaceTone?: "light" | "prive";
 }
 
 export default function DropProductCard({
@@ -32,7 +33,9 @@ export default function DropProductCard({
   resolvedPalette,
   accentColor,
   hoverBarLabel = "VIEW PIECE · SELECT SIZE",
+  surfaceTone = "light",
 }: DropProductCardProps) {
+  const isPriveTone = surfaceTone === "prive";
   const imgSrc = showClear
     ? getFlagshipProductImage(product, index, true)
     : index % 2 === 0
@@ -84,7 +87,13 @@ export default function DropProductCard({
     return (
       <article className="group flex flex-col">
         {renderWrapper(
-          <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#0A0A0A]">
+          <div
+            style={isPriveTone ? { borderColor: resolvedPalette.border } : undefined}
+            className={cn(
+              "relative aspect-[3/4] w-full overflow-hidden bg-[#0A0A0A]",
+              isPriveTone ? "border" : ""
+            )}
+          >
             <img
               src={imgSrc}
               alt={title}
@@ -147,8 +156,11 @@ export default function DropProductCard({
   if (design === "atelier_spec") {
     return (
       <article
-        style={{ borderColor: resolvedPalette.border }}
-        className="group flex flex-col border bg-transparent p-2.5 sm:p-3"
+        style={{
+          borderColor: resolvedPalette.border,
+          backgroundColor: isPriveTone ? resolvedPalette.surface : "transparent",
+        }}
+        className="group flex flex-col border p-2.5 sm:p-3"
       >
         {renderWrapper(
           <>
@@ -236,7 +248,13 @@ export default function DropProductCard({
     return (
       <article className="group flex flex-col">
         {renderWrapper(
-          <div className="overflow-hidden bg-[#0A0A0A]">
+          <div
+            style={{
+              backgroundColor: isPriveTone ? resolvedPalette.surface : "#0A0A0A",
+              borderColor: resolvedPalette.border,
+            }}
+            className={cn("overflow-hidden", isPriveTone ? "border" : "")}
+          >
             <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#0A0A0A]">
               <img
                 src={imgSrc}
@@ -260,11 +278,27 @@ export default function DropProductCard({
               ) : null}
             </div>
 
-            <div className="bg-[#0A0A0A] p-3 text-white sm:p-3.5">
-              <div className="flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.14em] text-white/60">
+            <div
+              style={{
+                backgroundColor: isPriveTone ? resolvedPalette.surface : "#0A0A0A",
+                borderColor: resolvedPalette.border,
+                color: isPriveTone ? resolvedPalette.ink : "#FFFFFF",
+              }}
+              className={cn("p-3 sm:p-3.5", isPriveTone ? "border-t" : "")}
+            >
+              <div
+                style={isPriveTone ? { color: resolvedPalette.muted } : undefined}
+                className={cn(
+                  "flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.14em]",
+                  isPriveTone ? "" : "text-white/60"
+                )}
+              >
                 <span className="truncate">{product.serialCode}</span>
                 {isOneOfOne ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-white">
+                  <span
+                    style={{ color: isPriveTone ? accentColor : "#FFFFFF" }}
+                    className="inline-flex shrink-0 items-center gap-1 font-bold"
+                  >
                     <span
                       aria-hidden="true"
                       style={{ backgroundColor: accentColor }}
@@ -278,12 +312,24 @@ export default function DropProductCard({
                   </span>
                 )}
               </div>
-              <h3 className="mt-1 truncate font-sans text-[11px] font-semibold uppercase tracking-[0.04em] text-white sm:text-xs">
+              <h3
+                style={{ color: isPriveTone ? resolvedPalette.ink : "#FFFFFF" }}
+                className="mt-1 truncate font-sans text-[11px] font-semibold uppercase tracking-[0.04em] sm:text-xs"
+              >
                 {title}
               </h3>
-              <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] text-white/90 sm:text-[11px]">
+              <div
+                style={{ color: isPriveTone ? resolvedPalette.ink : "#FFFFFF" }}
+                className="mt-1.5 flex items-center justify-between font-mono text-[10px] sm:text-[11px]"
+              >
                 <span className="font-bold tabular-nums">{priceText}</span>
-                <span className="text-[9px] uppercase tracking-[0.14em] text-white/60">
+                <span
+                  style={isPriveTone ? { color: accentColor } : undefined}
+                  className={cn(
+                    "text-[9px] uppercase tracking-[0.14em]",
+                    isPriveTone ? "" : "text-white/60"
+                  )}
+                >
                   {showClear ? "EXPLORE →" : "WAITLIST"}
                 </span>
               </div>
@@ -307,8 +353,12 @@ export default function DropProductCard({
                 backgroundColor: showClear
                   ? resolvedPalette.surface
                   : "#0A0A0A",
+                borderColor: isPriveTone ? resolvedPalette.border : undefined,
               }}
-              className="relative aspect-[3/4] w-full overflow-hidden"
+              className={cn(
+                "relative aspect-[3/4] w-full overflow-hidden",
+                isPriveTone ? "border" : ""
+              )}
             >
               <img
                 src={imgSrc}
@@ -375,8 +425,12 @@ export default function DropProductCard({
               backgroundColor: showClear
                 ? resolvedPalette.surface
                 : "#0A0A0A",
+              borderColor: isPriveTone ? resolvedPalette.border : undefined,
             }}
-            className="relative aspect-[3/4] w-full overflow-hidden"
+            className={cn(
+              "relative aspect-[3/4] w-full overflow-hidden",
+              isPriveTone ? "border" : ""
+            )}
           >
             <img
               src={imgSrc}
@@ -414,7 +468,21 @@ export default function DropProductCard({
                     </span>
                   ) : null}
                   {product.isMystery ? (
-                    <span className="bg-black px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-white sm:px-2 sm:tracking-[0.16em]">
+                    <span
+                      style={
+                        isPriveTone
+                          ? {
+                              backgroundColor: resolvedPalette.surface,
+                              color: resolvedPalette.ink,
+                              borderColor: resolvedPalette.border,
+                            }
+                          : undefined
+                      }
+                      className={cn(
+                        "px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] sm:px-2 sm:tracking-[0.16em]",
+                        isPriveTone ? "border" : "bg-black text-white"
+                      )}
+                    >
                       UNVEILED
                     </span>
                   ) : null}
@@ -423,7 +491,20 @@ export default function DropProductCard({
             </div>
 
             {showClear ? (
-              <div className="absolute inset-x-0 bottom-0 hidden translate-y-full bg-black/90 px-3 py-2.5 text-center font-sans text-[10px] font-bold uppercase tracking-[0.18em] text-white transition-transform duration-200 group-hover:translate-y-0 sm:block">
+              <div
+                style={
+                  isPriveTone
+                    ? {
+                        backgroundColor: accentColor,
+                        color: resolvedPalette.accentForeground,
+                      }
+                    : undefined
+                }
+                className={cn(
+                  "absolute inset-x-0 bottom-0 hidden translate-y-full px-3 py-2.5 text-center font-sans text-[10px] font-bold uppercase tracking-[0.18em] transition-transform duration-200 group-hover:translate-y-0 sm:block",
+                  isPriveTone ? "" : "bg-black/90 text-white"
+                )}
+              >
                 {hoverBarLabel}
               </div>
             ) : null}

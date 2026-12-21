@@ -130,6 +130,7 @@ export default function KineticRunwayDeckSection({
                 key={look.index}
                 role="button"
                 tabIndex={0}
+                suppressHydrationWarning
                 onMouseEnter={() => setActiveIndex(idx)}
                 onFocus={() => setActiveIndex(idx)}
                 onClick={() => setActiveIndex(idx)}

@@ -5,6 +5,7 @@ import {
   DEFAULT_CORE_STORE_CONFIG,
   DEFAULT_ENGAGEMENT_CONFIG,
   DEFAULT_SITE_ACCESS,
+  DEFAULT_SUB_BRANDS_CONFIG,
   DEFAULT_THEME_CONFIG,
   type CampaignStudioConfig,
   type CoreGarment,
@@ -13,6 +14,7 @@ import {
   type EngagementConfig,
   type SiteAccessConfig,
   type StorefrontConfigV2Extension,
+  type SubBrandsConfig,
   type ThemeConfig,
 } from "./storefront-config";
 
@@ -53,6 +55,7 @@ export interface StorefrontConfig extends StorefrontConfigV2Extension {
   coreStore: CoreStoreConfig;
   engagement: EngagementConfig;
   campaignStudio: CampaignStudioConfig;
+  subBrands: SubBrandsConfig;
 }
 
 export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
@@ -87,11 +90,13 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   footerTagline:
     "CRAFTED IN INDIA · HEAVYWEIGHT ESSENTIALS & LIMITED EDITIONS · CUT TO ORDER",
   configVersion: 2,
+  configUpdatedAt: 0,
   theme: DEFAULT_THEME_CONFIG,
   siteAccess: DEFAULT_SITE_ACCESS,
   coreStore: DEFAULT_CORE_STORE_CONFIG,
   engagement: DEFAULT_ENGAGEMENT_CONFIG,
   campaignStudio: DEFAULT_CAMPAIGN_STUDIO_CONFIG,
+  subBrands: DEFAULT_SUB_BRANDS_CONFIG,
 };
 
 type CoreSwatchMap = Record<

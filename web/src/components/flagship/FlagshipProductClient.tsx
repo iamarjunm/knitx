@@ -95,13 +95,24 @@ export default function FlagshipProductClient({
     setJustAdded(false);
   }, [product._id, product.sizes]);
 
+  const priveConfig = config.subBrands?.prive;
+  const privePalette = {
+    bg: priveConfig?.palette?.bg || "#070709",
+    surface: priveConfig?.palette?.surface || "#111114",
+    ink: priveConfig?.palette?.ink || "#F5F0E8",
+    muted: priveConfig?.palette?.muted || "#9D9589",
+    accent: priveConfig?.palette?.accent || "#C9A96E",
+    accentForeground: priveConfig?.palette?.accentForeground || "#070709",
+    border: priveConfig?.palette?.border || "#262320",
+  };
+
   const showUnlocked = mounted && isVaultUnlocked;
   const isDropLive =
     (mounted && config.dropPhase === "live") || drop.phase === "live";
   const canOpenDropProducts = showUnlocked || isDropLive;
   const safeUser = mounted ? user : null;
   const safeWaitlistPass = mounted ? waitlistPass : null;
-  const accentColor = mounted ? config.accentColor || "#E11D2E" : "#E11D2E";
+  const accentColor = privePalette.accent;
   const editionLabel = formatDropEditionLabel(
     (mounted && config.activeDropNumber) || drop.dropNumber
   );
@@ -218,22 +229,33 @@ export default function FlagshipProductClient({
   // =========================================================================
   if (!canOpenDropProducts) {
     return (
-      <section className="flex min-h-[calc(100svh-3.75rem)] flex-col justify-center bg-[#FFFFFF] px-4 py-12 text-[#000000] sm:px-8 sm:py-20">
+      <section
+        style={{ backgroundColor: privePalette.bg, color: privePalette.ink }}
+        className="flex min-h-[calc(100svh-3.75rem)] flex-col justify-center px-4 py-12 sm:px-8 sm:py-20"
+      >
         <div className="mx-auto w-full max-w-2xl text-center">
-          <div className="inline-flex items-center justify-center gap-2 font-mono text-[10px] font-semibold tracking-[0.2em] text-[#666666] uppercase">
+          <div
+            style={{ color: privePalette.accent }}
+            className="inline-flex items-center justify-center gap-2 font-mono text-[10px] font-semibold tracking-[0.2em] uppercase"
+          >
             <span
               aria-hidden="true"
               style={{ backgroundColor: accentColor }}
               className="h-2 w-2 shrink-0"
             />
-            <span>{editionLabel} · PRODUCT PAGE LOCKED</span>
+            <span>
+              {priveConfig?.name || "KNITX PRIVÉ"} · {editionLabel} · PRODUCT PAGE LOCKED
+            </span>
           </div>
 
-          <h1 className="mt-4 font-poster text-4xl leading-[0.9] tracking-[0.01em] text-[#000000] uppercase sm:text-6xl">
-            DROP ACCESS REQUIRED
+          <h1 className="mt-4 font-editorial text-4xl leading-[0.94] italic sm:text-6xl">
+            Drop Access Required
           </h1>
 
-          <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-[#666666]">
+          <p
+            style={{ color: privePalette.muted }}
+            className="mx-auto mt-4 max-w-lg text-sm leading-relaxed"
+          >
             Publicly released designs can be viewed on our lookbook cards.
             Individual product pages unlock automatically once your account
             receives drop access or the drop goes live — no access code
@@ -241,22 +263,34 @@ export default function FlagshipProductClient({
           </p>
 
           {safeUser || safeWaitlistPass ? (
-            <div className="mx-auto mt-7 max-w-md border border-black/15 bg-[#F4F4F5] p-5 text-left">
-              <div className="flex items-center justify-between gap-2 border-b border-black/10 pb-3 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase">
-                <span className="inline-flex items-center gap-2 text-[#000000]">
+            <div
+              style={{
+                backgroundColor: privePalette.surface,
+                borderColor: privePalette.border,
+              }}
+              className="mx-auto mt-7 max-w-md border p-5 text-left"
+            >
+              <div
+                style={{ borderColor: privePalette.border }}
+                className="flex items-center justify-between gap-2 border-b pb-3 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase"
+              >
+                <span className="inline-flex items-center gap-2">
                   <Lock className="h-3 w-3" />
                   <span>ACCOUNT QUEUED</span>
                 </span>
                 {safeWaitlistPass ? (
-                  <span className="font-bold text-[#000000]">
+                  <span style={{ color: privePalette.accent }} className="font-bold">
                     #{String(safeWaitlistPass.position).padStart(4, "0")}
                   </span>
                 ) : null}
               </div>
-              <p className="mt-3 break-all font-mono text-xs font-semibold text-[#000000]">
+              <p className="mt-3 break-all font-mono text-xs font-semibold">
                 {safeUser?.email || safeWaitlistPass?.email}
               </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#666666]">
+              <p
+                style={{ color: privePalette.muted }}
+                className="mt-1.5 text-xs leading-relaxed"
+              >
                 As soon as your account is granted admission or the drop
                 releases, every product page unlocks automatically.
               </p>
@@ -264,7 +298,8 @@ export default function FlagshipProductClient({
                 {safeUser ? (
                   <Link
                     href="/profile"
-                    className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#000000] uppercase underline underline-offset-4 transition-opacity hover:opacity-65"
+                    style={{ color: privePalette.accent }}
+                    className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase underline underline-offset-4 transition-opacity hover:opacity-75"
                   >
                     <span>VIEW MY PROFILE</span>
                     <ArrowRight className="h-3 w-3" />
@@ -274,7 +309,8 @@ export default function FlagshipProductClient({
                     type="button"
                     suppressHydrationWarning
                     onClick={() => setAuthModalOpen(true)}
-                    className="cursor-pointer font-mono text-[10px] font-semibold tracking-[0.16em] text-[#000000] uppercase underline underline-offset-4 transition-opacity hover:opacity-65"
+                    style={{ color: privePalette.accent }}
+                    className="cursor-pointer font-mono text-[10px] font-semibold tracking-[0.16em] uppercase underline underline-offset-4 transition-opacity hover:opacity-75"
                   >
                     SIGN IN TO SYNC ACCOUNT
                   </button>
@@ -289,7 +325,11 @@ export default function FlagshipProductClient({
                 type="button"
                 suppressHydrationWarning
                 onClick={() => setAuthModalOpen(true)}
-                className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 bg-[#000000] px-6 py-3.5 font-mono text-[11px] font-bold tracking-[0.18em] text-[#FFFFFF] uppercase transition-opacity hover:opacity-85"
+                style={{
+                  backgroundColor: privePalette.accent,
+                  color: privePalette.accentForeground,
+                }}
+                className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 px-6 py-3.5 font-mono text-[11px] font-bold tracking-[0.18em] uppercase transition-opacity hover:opacity-90"
               >
                 <span>SIGN IN TO CHECK ACCESS</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -297,42 +337,51 @@ export default function FlagshipProductClient({
             ) : null}
             <Link
               href="/#waitlist"
-              className={cn(
-                "inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 border border-[#000000] px-6 py-3.5 font-mono text-[11px] font-bold tracking-[0.18em] uppercase transition-colors",
+              style={
                 safeUser
-                  ? "bg-[#000000] text-[#FFFFFF] hover:opacity-85"
-                  : "bg-[#FFFFFF] text-[#000000] hover:bg-[#000000] hover:text-[#FFFFFF]"
-              )}
+                  ? {
+                      backgroundColor: privePalette.accent,
+                      color: privePalette.accentForeground,
+                      borderColor: privePalette.accent,
+                    }
+                  : {
+                      backgroundColor: privePalette.surface,
+                      color: privePalette.ink,
+                      borderColor: privePalette.border,
+                    }
+              }
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 border px-6 py-3.5 font-mono text-[11px] font-bold tracking-[0.18em] uppercase transition-opacity hover:opacity-85"
             >
               <span>JOIN WAITLIST</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-4 font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase">
-            <Link
-              href="/"
-              className="transition-colors hover:text-[#000000]"
-            >
-              BACK TO LOOKBOOK
+          <div
+            style={{ color: privePalette.muted }}
+            className="mt-6 flex flex-wrap items-center justify-center gap-4 font-mono text-[10px] tracking-[0.16em] uppercase"
+          >
+            <Link href="/prive" className="transition-opacity hover:opacity-85">
+              PRIVÉ SALON
             </Link>
-            <span aria-hidden="true" className="text-black/20">
+            <span aria-hidden="true" className="opacity-30">
               ·
             </span>
-            <Link
-              href="/drops"
-              className="transition-colors hover:text-[#000000]"
-            >
+            <Link href="/drops" className="transition-opacity hover:opacity-85">
               DROP ACCESS GATE
             </Link>
           </div>
 
-          <div className="mt-10 border-t border-black/10 pt-5">
+          <div
+            style={{ borderColor: privePalette.border }}
+            className="mt-10 border-t pt-5"
+          >
             <button
               type="button"
               suppressHydrationWarning
               onClick={unlockVaultDemo}
-              className="cursor-pointer font-mono text-[10px] tracking-[0.14em] text-neutral-400 underline-offset-4 transition-colors hover:text-[#000000] hover:underline"
+              style={{ color: privePalette.muted }}
+              className="cursor-pointer font-mono text-[10px] tracking-[0.14em] underline-offset-4 transition-opacity hover:underline hover:opacity-90"
             >
               Preview Unlocked Mode
             </button>
@@ -343,40 +392,50 @@ export default function FlagshipProductClient({
   }
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#FFFFFF] pb-24 text-[#000000] lg:pb-0">
+    <div
+      style={{ backgroundColor: privePalette.bg, color: privePalette.ink }}
+      className="min-h-screen overflow-x-clip pb-24 lg:pb-0"
+    >
       {/* ================================================================= */}
       {/* ARCHITECTURAL BREADCRUMB STRIP                                    */}
       {/* ================================================================= */}
-      <div className="border-b border-black/10 bg-[#FFFFFF]">
+      <div
+        style={{
+          backgroundColor: privePalette.bg,
+          borderColor: privePalette.border,
+        }}
+        className="border-b"
+      >
         <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-4 py-3.5 sm:px-8">
           <nav
             aria-label="Breadcrumb"
-            className="flex min-w-0 items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#666666] uppercase"
+            style={{ color: privePalette.muted }}
+            className="flex min-w-0 items-center gap-2 font-mono text-[10px] tracking-[0.18em] uppercase"
           >
-            <Link
-              href="/"
-              className="shrink-0 transition-colors hover:text-[#000000]"
-            >
-              HOME
+            <Link href="/prive" className="shrink-0 transition-opacity hover:opacity-80">
+              PRIVÉ
             </Link>
-            <span aria-hidden="true" className="text-black/25">
+            <span aria-hidden="true" className="opacity-40">
               /
             </span>
-            <Link
-              href="/drops"
-              className="shrink-0 transition-colors hover:text-[#000000]"
-            >
+            <Link href="/drops" className="shrink-0 transition-opacity hover:opacity-80">
               DROPS
             </Link>
-            <span aria-hidden="true" className="text-black/25">
+            <span aria-hidden="true" className="opacity-40">
               /
             </span>
-            <span className="truncate font-semibold text-[#000000]">
+            <span
+              style={{ color: privePalette.ink }}
+              className="truncate font-semibold"
+            >
               {displayTitle}
             </span>
           </nav>
 
-          <span className="hidden shrink-0 font-mono text-[10px] tracking-[0.18em] text-[#666666] uppercase sm:inline-block">
+          <span
+            style={{ color: privePalette.accent }}
+            className="hidden shrink-0 font-mono text-[10px] tracking-[0.18em] uppercase sm:inline-block"
+          >
             {editionLabel} · {product.serialCode}
           </span>
         </div>
@@ -391,7 +450,13 @@ export default function FlagshipProductClient({
           <div className="lg:col-span-7">
             {/* Mobile Gallery: Primary Tall Frame + Thumbnail Strip */}
             <div className="lg:hidden">
-              <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F4F4F5]">
+              <div
+                style={{
+                  backgroundColor: privePalette.surface,
+                  borderColor: privePalette.border,
+                }}
+                className="relative aspect-[3/4] w-full overflow-hidden border"
+              >
                 <Image
                   src={currentMobilePlate.src}
                   alt={currentMobilePlate.alt}
@@ -405,8 +470,11 @@ export default function FlagshipProductClient({
                 />
                 {product.tier === "one-of-one" && !isVeiled ? (
                   <span
-                    style={{ backgroundColor: accentColor }}
-                    className="absolute top-3.5 left-3.5 px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.18em] text-white uppercase"
+                    style={{
+                      backgroundColor: accentColor,
+                      color: privePalette.accentForeground,
+                    }}
+                    className="absolute top-3.5 left-3.5 px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.18em] uppercase"
                   >
                     ONE OF ONE
                   </span>
@@ -417,7 +485,14 @@ export default function FlagshipProductClient({
                   </span>
                 ) : null}
 
-                <div className="pointer-events-none absolute right-3.5 bottom-3.5 bg-white/92 px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.16em] text-black uppercase backdrop-blur-xs">
+                <div
+                  style={{
+                    backgroundColor: `color-mix(in srgb, ${privePalette.bg} 88%, transparent)`,
+                    color: privePalette.ink,
+                    borderColor: privePalette.border,
+                  }}
+                  className="pointer-events-none absolute right-3.5 bottom-3.5 border px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.16em] uppercase backdrop-blur-xs"
+                >
                   {currentMobilePlate.caption}
                 </div>
               </div>
@@ -433,11 +508,15 @@ export default function FlagshipProductClient({
                         suppressHydrationWarning
                         onClick={() => setActiveMobileSlide(idx)}
                         aria-label={`View gallery photo ${idx + 1}`}
+                        style={{
+                          backgroundColor: privePalette.surface,
+                          borderColor: isActive
+                            ? privePalette.accent
+                            : privePalette.border,
+                        }}
                         className={cn(
-                          "relative aspect-[3/4] cursor-pointer overflow-hidden bg-[#F4F4F5] border transition-colors",
-                          isActive
-                            ? "border-[#000000]"
-                            : "border-transparent opacity-70 hover:opacity-100"
+                          "relative aspect-[3/4] cursor-pointer overflow-hidden border transition-opacity",
+                          isActive ? "opacity-100" : "opacity-65 hover:opacity-100"
                         )}
                       >
                         <Image
@@ -454,12 +533,16 @@ export default function FlagshipProductClient({
               ) : null}
             </div>
 
-            {/* Desktop Gallery: Vertical SSENSE / Acne Studios Editorial Stack */}
+            {/* Desktop Gallery: Vertical Editorial Stack */}
             <div className="hidden lg:flex lg:flex-col lg:gap-4">
               {galleryPlates.map((plate, idx) => (
                 <figure
                   key={plate.id}
-                  className="group relative aspect-[3/4] w-full overflow-hidden bg-[#F4F4F5]"
+                  style={{
+                    backgroundColor: privePalette.surface,
+                    borderColor: privePalette.border,
+                  }}
+                  className="group relative aspect-[3/4] w-full overflow-hidden border"
                 >
                   <Image
                     src={plate.src}
@@ -474,8 +557,11 @@ export default function FlagshipProductClient({
                   />
                   {idx === 0 && product.tier === "one-of-one" && !isVeiled ? (
                     <span
-                      style={{ backgroundColor: accentColor }}
-                      className="absolute top-4 left-4 px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.18em] text-white uppercase"
+                      style={{
+                        backgroundColor: accentColor,
+                        color: privePalette.accentForeground,
+                      }}
+                      className="absolute top-4 left-4 px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.18em] uppercase"
                     >
                       ONE OF ONE · ARCHIVE EDITION
                     </span>
@@ -486,7 +572,14 @@ export default function FlagshipProductClient({
                     </span>
                   ) : null}
 
-                  <figcaption className="pointer-events-none absolute bottom-4 left-4 bg-white/92 px-3 py-1 font-mono text-[9px] font-semibold tracking-[0.18em] text-[#000000] uppercase backdrop-blur-xs">
+                  <figcaption
+                    style={{
+                      backgroundColor: `color-mix(in srgb, ${privePalette.bg} 88%, transparent)`,
+                      color: privePalette.ink,
+                      borderColor: privePalette.border,
+                    }}
+                    className="pointer-events-none absolute bottom-4 left-4 border px-3 py-1 font-mono text-[9px] font-semibold tracking-[0.18em] uppercase backdrop-blur-xs"
+                  >
                     {plate.caption}
                   </figcaption>
                 </figure>
@@ -497,33 +590,31 @@ export default function FlagshipProductClient({
           {/* RIGHT (5 COLS): STICKY ARCHITECTURAL BUY BOX & SPECS */}
           <div className="lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
             {/* Serial Code, Tier & Live Inventory Meta */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-4 font-mono text-[10px] tracking-[0.18em] uppercase">
+            <div
+              style={{ borderColor: privePalette.border }}
+              className="flex flex-wrap items-center justify-between gap-2 border-b pb-4 font-mono text-[10px] tracking-[0.18em] uppercase"
+            >
               <div className="flex items-center gap-2.5">
-                <span className="font-semibold text-[#000000]">
-                  {product.serialCode}
-                </span>
-                <span aria-hidden="true" className="text-black/25">
+                <span className="font-semibold">{product.serialCode}</span>
+                <span aria-hidden="true" className="opacity-30">
                   ·
                 </span>
                 {product.tier === "one-of-one" ? (
-                  <span
-                    style={{ color: accentColor }}
-                    className="font-bold"
-                  >
+                  <span style={{ color: accentColor }} className="font-bold">
                     ONE OF ONE
                   </span>
                 ) : (
-                  <span className="text-[#666666]">
+                  <span style={{ color: privePalette.muted }}>
                     SMALL BATCH · {product.totalUnits} UNITS
                   </span>
                 )}
               </div>
 
               <span
-                className={cn(
-                  "font-semibold",
-                  isSoldOut ? "text-[#666666]" : "text-[#000000]"
-                )}
+                style={{
+                  color: isSoldOut ? privePalette.muted : privePalette.ink,
+                }}
+                className="font-semibold"
               >
                 {isSoldOut
                   ? "EDITION SOLD OUT"
@@ -532,16 +623,25 @@ export default function FlagshipProductClient({
             </div>
 
             {/* Monumental Title */}
-            <h1 className="mt-5 font-syne text-3xl leading-[1.02] font-extrabold tracking-[-0.02em] text-[#000000] uppercase sm:text-4xl">
+            <h1 className="mt-5 font-editorial text-3xl leading-[1.02] italic sm:text-5xl">
               {displayTitle}
             </h1>
 
             {/* Price & Tax Note */}
-            <div className="mt-4 flex flex-col gap-1 border-b border-black/10 pb-6">
-              <p className="font-mono text-xl font-semibold tracking-[0.04em] text-[#000000] tabular-nums sm:text-2xl">
+            <div
+              style={{ borderColor: privePalette.border }}
+              className="mt-4 flex flex-col gap-1 border-b pb-6"
+            >
+              <p
+                style={{ color: privePalette.accent }}
+                className="font-mono text-xl font-semibold tracking-[0.04em] tabular-nums sm:text-2xl"
+              >
                 {isVeiled ? "PRIVATE ALLOCATION" : formatInr(product.priceInr)}
               </p>
-              <p className="font-mono text-[10px] tracking-[0.14em] text-[#666666] uppercase">
+              <p
+                style={{ color: privePalette.muted }}
+                className="font-mono text-[10px] tracking-[0.14em] uppercase"
+              >
                 Incl. of all taxes · Complimentary Insured Pan-India Dispatch
               </p>
             </div>
@@ -549,9 +649,12 @@ export default function FlagshipProductClient({
             {/* Size Selector + Expandable Size & Fit Guide */}
             <div className="py-6">
               <div className="flex items-center justify-between gap-3">
-                <span className="font-mono text-[10px] font-semibold tracking-[0.18em] text-[#000000] uppercase">
+                <span className="font-mono text-[10px] font-semibold tracking-[0.18em] uppercase">
                   SIZE{" "}
-                  <span className="ml-1.5 font-normal text-[#666666]">
+                  <span
+                    style={{ color: privePalette.muted }}
+                    className="ml-1.5 font-normal"
+                  >
                     {selectedSize}
                   </span>
                 </span>
@@ -561,7 +664,8 @@ export default function FlagshipProductClient({
                   suppressHydrationWarning
                   onClick={() => setSizeGuideOpen((prev) => !prev)}
                   aria-expanded={sizeGuideOpen}
-                  className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#666666] uppercase underline underline-offset-4 transition-colors hover:text-[#000000]"
+                  style={{ color: privePalette.muted }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase underline underline-offset-4 transition-opacity hover:opacity-80"
                 >
                   <Ruler className="h-3 w-3" />
                   <span>SIZE &amp; FIT GUIDE</span>
@@ -582,12 +686,22 @@ export default function FlagshipProductClient({
                         setSelectedSize(size);
                         setBagNotice(null);
                       }}
-                      className={cn(
-                        "cursor-pointer border px-3 py-3 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-                        isSingleWide ? "col-span-4 text-left" : "text-center",
+                      style={
                         isSelected
-                          ? "border-[#000000] bg-[#000000] text-[#FFFFFF]"
-                          : "border-black/15 bg-[#FFFFFF] text-[#000000] hover:border-[#000000]"
+                          ? {
+                              backgroundColor: privePalette.accent,
+                              borderColor: privePalette.accent,
+                              color: privePalette.accentForeground,
+                            }
+                          : {
+                              backgroundColor: privePalette.surface,
+                              borderColor: privePalette.border,
+                              color: privePalette.ink,
+                            }
+                      }
+                      className={cn(
+                        "cursor-pointer border px-3 py-3 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40",
+                        isSingleWide ? "col-span-4 text-left" : "text-center"
                       )}
                     >
                       {size}
@@ -606,9 +720,15 @@ export default function FlagshipProductClient({
                     transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
                     className="overflow-hidden"
                   >
-                    <div className="mt-4 border border-black/10 bg-[#F4F4F5] p-4">
+                    <div
+                      style={{
+                        backgroundColor: privePalette.surface,
+                        borderColor: privePalette.border,
+                      }}
+                      className="mt-4 border p-4"
+                    >
                       <div className="flex items-center justify-between gap-2 pb-3">
-                        <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-[#000000] uppercase">
+                        <span className="font-mono text-[10px] font-semibold tracking-[0.16em] uppercase">
                           OVERSIZED BOXY STREETWEAR MEASUREMENTS (INCHES)
                         </span>
                       </div>
@@ -617,7 +737,13 @@ export default function FlagshipProductClient({
                         {isTrouserSizing ? (
                           <table className="w-full min-w-[300px] border-collapse text-left font-mono text-[10px] tabular-nums">
                             <thead>
-                              <tr className="border-b border-black/15 text-[#666666] uppercase">
+                              <tr
+                                style={{
+                                  borderColor: privePalette.border,
+                                  color: privePalette.muted,
+                                }}
+                                className="border-b uppercase"
+                              >
                                 <th className="py-1.5 pr-2 font-semibold">SIZE</th>
                                 <th className="py-1.5 px-2 font-semibold">WAIST</th>
                                 <th className="py-1.5 px-2 font-semibold">HIP</th>
@@ -625,9 +751,13 @@ export default function FlagshipProductClient({
                                 <th className="py-1.5 pl-2 font-semibold">INSEAM</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-black/10 text-[#000000]">
+                            <tbody>
                               {TROUSER_SIZE_CHART.map((row) => (
-                                <tr key={row.size}>
+                                <tr
+                                  key={row.size}
+                                  style={{ borderColor: privePalette.border }}
+                                  className="border-b last:border-b-0"
+                                >
                                   <td className="py-1.5 pr-2 font-bold">
                                     {row.size}
                                   </td>
@@ -642,7 +772,13 @@ export default function FlagshipProductClient({
                         ) : (
                           <table className="w-full min-w-[300px] border-collapse text-left font-mono text-[10px] tabular-nums">
                             <thead>
-                              <tr className="border-b border-black/15 text-[#666666] uppercase">
+                              <tr
+                                style={{
+                                  borderColor: privePalette.border,
+                                  color: privePalette.muted,
+                                }}
+                                className="border-b uppercase"
+                              >
                                 <th className="py-1.5 pr-2 font-semibold">SIZE</th>
                                 <th className="py-1.5 px-2 font-semibold">CHEST</th>
                                 <th className="py-1.5 px-2 font-semibold">LENGTH</th>
@@ -650,9 +786,13 @@ export default function FlagshipProductClient({
                                 <th className="py-1.5 pl-2 font-semibold">SLEEVE</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-black/10 text-[#000000]">
+                            <tbody>
                               {BOXY_SIZE_CHART.map((row) => (
-                                <tr key={row.size}>
+                                <tr
+                                  key={row.size}
+                                  style={{ borderColor: privePalette.border }}
+                                  className="border-b last:border-b-0"
+                                >
                                   <td className="py-1.5 pr-2 font-bold">
                                     {row.size}
                                   </td>
@@ -667,7 +807,10 @@ export default function FlagshipProductClient({
                         )}
                       </div>
 
-                      <p className="mt-3 text-[11px] leading-relaxed text-[#666666]">
+                      <p
+                        style={{ color: privePalette.muted }}
+                        className="mt-3 text-[11px] leading-relaxed"
+                      >
                         Cut on our signature Indian boxy streetwear block with a
                         dropped shoulder and structured drape. Take your true
                         size for the intended oversized proportion, or size down
@@ -684,7 +827,14 @@ export default function FlagshipProductClient({
             {/* ============================================================= */}
             <div className="pb-6">
               {bagNotice ? (
-                <div className="mb-3 flex items-center gap-2 border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                <div
+                  style={{
+                    borderColor: privePalette.accent,
+                    backgroundColor: privePalette.surface,
+                    color: privePalette.accent,
+                  }}
+                  className="mb-3 flex items-center gap-2 border px-3.5 py-2.5 text-xs"
+                >
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                   <span>{bagNotice}</span>
                 </div>
@@ -697,7 +847,11 @@ export default function FlagshipProductClient({
                     suppressHydrationWarning
                     disabled={isSoldOut}
                     onClick={handleAddToBag}
-                    className="flex w-full cursor-pointer items-center justify-center gap-2.5 bg-[#000000] px-6 py-4 font-mono text-[11px] font-bold tracking-[0.18em] text-[#FFFFFF] uppercase transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-45"
+                    style={{
+                      backgroundColor: privePalette.accent,
+                      color: privePalette.accentForeground,
+                    }}
+                    className="flex w-full cursor-pointer items-center justify-center gap-2.5 px-6 py-4 font-mono text-[11px] font-bold tracking-[0.18em] uppercase transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {isSoldOut ? (
                       <span>EDITION SOLD OUT</span>
@@ -711,8 +865,14 @@ export default function FlagshipProductClient({
                     )}
                   </button>
 
-                  <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-[0.14em] text-[#666666] uppercase">
-                    <span className="inline-flex items-center gap-1.5 text-[#000000]">
+                  <div
+                    style={{ color: privePalette.muted }}
+                    className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-[0.14em] uppercase"
+                  >
+                    <span
+                      style={{ color: privePalette.ink }}
+                      className="inline-flex items-center gap-1.5"
+                    >
                       <ShieldCheck
                         className="h-3.5 w-3.5"
                         style={{ color: accentColor }}
@@ -723,8 +883,14 @@ export default function FlagshipProductClient({
                   </div>
                 </div>
               ) : (
-                <div className="border border-black/15 bg-[#F4F4F5] p-5">
-                  <div className="flex items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.18em] text-[#000000] uppercase">
+                <div
+                  style={{
+                    backgroundColor: privePalette.surface,
+                    borderColor: privePalette.border,
+                  }}
+                  className="border p-5"
+                >
+                  <div className="flex items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase">
                     <span
                       aria-hidden="true"
                       style={{ backgroundColor: accentColor }}
@@ -735,7 +901,10 @@ export default function FlagshipProductClient({
 
                   {!safeUser ? (
                     <div className="mt-3 space-y-3.5">
-                      <p className="text-xs leading-relaxed text-[#666666]">
+                      <p
+                        style={{ color: privePalette.muted }}
+                        className="text-xs leading-relaxed"
+                      >
                         Access to limited-batch pieces is granted directly to
                         admitted collector accounts — no access code required.
                       </p>
@@ -744,7 +913,11 @@ export default function FlagshipProductClient({
                         type="button"
                         suppressHydrationWarning
                         onClick={() => setAuthModalOpen(true)}
-                        className="flex w-full cursor-pointer items-center justify-center gap-2 bg-[#000000] px-5 py-3.5 font-mono text-[11px] font-bold tracking-[0.16em] text-[#FFFFFF] uppercase transition-opacity hover:opacity-85"
+                        style={{
+                          backgroundColor: privePalette.accent,
+                          color: privePalette.accentForeground,
+                        }}
+                        className="flex w-full cursor-pointer items-center justify-center gap-2 px-5 py-3.5 font-mono text-[11px] font-bold tracking-[0.16em] uppercase transition-opacity hover:opacity-90"
                       >
                         <span>SIGN IN TO CHECK ACCOUNT ACCESS</span>
                         <ArrowRight className="h-3.5 w-3.5" />
@@ -753,7 +926,8 @@ export default function FlagshipProductClient({
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <Link
                           href="/#waitlist"
-                          className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#000000] uppercase underline underline-offset-4 transition-opacity hover:opacity-65"
+                          style={{ color: privePalette.accent }}
+                          className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase underline underline-offset-4 transition-opacity hover:opacity-75"
                         >
                           <span>JOIN THE WAITLIST</span>
                           <ArrowRight className="h-3 w-3" />
@@ -763,7 +937,8 @@ export default function FlagshipProductClient({
                           type="button"
                           suppressHydrationWarning
                           onClick={unlockVaultDemo}
-                          className="cursor-pointer font-mono text-[10px] tracking-[0.12em] text-[#666666] underline decoration-black/25 underline-offset-4 transition-colors hover:text-[#000000]"
+                          style={{ color: privePalette.muted }}
+                          className="cursor-pointer font-mono text-[10px] tracking-[0.12em] underline underline-offset-4 transition-opacity hover:opacity-90"
                         >
                           Preview Unlocked Mode
                         </button>
@@ -771,13 +946,22 @@ export default function FlagshipProductClient({
                     </div>
                   ) : (
                     <div className="mt-3 space-y-3.5">
-                      <div className="border border-black/10 bg-[#FFFFFF] px-3.5 py-3">
-                        <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#000000] uppercase">
+                      <div
+                        style={{
+                          backgroundColor: privePalette.bg,
+                          borderColor: privePalette.border,
+                        }}
+                        className="border px-3.5 py-3"
+                      >
+                        <p className="font-mono text-[10px] font-semibold tracking-[0.14em] uppercase">
                           {safeWaitlistPass
                             ? `WAITLIST QUEUE #${String(safeWaitlistPass.position).padStart(4, "0")}`
                             : `SIGNED IN · ${safeUser.email}`}
                         </p>
-                        <p className="mt-1 text-xs leading-relaxed text-[#666666]">
+                        <p
+                          style={{ color: privePalette.muted }}
+                          className="mt-1 text-xs leading-relaxed"
+                        >
                           {safeWaitlistPass
                             ? `Account in waitlist queue #${String(safeWaitlistPass.position).padStart(4, "0")} — unlocks automatically when granted access, no code required.`
                             : "Register on the drop waitlist below — your account unlocks automatically when granted access, no code required."}
@@ -787,7 +971,11 @@ export default function FlagshipProductClient({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <Link
                           href="/#waitlist"
-                          className="inline-flex items-center gap-2 bg-[#000000] px-4 py-2.5 font-mono text-[10px] font-bold tracking-[0.16em] text-[#FFFFFF] uppercase transition-opacity hover:opacity-85"
+                          style={{
+                            backgroundColor: privePalette.accent,
+                            color: privePalette.accentForeground,
+                          }}
+                          className="inline-flex items-center gap-2 px-4 py-2.5 font-mono text-[10px] font-bold tracking-[0.16em] uppercase transition-opacity hover:opacity-90"
                         >
                           <span>JOIN THE WAITLIST</span>
                           <ArrowRight className="h-3 w-3" />
@@ -797,7 +985,8 @@ export default function FlagshipProductClient({
                           type="button"
                           suppressHydrationWarning
                           onClick={unlockVaultDemo}
-                          className="cursor-pointer font-mono text-[10px] tracking-[0.12em] text-[#666666] underline decoration-black/25 underline-offset-4 transition-colors hover:text-[#000000]"
+                          style={{ color: privePalette.muted }}
+                          className="cursor-pointer font-mono text-[10px] tracking-[0.12em] underline underline-offset-4 transition-opacity hover:opacity-90"
                         >
                           Preview Unlocked Mode
                         </button>
@@ -811,15 +1000,15 @@ export default function FlagshipProductClient({
             {/* ============================================================= */}
             {/* EXPANDABLE ARCHITECTURAL SPECIFICATION ACCORDIONS             */}
             {/* ============================================================= */}
-            <div className="divide-y divide-black/10 border-y border-black/10">
+            <div style={{ borderColor: privePalette.border }} className="border-y">
               {/* Accordion 1: DETAILS & CRAFTSMANSHIP */}
-              <div>
+              <div style={{ borderColor: privePalette.border }} className="border-b">
                 <button
                   type="button"
                   suppressHydrationWarning
                   onClick={() => toggleSpec("details")}
                   aria-expanded={openSpec === "details"}
-                  className="flex w-full cursor-pointer items-center justify-between py-4 text-left font-mono text-[11px] font-semibold tracking-[0.18em] text-[#000000] uppercase transition-opacity hover:opacity-70"
+                  className="flex w-full cursor-pointer items-center justify-between py-4 text-left font-mono text-[11px] font-semibold tracking-[0.18em] uppercase transition-opacity hover:opacity-75"
                 >
                   <span>DETAILS &amp; CRAFTSMANSHIP</span>
                   {openSpec === "details" ? (
@@ -838,7 +1027,10 @@ export default function FlagshipProductClient({
                       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                       className="overflow-hidden"
                     >
-                      <div className="space-y-4 pb-5 text-[13px] leading-relaxed text-[#666666]">
+                      <div
+                        style={{ color: privePalette.muted }}
+                        className="space-y-4 pb-5 text-[13px] leading-relaxed"
+                      >
                         <p>
                           {isVeiled
                             ? "Full visual reveal and edition specifications unlock automatically once your account receives drop admission."
@@ -849,7 +1041,8 @@ export default function FlagshipProductClient({
                           {cleanCraftsmanship.map((point) => (
                             <li
                               key={point}
-                              className="flex items-start gap-2.5 text-[#000000]"
+                              style={{ color: privePalette.ink }}
+                              className="flex items-start gap-2.5"
                             >
                               <span
                                 aria-hidden="true"
@@ -867,13 +1060,13 @@ export default function FlagshipProductClient({
               </div>
 
               {/* Accordion 2: FABRIC & WEIGHT */}
-              <div>
+              <div style={{ borderColor: privePalette.border }} className="border-b">
                 <button
                   type="button"
                   suppressHydrationWarning
                   onClick={() => toggleSpec("fabric")}
                   aria-expanded={openSpec === "fabric"}
-                  className="flex w-full cursor-pointer items-center justify-between py-4 text-left font-mono text-[11px] font-semibold tracking-[0.18em] text-[#000000] uppercase transition-opacity hover:opacity-70"
+                  className="flex w-full cursor-pointer items-center justify-between py-4 text-left font-mono text-[11px] font-semibold tracking-[0.18em] uppercase transition-opacity hover:opacity-75"
                 >
                   <span>FABRIC &amp; WEIGHT</span>
                   {openSpec === "fabric" ? (
@@ -893,29 +1086,44 @@ export default function FlagshipProductClient({
                       className="overflow-hidden"
                     >
                       <dl className="space-y-3 pb-5 text-[13px]">
-                        <div className="flex items-baseline justify-between gap-4 border-b border-black/5 pb-2.5">
-                          <dt className="font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase">
+                        <div
+                          style={{ borderColor: privePalette.border }}
+                          className="flex items-baseline justify-between gap-4 border-b pb-2.5"
+                        >
+                          <dt
+                            style={{ color: privePalette.muted }}
+                            className="font-mono text-[10px] tracking-[0.16em] uppercase"
+                          >
                             COMPOSITION
                           </dt>
-                          <dd className="text-right font-medium text-[#000000]">
+                          <dd className="text-right font-medium">
                             {cleanFlagshipText(product.fabric)}
                           </dd>
                         </div>
 
-                        <div className="flex items-baseline justify-between gap-4 border-b border-black/5 pb-2.5">
-                          <dt className="font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase">
+                        <div
+                          style={{ borderColor: privePalette.border }}
+                          className="flex items-baseline justify-between gap-4 border-b pb-2.5"
+                        >
+                          <dt
+                            style={{ color: privePalette.muted }}
+                            className="font-mono text-[10px] tracking-[0.16em] uppercase"
+                          >
                             FABRIC WEIGHT
                           </dt>
-                          <dd className="font-mono text-xs font-semibold text-[#000000]">
+                          <dd className="font-mono text-xs font-semibold">
                             {product.gsmWeight}
                           </dd>
                         </div>
 
                         <div className="flex items-baseline justify-between gap-4">
-                          <dt className="font-mono text-[10px] tracking-[0.16em] text-[#666666] uppercase">
+                          <dt
+                            style={{ color: privePalette.muted }}
+                            className="font-mono text-[10px] tracking-[0.16em] uppercase"
+                          >
                             DESIGN CREDIT
                           </dt>
-                          <dd className="font-mono text-xs font-medium text-[#000000]">
+                          <dd className="font-mono text-xs font-medium">
                             {product.creatorCredit
                               ? cleanFlagshipText(product.creatorCredit)
                               : "KNITX ATELIER"}
@@ -934,7 +1142,7 @@ export default function FlagshipProductClient({
                   suppressHydrationWarning
                   onClick={() => toggleSpec("dispatch")}
                   aria-expanded={openSpec === "dispatch"}
-                  className="flex w-full cursor-pointer items-center justify-between py-4 text-left font-mono text-[11px] font-semibold tracking-[0.18em] text-[#000000] uppercase transition-opacity hover:opacity-70"
+                  className="flex w-full cursor-pointer items-center justify-between py-4 text-left font-mono text-[11px] font-semibold tracking-[0.18em] uppercase transition-opacity hover:opacity-75"
                 >
                   <span>SAMPLE-FIRST CUT TO ORDER</span>
                   {openSpec === "dispatch" ? (
@@ -953,8 +1161,11 @@ export default function FlagshipProductClient({
                       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                       className="overflow-hidden"
                     >
-                      <div className="space-y-3 pb-5 text-[13px] leading-relaxed text-[#666666]">
-                        <p className="text-[#000000]">
+                      <div
+                        style={{ color: privePalette.muted }}
+                        className="space-y-3 pb-5 text-[13px] leading-relaxed"
+                      >
+                        <p style={{ color: privePalette.ink }}>
                           Cut &amp; sewn to order in {product.productionDays}{" "}
                           business days · Zero deadstock · Permanent pattern
                           retirement.
@@ -979,21 +1190,33 @@ export default function FlagshipProductClient({
       {/* BELOW THE FOLD — MORE FROM THIS DROP                              */}
       {/* ================================================================= */}
       {relatedProducts.length > 0 ? (
-        <section className="border-t border-black/10 bg-[#FFFFFF] py-16 sm:py-24">
+        <section
+          style={{
+            backgroundColor: privePalette.bg,
+            borderColor: privePalette.border,
+          }}
+          className="border-t py-16 sm:py-24"
+        >
           <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
-            <div className="mb-8 flex items-end justify-between gap-4 border-b border-black/10 pb-5">
+            <div
+              style={{ borderColor: privePalette.border }}
+              className="mb-8 flex items-end justify-between gap-4 border-b pb-5"
+            >
               <div>
-                <p className="font-mono text-[10px] font-semibold tracking-[0.2em] text-[#666666] uppercase">
+                <p
+                  style={{ color: privePalette.accent }}
+                  className="font-mono text-[10px] font-semibold tracking-[0.2em] uppercase"
+                >
                   {editionLabel} · CURATED LOOKBOOK
                 </p>
-                <h2 className="mt-2 font-syne text-2xl font-extrabold tracking-[-0.02em] text-[#000000] uppercase sm:text-3xl">
-                  MORE FROM THIS DROP
+                <h2 className="mt-2 font-editorial text-3xl italic sm:text-4xl">
+                  More From This Drop
                 </h2>
               </div>
 
               <Link
                 href="/drops"
-                className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.18em] text-[#000000] uppercase transition-opacity hover:opacity-65"
+                className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase transition-opacity hover:opacity-75"
               >
                 <span>VIEW FULL DROP</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -1018,7 +1241,13 @@ export default function FlagshipProductClient({
                     href={`/product/${item.slug}`}
                     className="group flex flex-col"
                   >
-                    <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F4F4F5]">
+                    <div
+                      style={{
+                        backgroundColor: privePalette.surface,
+                        borderColor: privePalette.border,
+                      }}
+                      className="relative aspect-[3/4] w-full overflow-hidden border"
+                    >
                       <Image
                         src={itemImg}
                         alt={itemName}
@@ -1032,8 +1261,11 @@ export default function FlagshipProductClient({
 
                       {item.tier === "one-of-one" && !itemVeiled ? (
                         <span
-                          style={{ backgroundColor: accentColor }}
-                          className="absolute top-3 left-3 px-2 py-0.5 font-mono text-[9px] font-bold tracking-[0.16em] text-white uppercase"
+                          style={{
+                            backgroundColor: accentColor,
+                            color: privePalette.accentForeground,
+                          }}
+                          className="absolute top-3 left-3 px-2 py-0.5 font-mono text-[9px] font-bold tracking-[0.16em] uppercase"
                         >
                           1 OF 1
                         </span>
@@ -1046,11 +1278,14 @@ export default function FlagshipProductClient({
                     </div>
 
                     <div className="mt-3 space-y-1">
-                      <h3 className="truncate font-sans text-xs font-semibold tracking-[0.04em] text-[#000000] uppercase transition-opacity group-hover:opacity-65">
+                      <h3 className="truncate font-sans text-xs font-semibold tracking-[0.04em] uppercase transition-opacity group-hover:opacity-75">
                         {itemName}
                       </h3>
-                      <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#666666] tabular-nums">
-                        <span className="text-[#000000]">
+                      <div
+                        style={{ color: privePalette.muted }}
+                        className="flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums"
+                      >
+                        <span style={{ color: privePalette.ink }}>
                           {itemVeiled ? "PRIVATE" : formatInr(item.priceInr)}
                         </span>
                         {item.tier === "one-of-one" ? (
@@ -1076,13 +1311,26 @@ export default function FlagshipProductClient({
       {/* ================================================================= */}
       {/* MOBILE STICKY BOTTOM BUY BAR                                      */}
       {/* ================================================================= */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-white/95 px-4 py-3 backdrop-blur-md lg:hidden">
+      <div
+        style={{
+          backgroundColor: `color-mix(in srgb, ${privePalette.bg} 95%, transparent)`,
+          borderColor: privePalette.border,
+          color: privePalette.ink,
+        }}
+        className="fixed inset-x-0 bottom-0 z-30 border-t px-4 py-3 backdrop-blur-md lg:hidden"
+      >
         <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-mono text-sm font-bold text-[#000000] tabular-nums">
+            <p
+              style={{ color: privePalette.accent }}
+              className="font-mono text-sm font-bold tabular-nums"
+            >
               {isVeiled ? "PRIVATE" : formatInr(product.priceInr)}
             </p>
-            <p className="truncate font-mono text-[10px] tracking-[0.12em] text-[#666666] uppercase">
+            <p
+              style={{ color: privePalette.muted }}
+              className="truncate font-mono text-[10px] tracking-[0.12em] uppercase"
+            >
               SIZE {selectedSize} · {product.gsmWeight}
             </p>
           </div>
@@ -1093,7 +1341,11 @@ export default function FlagshipProductClient({
               suppressHydrationWarning
               disabled={isSoldOut}
               onClick={handleAddToBag}
-              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 bg-[#000000] px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.16em] text-[#FFFFFF] uppercase transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-45"
+              style={{
+                backgroundColor: privePalette.accent,
+                color: privePalette.accentForeground,
+              }}
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.16em] uppercase transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
             >
               {isSoldOut ? (
                 <span>SOLD OUT</span>
@@ -1111,7 +1363,11 @@ export default function FlagshipProductClient({
               type="button"
               suppressHydrationWarning
               onClick={() => setAuthModalOpen(true)}
-              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 bg-[#000000] px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.16em] text-[#FFFFFF] uppercase transition-opacity hover:opacity-85"
+              style={{
+                backgroundColor: privePalette.accent,
+                color: privePalette.accentForeground,
+              }}
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.16em] uppercase transition-opacity hover:opacity-90"
             >
               <span>CHECK ACCESS</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -1119,7 +1375,11 @@ export default function FlagshipProductClient({
           ) : (
             <Link
               href="/#waitlist"
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 bg-[#000000] px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.16em] text-[#FFFFFF] uppercase transition-opacity hover:opacity-85"
+              style={{
+                backgroundColor: privePalette.accent,
+                color: privePalette.accentForeground,
+              }}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.16em] uppercase transition-opacity hover:opacity-90"
             >
               <span>WAITLIST</span>
               <ArrowRight className="h-3.5 w-3.5" />
