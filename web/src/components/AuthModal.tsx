@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, Loader2, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -9,6 +10,10 @@ import { cn } from "@/lib/utils";
 type AuthMode = "signin" | "signup";
 
 export default function AuthModal() {
+  const pathname = usePathname();
+  const isPriveRoute = /^\/(prive|drops|archive|vote|submit|product)(\/|$)/.test(
+    pathname || ""
+  );
   const {
     authModalOpen,
     setAuthModalOpen,
@@ -90,7 +95,7 @@ export default function AuthModal() {
   const handleDemoPass = () => {
     setError(null);
     signInDemo(
-      name.trim() || "Aarav Mehta",
+      name.trim() || "KNITX Member",
       email.trim() || "collector@knitx.in"
     );
   };
@@ -114,22 +119,39 @@ export default function AuthModal() {
             className="absolute inset-0 bg-[#111110]/45 backdrop-blur-[3px]"
           />
 
-          {/* Flagship Limestone & Ivory Modal */}
+          {/* Theme-Adaptive Flagship Modal (Obsidian/Gold on Privé vs Warm Alabaster on House/Core) */}
           <motion.div
+            id="kx-auth-modal"
+            data-theme-mode={isPriveRoute ? "prive" : "alabaster"}
             initial={{ opacity: 0, y: 14, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-[#DDD7CB] bg-[#FFFFFF] p-6 text-[#111110] shadow-[0_32px_90px_-30px_rgba(17,17,16,0.32)] sm:p-9"
+            className={cn(
+              "relative z-10 max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl border p-6 shadow-[0_32px_90px_-30px_rgba(17,17,16,0.45)] sm:p-9",
+              isPriveRoute
+                ? "border-[#C9A96E]/35 bg-[#0A0A0D] text-[#F5F0E8]"
+                : "border-[#DDD7CB] bg-[#FAF9F7] text-[#111110]"
+            )}
           >
             {/* Header */}
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="font-mono text-[10px] tracking-[0.22em] text-[#9A7B4F] uppercase">
-                  KNITX · Collector Ledger
+                <p
+                  className={cn(
+                    "font-mono text-[10px] tracking-[0.22em] uppercase",
+                    isPriveRoute ? "text-[#C9A96E]" : "text-[#9A7B4F]"
+                  )}
+                >
+                  {isPriveRoute ? "KNITX PRIVÉ · MEMBER KEY" : "KNITX · COLLECTOR LEDGER"}
                 </p>
-                <h2 className="mt-2 font-poster text-4xl leading-none tracking-[0.02em] text-[#111110] uppercase">
-                  {mode === "signin" ? "WELCOME BACK." : "JOIN KNITX."}
+                <h2
+                  className={cn(
+                    "mt-2 font-editorial text-4xl italic leading-none tracking-[-0.01em]",
+                    isPriveRoute ? "text-[#F5F0E8]" : "text-[#111110]"
+                  )}
+                >
+                  {mode === "signin" ? "Welcome back." : "Join KNITX."}
                 </h2>
               </div>
               <button
@@ -137,13 +159,23 @@ export default function AuthModal() {
                 suppressHydrationWarning
                 onClick={() => setAuthModalOpen(false)}
                 aria-label="Close sign in dialog"
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DDD7CB] text-[#6A655D] transition-colors hover:border-[#111110] hover:text-[#111110]"
+                className={cn(
+                  "flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-colors",
+                  isPriveRoute
+                    ? "border-white/15 text-[#C9A96E] hover:border-[#C9A96E]"
+                    : "border-[#DDD7CB] text-[#6A655D] hover:border-[#111110] hover:text-[#111110]"
+                )}
               >
                 <X className="h-4 w-4 stroke-[1.75]" />
               </button>
             </div>
 
-            <p className="mt-3 font-sans text-xs leading-relaxed text-[#6A655D]">
+            <p
+              className={cn(
+                "mt-3 font-sans text-xs leading-relaxed",
+                isPriveRoute ? "text-[#9D9589]" : "text-[#6A655D]"
+              )}
+            >
               Sign in to sync your waitlist position, vote on upcoming releases,
               and submit original garment concepts.
             </p>
@@ -154,11 +186,16 @@ export default function AuthModal() {
               suppressHydrationWarning
               disabled={submitting}
               onClick={handleGoogle}
-              className="mt-6 flex w-full cursor-pointer items-center justify-center gap-3 rounded-full border border-[#DDD7CB] bg-[#F7F5F0] px-4 py-3 text-xs font-medium tracking-[0.06em] text-[#111110] transition-colors hover:border-[#111110] hover:bg-[#FFFFFF] disabled:opacity-50"
+              className={cn(
+                "mt-6 flex w-full cursor-pointer items-center justify-center gap-3 rounded-full border px-4 py-3 text-xs font-medium tracking-[0.06em] transition-colors disabled:opacity-50",
+                isPriveRoute
+                  ? "border-white/15 bg-white/[0.05] text-[#F5F0E8] hover:border-[#C9A96E]"
+                  : "border-[#DDD7CB] bg-[#FFFFFF] text-[#111110] hover:border-[#111110]"
+              )}
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4">
                 <path
-                  fill="#111110"
+                  fill="currentColor"
                   d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.48-1.7 4.35-5.27 4.35-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.78 4.1 14.69 3.2 12.17 3.2 7.03 3.2 2.87 7.36 2.87 12.5s4.16 9.3 9.3 9.3c5.37 0 8.93-3.77 8.93-9.08 0-.61-.07-1.08-.15-1.62z"
                 />
               </svg>
@@ -167,15 +204,35 @@ export default function AuthModal() {
 
             {/* Divider */}
             <div className="my-6 flex items-center gap-3">
-              <div className="h-px flex-1 bg-[#DDD7CB]" />
-              <span className="font-mono text-[10px] tracking-[0.18em] text-[#6A655D] uppercase">
+              <div
+                className={cn(
+                  "h-px flex-1",
+                  isPriveRoute ? "bg-white/12" : "bg-[#DDD7CB]"
+                )}
+              />
+              <span
+                className={cn(
+                  "font-mono text-[10px] tracking-[0.18em] uppercase",
+                  isPriveRoute ? "text-[#9D9589]" : "text-[#6A655D]"
+                )}
+              >
                 or email
               </span>
-              <div className="h-px flex-1 bg-[#DDD7CB]" />
+              <div
+                className={cn(
+                  "h-px flex-1",
+                  isPriveRoute ? "bg-white/12" : "bg-[#DDD7CB]"
+                )}
+              />
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-6 border-b border-[#DDD7CB]">
+            <div
+              className={cn(
+                "flex gap-6 border-b",
+                isPriveRoute ? "border-white/12" : "border-[#DDD7CB]"
+              )}
+            >
               {(
                 [
                   { id: "signin", label: "Sign In" },
@@ -195,8 +252,12 @@ export default function AuthModal() {
                     className={cn(
                       "relative cursor-pointer pb-3 font-sans text-xs font-medium tracking-[0.08em] uppercase transition-colors",
                       active
-                        ? "text-[#111110]"
-                        : "text-[#6A655D] hover:text-[#111110]"
+                        ? isPriveRoute
+                          ? "text-[#F5F0E8]"
+                          : "text-[#111110]"
+                        : isPriveRoute
+                          ? "text-[#9D9589] hover:text-[#F5F0E8]"
+                          : "text-[#6A655D] hover:text-[#111110]"
                     )}
                   >
                     {tab.label}
@@ -204,7 +265,10 @@ export default function AuthModal() {
                       <motion.span
                         layoutId="knitx-auth-tab-underline"
                         transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                        className="absolute right-0 -bottom-px left-0 h-[1.5px] bg-[#8E1C1C]"
+                        className={cn(
+                          "absolute right-0 -bottom-px left-0 h-[1.5px]",
+                          isPriveRoute ? "bg-[#C9A96E]" : "bg-[#111110]"
+                        )}
                       />
                     )}
                   </button>
@@ -216,7 +280,12 @@ export default function AuthModal() {
             <form onSubmit={handleEmailSubmit} className="mt-5 space-y-4">
               {mode === "signup" && (
                 <div>
-                  <label className="block font-mono text-[10px] tracking-[0.18em] text-[#6A655D] uppercase">
+                  <label
+                    className={cn(
+                      "block font-mono text-[10px] tracking-[0.18em] uppercase",
+                      isPriveRoute ? "text-[#9D9589]" : "text-[#6A655D]"
+                    )}
+                  >
                     Full Name
                   </label>
                   <input
@@ -224,15 +293,25 @@ export default function AuthModal() {
                     suppressHydrationWarning
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Aarav Mehta"
+                    placeholder="Your Full Name"
                     required
-                    className="mt-1.5 w-full rounded-xl border border-[#DDD7CB] bg-[#F7F5F0] px-4 py-3 text-base text-[#111110] placeholder:text-[#6A655D]/60 focus:border-[#111110] focus:bg-[#FFFFFF] focus:outline-none sm:py-2.5 sm:text-sm"
+                    className={cn(
+                      "mt-1.5 w-full rounded-xl border px-4 py-3 text-base focus:outline-none sm:py-2.5 sm:text-sm",
+                      isPriveRoute
+                        ? "border-white/15 bg-white/[0.04] text-[#F5F0E8] placeholder:text-[#7E776C] focus:border-[#C9A96E]"
+                        : "border-[#DDD7CB] bg-[#FFFFFF] text-[#111110] placeholder:text-[#6A655D]/60 focus:border-[#111110]"
+                    )}
                   />
                 </div>
               )}
 
               <div>
-                <label className="block font-mono text-[10px] tracking-[0.18em] text-[#6A655D] uppercase">
+                <label
+                  className={cn(
+                    "block font-mono text-[10px] tracking-[0.18em] uppercase",
+                    isPriveRoute ? "text-[#9D9589]" : "text-[#6A655D]"
+                  )}
+                >
                   Email Address
                 </label>
                 <input
@@ -242,12 +321,22 @@ export default function AuthModal() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@domain.com"
                   required
-                  className="mt-1.5 w-full rounded-xl border border-[#DDD7CB] bg-[#F7F5F0] px-4 py-3 text-base text-[#111110] placeholder:text-[#6A655D]/60 focus:border-[#111110] focus:bg-[#FFFFFF] focus:outline-none sm:py-2.5 sm:text-sm"
+                  className={cn(
+                    "mt-1.5 w-full rounded-xl border px-4 py-3 text-base focus:outline-none sm:py-2.5 sm:text-sm",
+                    isPriveRoute
+                      ? "border-white/15 bg-white/[0.04] text-[#F5F0E8] placeholder:text-[#7E776C] focus:border-[#C9A96E]"
+                      : "border-[#DDD7CB] bg-[#FFFFFF] text-[#111110] placeholder:text-[#6A655D]/60 focus:border-[#111110]"
+                  )}
                 />
               </div>
 
               <div>
-                <label className="block font-mono text-[10px] tracking-[0.18em] text-[#6A655D] uppercase">
+                <label
+                  className={cn(
+                    "block font-mono text-[10px] tracking-[0.18em] uppercase",
+                    isPriveRoute ? "text-[#9D9589]" : "text-[#6A655D]"
+                  )}
+                >
                   Password
                 </label>
                 <input
@@ -257,12 +346,17 @@ export default function AuthModal() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="mt-1.5 w-full rounded-xl border border-[#DDD7CB] bg-[#F7F5F0] px-4 py-3 text-base text-[#111110] placeholder:text-[#6A655D]/60 focus:border-[#111110] focus:bg-[#FFFFFF] focus:outline-none sm:py-2.5 sm:text-sm"
+                  className={cn(
+                    "mt-1.5 w-full rounded-xl border px-4 py-3 text-base focus:outline-none sm:py-2.5 sm:text-sm",
+                    isPriveRoute
+                      ? "border-white/15 bg-white/[0.04] text-[#F5F0E8] placeholder:text-[#7E776C] focus:border-[#C9A96E]"
+                      : "border-[#DDD7CB] bg-[#FFFFFF] text-[#111110] placeholder:text-[#6A655D]/60 focus:border-[#111110]"
+                  )}
                 />
               </div>
 
               {error && (
-                <div className="flex items-start gap-2 rounded-xl border border-[#8E1C1C]/30 bg-[#8E1C1C]/5 p-3 text-xs text-[#8E1C1C]">
+                <div className="flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-xs text-red-400">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span>{error}</span>
                 </div>
@@ -272,7 +366,12 @@ export default function AuthModal() {
                 type="submit"
                 suppressHydrationWarning
                 disabled={submitting}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#111110] py-3.5 font-sans text-xs font-medium tracking-[0.16em] text-[#F7F5F0] uppercase transition-colors hover:bg-[#8E1C1C] disabled:opacity-50"
+                className={cn(
+                  "flex w-full cursor-pointer items-center justify-center gap-2 rounded-full py-3.5 font-mono text-xs font-bold tracking-[0.16em] uppercase transition-opacity hover:opacity-90 disabled:opacity-50",
+                  isPriveRoute
+                    ? "bg-[#C9A96E] text-[#070709]"
+                    : "bg-[#111110] text-[#FAF9F7]"
+                )}
               >
                 {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <span>
@@ -282,17 +381,30 @@ export default function AuthModal() {
             </form>
 
             {/* Discreet Local Preview Pass */}
-            <div className="mt-6 border-t border-[#DDD7CB] pt-5 text-center">
+            <div
+              className={cn(
+                "mt-6 border-t pt-5 text-center",
+                isPriveRoute ? "border-white/12" : "border-[#DDD7CB]"
+              )}
+            >
               <button
                 type="button"
                 suppressHydrationWarning
                 onClick={handleDemoPass}
-                className="cursor-pointer font-mono text-[11px] tracking-[0.12em] text-[#8E1C1C] underline decoration-[#8E1C1C]/40 underline-offset-4 transition-colors hover:text-[#111110] hover:decoration-[#111110]"
+                className={cn(
+                  "cursor-pointer font-mono text-[11px] tracking-[0.12em] underline underline-offset-4 transition-opacity hover:opacity-75",
+                  isPriveRoute ? "text-[#C9A96E]" : "text-[#111110]"
+                )}
               >
                 Continue with Demo Pass
               </button>
               {!isConfigured && (
-                <p className="mt-1.5 font-mono text-[10px] text-[#6A655D]">
+                <p
+                  className={cn(
+                    "mt-1.5 font-mono text-[10px]",
+                    isPriveRoute ? "text-[#9D9589]" : "text-[#6A655D]"
+                  )}
+                >
                   Instant collector session for previewing all flows.
                 </p>
               )}

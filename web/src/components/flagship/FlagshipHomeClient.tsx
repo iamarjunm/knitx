@@ -1,22 +1,41 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from "framer-motion";
 import { ArrowRight, ArrowUpRight, Check, Play } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useVault } from "@/context/VaultContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
+import { EmbeddedTrailerModal } from "@/components/ComingSoonGateView";
 import DropProductCard from "@/components/flagship/DropProductCard";
 import FlagshipIntroCurtain from "@/components/flagship/FlagshipIntroCurtain";
+import {
+  KineticMaskReveal,
+  KineticTiltCard,
+  LivingFoundingPass3D,
+  MagneticButton,
+  ScrollParallaxPlate,
+} from "@/components/flagship/KineticMotionPrimitives";
 import OfferGameWidget from "@/components/OfferGameWidget";
 import DualKineticWallSection from "@/components/flagship/home-sections/DualKineticWallSection";
 import KineticRunwayDeckSection from "@/components/flagship/home-sections/KineticRunwayDeckSection";
 import AtelierDissectionSection from "@/components/flagship/home-sections/AtelierDissectionSection";
 import CraftSplitComparatorSection from "@/components/flagship/home-sections/CraftSplitComparatorSection";
 import CollectorPassStudioSection from "@/components/flagship/home-sections/CollectorPassStudioSection";
+import HorizontalLookbookReelSection from "@/components/flagship/home-sections/HorizontalLookbookReelSection";
+import InteractiveGsmLabSection from "@/components/flagship/home-sections/InteractiveGsmLabSection";
+import PriveSpotlightCinemaSection from "@/components/flagship/home-sections/PriveSpotlightCinemaSection";
 import {
   CORE_COLLECTION_GARMENTS,
   DEFAULT_HOME_SECTIONS,
+  coreGarmentToProduct,
   isFutureLaunchDate,
   resolveEffectiveGate,
   type CoreColor,
@@ -58,6 +77,590 @@ function computeCountdown(targetIso: string): CountdownParts | null {
   };
 }
 
+function PinnedMonumentalHero({
+  section,
+  brandName,
+  heroEyebrow,
+  heroTitle,
+  heroSubtitle,
+  accentColor,
+  coreEnabled,
+  priveEnabled,
+  dropsIsLive,
+  mounted,
+  countdown,
+  gsmRangeLabel,
+  onOpenFilm,
+}: {
+  section: HomeSectionItem;
+  brandName: string;
+  heroEyebrow: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  accentColor: string;
+  coreEnabled: boolean;
+  priveEnabled: boolean;
+  dropsIsLive: boolean;
+  mounted: boolean;
+  countdown: CountdownParts | null;
+  gsmRangeLabel: string;
+  onOpenFilm: () => void;
+}) {
+  const prefersReduced = useReducedMotion();
+  const heroRef = useRef<HTMLElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+
+  const bgScale = useTransform(scrollYProgress, [0, 1], [1.0, 1.12]);
+  const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "8%"]);
+  const scrimOpacity = useTransform(scrollYProgress, [0, 1], [0.42, 0.78]);
+  const splitLeftX = useTransform(scrollYProgress, [0, 1], ["0%", "-6%"]);
+  const splitRightX = useTransform(scrollYProgress, [0, 1], ["0%", "6%"]);
+  const wordmarkOpacity = useTransform(scrollYProgress, [0, 0.7], [0.18, 0.02]);
+
+  const rawTitle = (section.customTitle?.trim() || heroTitle).trim();
+  const titleWords = rawTitle.split(/\s+/);
+  const splitIdx = titleWords.length > 2 ? Math.ceil(titleWords.length / 2) : 1;
+  const leadPhrase = titleWords.slice(0, splitIdx).join(" ");
+  const italicPhrase = titleWords.slice(splitIdx).join(" ");
+
+  const wm = (brandName || "KNITX").toUpperCase();
+  const wmMid = Math.ceil(wm.length / 2);
+  const wmLeft = wm.slice(0, wmMid);
+  const wmRight = wm.slice(wmMid);
+
+  return (
+    <section
+      id="kx-act-hero"
+      data-kx-chapter="01"
+      data-kx-chapter-label="Monumental Hero"
+      ref={heroRef}
+      className="relative h-[132svh] w-full bg-[#0A0A0B] text-white"
+    >
+      <div className="sticky top-0 h-[100svh] min-h-[680px] w-full overflow-hidden">
+        {/* Scroll-Driven Sunlit Architectural Backdrop */}
+        <motion.div
+          style={prefersReduced ? undefined : { scale: bgScale, y: bgY }}
+          className="absolute inset-0 will-change-transform"
+        >
+          <img
+            src={FLAGSHIP_MEDIA.heroCampaign}
+            alt={rawTitle}
+            className="h-full w-full object-cover object-[68%_20%] sm:object-center"
+          />
+        </motion.div>
+
+        {/* Adaptive Editorial Scrim */}
+        <motion.div
+          aria-hidden="true"
+          style={prefersReduced ? { opacity: 0.5 } : { opacity: scrimOpacity }}
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070709] via-[#0A0A0B]/35 to-[#070709]/45"
+        />
+
+        {/* Monumental Scroll-Parting Split Wordmark */}
+        <motion.div
+          aria-hidden="true"
+          style={prefersReduced ? { opacity: 0.1 } : { opacity: wordmarkOpacity }}
+          className="pointer-events-none absolute inset-x-0 top-[24%] z-[5] hidden select-none items-center justify-center gap-6 overflow-hidden sm:flex"
+        >
+          <motion.span
+            style={prefersReduced ? undefined : { x: splitLeftX }}
+            className="font-syne text-[14vw] font-extrabold leading-none tracking-[-0.05em] text-white will-change-transform"
+          >
+            {wmLeft}
+          </motion.span>
+          <motion.span
+            style={prefersReduced ? undefined : { x: splitRightX }}
+            className="font-syne text-[14vw] font-extrabold leading-none tracking-[-0.05em] text-white will-change-transform"
+          >
+            {wmRight}
+          </motion.span>
+        </motion.div>
+
+        {/* Foreground Architectural Composition */}
+        <div className="relative z-10 mx-auto flex h-full max-w-[1600px] flex-col justify-end px-4 pt-24 pb-10 sm:px-8 sm:pb-14">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-3xl">
+              <KineticMaskReveal delay={0.05}>
+                <div className="inline-flex items-center gap-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-white/90">
+                  <span
+                    aria-hidden="true"
+                    style={{ backgroundColor: accentColor }}
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  />
+                  <span>{heroEyebrow}</span>
+                  <span className="hidden text-white/40 sm:inline">·</span>
+                  <span className="hidden text-white/75 sm:inline">
+                    {gsmRangeLabel}
+                  </span>
+                </div>
+              </KineticMaskReveal>
+
+              <KineticMaskReveal delay={0.14}>
+                <h1 className="mt-3.5 text-4xl leading-[0.94] tracking-[-0.03em] text-white sm:text-6xl lg:text-[74px]">
+                  <span className="font-syne font-extrabold uppercase">
+                    {leadPhrase}
+                  </span>
+                  {italicPhrase ? (
+                    <>
+                      {" "}
+                      <span className="font-editorial font-normal italic tracking-[-0.01em] text-[#F5EFE4]">
+                        {italicPhrase}
+                      </span>
+                    </>
+                  ) : null}
+                </h1>
+              </KineticMaskReveal>
+
+              <KineticMaskReveal delay={0.22}>
+                <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/85 sm:text-[15px]">
+                  {section.customSubtitle?.trim() || heroSubtitle}
+                </p>
+              </KineticMaskReveal>
+
+              {/* Magnetic 3-CTA Row (Core, Privé, Inline Watch Film Modal) */}
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                {coreEnabled ? (
+                  <MagneticButton
+                    href="/core"
+                    variant="light"
+                    cursorLabel="CORE"
+                  >
+                    <span>Explore Core</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </MagneticButton>
+                ) : null}
+                {priveEnabled ? (
+                  <MagneticButton
+                    href={section.customCtaHref?.trim() || "/prive"}
+                    variant="outline-light"
+                    cursorLabel="PRIVÉ"
+                  >
+                    <span>
+                      {section.customCtaLabel?.trim() ||
+                        (dropsIsLive ? "Enter KNITX Privé" : "KNITX Privé")}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </MagneticButton>
+                ) : null}
+                <MagneticButton
+                  id="kx-hero-watch-film-btn"
+                  type="button"
+                  onClick={onOpenFilm}
+                  variant="ghost"
+                  cursorLabel="PLAY FILM"
+                  className="border border-white/25 bg-black/25 text-white backdrop-blur-md hover:border-white/70"
+                >
+                  <Play className="h-3 w-3 fill-current" />
+                  <span>Watch Film</span>
+                </MagneticButton>
+              </div>
+
+              {/* Animated Scroll Hairline Cue */}
+              <div className="mt-8 hidden items-center gap-3 font-mono text-[9px] uppercase tracking-[0.24em] text-white/65 sm:inline-flex">
+                <span className="relative block h-px w-10 overflow-hidden bg-white/25">
+                  <motion.span
+                    aria-hidden="true"
+                    animate={
+                      prefersReduced
+                        ? undefined
+                        : { x: ["-100%", "100%"] }
+                    }
+                    transition={{
+                      repeat: Infinity,
+                      duration: 2.2,
+                      ease: "easeInOut",
+                    }}
+                    className="absolute inset-0 bg-white"
+                  />
+                </span>
+                <span>SCROLL TO EXPLORE</span>
+              </div>
+            </div>
+
+            {/* Borderless Conditional NEXT DROP WINDOW */}
+            {mounted && countdown !== null ? (
+              <div className="self-start text-left lg:self-end lg:text-right">
+                <div className="font-mono text-[9px] font-semibold uppercase tracking-[0.22em] text-white/75 drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]">
+                  NEXT DROP WINDOW
+                </div>
+                <div className="mt-1.5 font-mono text-2xl font-bold tracking-[0.12em] tabular-nums text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)] sm:text-3xl">
+                  {`${countdown.days} : ${countdown.hours} : ${countdown.minutes} : ${countdown.seconds}`}
+                </div>
+                <div className="mt-1 font-mono text-[8px] uppercase tracking-[0.22em] text-white/65 drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]">
+                  DD · HH · MM · SS
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function VelocityDualTrackRibbon({
+  gsmRangeLabel,
+}: {
+  gsmRangeLabel: string;
+}) {
+  const prefersReduced = useReducedMotion();
+  const ribbonRef = useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: ribbonRef,
+    offset: ["start end", "end start"],
+  });
+
+  const topX = useTransform(scrollYProgress, [0, 1], ["-5%", "5%"]);
+  const bottomX = useTransform(scrollYProgress, [0, 1], ["5%", "-5%"]);
+
+  const itemsA = [
+    "KNITX CORE",
+    gsmRangeLabel.toUpperCase(),
+    "ZERO DEADSTOCK",
+    "KNITX PRIVÉ",
+    "CRAFTED IN INDIA",
+  ];
+  const itemsB = [
+    "CUT ONLY WHEN CLAIMED",
+    "SMALL-BATCH ARCHIVE",
+    gsmRangeLabel.toUpperCase(),
+    "CURATED COLORWAYS",
+    "NUMBERED EDITIONS",
+  ];
+
+  return (
+    <div
+      ref={ribbonRef}
+      aria-label="House specifications ribbon"
+      className="overflow-hidden border-y border-white/10 bg-[#0A0A0B] py-4 text-[#F5F0E8]"
+    >
+      <motion.div
+        style={prefersReduced ? undefined : { x: topX }}
+        className="flex w-max items-center gap-8 whitespace-nowrap will-change-transform"
+      >
+        {[...itemsA, ...itemsA, ...itemsA].map((item, idx) => (
+          <span
+            key={`top-${idx}`}
+            className="inline-flex items-center gap-8 font-syne text-xs font-extrabold uppercase tracking-[0.22em] text-white/85 sm:text-sm"
+          >
+            <span>{item}</span>
+            <span className="h-1 w-1 rounded-full bg-[#C9A96E]" />
+          </span>
+        ))}
+      </motion.div>
+
+      <motion.div
+        style={prefersReduced ? undefined : { x: bottomX }}
+        className="mt-2.5 flex w-max items-center gap-8 whitespace-nowrap will-change-transform"
+      >
+        {[...itemsB, ...itemsB, ...itemsB].map((item, idx) => (
+          <span
+            key={`bot-${idx}`}
+            className="inline-flex items-center gap-8 font-editorial text-sm italic tracking-[0.06em] text-[#C9A96E]/85 sm:text-base"
+          >
+            <span>{item}</span>
+            <span className="text-[10px] not-italic text-white/30">✦</span>
+          </span>
+        ))}
+      </motion.div>
+    </div>
+  );
+}
+
+function ExpandingTwoHousesCurtain({
+  section,
+  coreName,
+  coreTagline,
+  priveName,
+  priveTagline,
+  priveEnabled,
+  priveOpen,
+  gsmRangeLabel,
+}: {
+  section: HomeSectionItem;
+  coreName: string;
+  coreTagline: string;
+  priveName: string;
+  priveTagline: string;
+  priveEnabled: boolean;
+  priveOpen: boolean;
+  gsmRangeLabel: string;
+}) {
+  const [hoveredHouse, setHoveredHouse] = useState<"core" | "prive" | null>(
+    null
+  );
+  const [priveCursor, setPriveCursor] = useState({ x: 50, y: 50, active: false });
+
+  return (
+    <section
+      id="kx-act-houses"
+      data-kx-chapter="02"
+      data-kx-chapter-label="Two Houses"
+      className="overflow-x-clip border-t border-black/10 bg-[#0A0A0B]"
+    >
+      <div className="flex min-h-[84svh] flex-col lg:flex-row">
+        {/* 01 · KNITX CORE (Sunlit Permanent Wardrobe) */}
+        <div
+          data-cursor="EXPLORE"
+          onMouseEnter={() => setHoveredHouse("core")}
+          onMouseLeave={() => setHoveredHouse(null)}
+          className={cn(
+            "group relative flex min-h-[540px] flex-1 flex-col justify-end overflow-hidden bg-[#F4F3F0] transition-[flex,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:min-h-[84svh] lg:flex-1 lg:hover:flex-[1.3]",
+            hoveredHouse === "prive" ? "lg:opacity-80" : "opacity-100"
+          )}
+        >
+          <ScrollParallaxPlate
+            className="absolute inset-0 h-full w-full"
+            offsetY={["-6%", "6%"]}
+            scaleRange={[1.12, 1.02]}
+          >
+            <img
+              src={FLAGSHIP_MEDIA.coreCampaignDuo}
+              alt="KNITX Core heavyweight studio silhouettes"
+              className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
+            />
+          </ScrollParallaxPlate>
+
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/82 via-black/25 to-black/10"
+          />
+
+          {/* Subtle Drifting Watermark */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-6 top-8 select-none font-syne text-6xl font-extrabold uppercase tracking-[-0.04em] text-white/12 transition-transform duration-700 group-hover:translate-x-2 sm:left-12 sm:top-12 sm:text-8xl"
+          >
+            CORE
+          </span>
+
+          <div className="relative z-10 flex flex-col items-start p-7 text-white sm:p-12 lg:p-14">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-white/80">
+              01 · PERMANENT ESSENTIALS · {gsmRangeLabel}
+            </span>
+            <KineticMaskReveal>
+              <h2 className="mt-2.5 font-syne text-3xl leading-[0.94] font-extrabold uppercase tracking-[-0.02em] sm:text-5xl lg:text-6xl">
+                {coreName}
+              </h2>
+            </KineticMaskReveal>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-white/80">
+              {coreTagline ||
+                section.customSubtitle?.trim() ||
+                `Milled in ${gsmRangeLabel} combed French terry, garment-dyed in curated tones for everyday rotation.`}
+            </p>
+            <div className="mt-7">
+              <MagneticButton href="/core" variant="light" cursorLabel="CORE">
+                <span>Explore Core</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </MagneticButton>
+            </div>
+          </div>
+        </div>
+
+        {/* 02 · KNITX PRIVÉ (Obsidian & Champagne-Gold Drops & Community) */}
+        {priveEnabled ? (
+          <div
+            data-cursor="PRIVÉ"
+            onMouseEnter={() => setHoveredHouse("prive")}
+            onMouseLeave={() => {
+              setHoveredHouse(null);
+              setPriveCursor((prev) => ({ ...prev, active: false }));
+            }}
+            onMouseMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = ((e.clientX - rect.left) / rect.width) * 100;
+              const y = ((e.clientY - rect.top) / rect.height) * 100;
+              setPriveCursor({ x, y, active: true });
+            }}
+            className={cn(
+              "group relative flex min-h-[540px] flex-1 flex-col justify-end overflow-hidden border-t border-white/15 bg-[#070709] transition-[flex,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:min-h-[84svh] lg:flex-1 lg:border-t-0 lg:border-l lg:hover:flex-[1.3]",
+              hoveredHouse === "core" ? "lg:opacity-80" : "opacity-100"
+            )}
+          >
+            <ScrollParallaxPlate
+              className="absolute inset-0 h-full w-full"
+              offsetY={["-6%", "6%"]}
+              scaleRange={[1.12, 1.02]}
+            >
+              <img
+                src={FLAGSHIP_MEDIA.dropsShadowRunway}
+                alt="KNITX Privé numbered handmade releases"
+                className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
+              />
+            </ScrollParallaxPlate>
+
+            {/* Live Cursor-Tracking Champagne-Gold Aura */}
+            <div
+              aria-hidden="true"
+              style={{
+                opacity: priveCursor.active ? 1 : 0,
+                background: `radial-gradient(460px circle at ${priveCursor.x}% ${priveCursor.y}%, rgba(201,169,110,0.28), transparent 68%)`,
+              }}
+              className="pointer-events-none absolute inset-0 z-[4] transition-opacity duration-300"
+            />
+
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070709]/92 via-[#070709]/35 to-[#070709]/25"
+            />
+
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-6 top-8 select-none font-editorial text-6xl italic text-[#C9A96E]/20 transition-transform duration-700 group-hover:-translate-x-2 sm:right-12 sm:top-12 sm:text-8xl"
+            >
+              Privé
+            </span>
+
+            <div className="relative z-10 flex flex-col items-start p-7 text-[#F5F0E8] sm:p-12 lg:p-14">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-[#C9A96E]">
+                02 · EXCLUSIVE DROPS &amp; SALON
+              </span>
+              <KineticMaskReveal>
+                <h2 className="mt-2.5 font-editorial text-4xl leading-[0.94] font-normal italic tracking-[-0.01em] text-[#F5F0E8] sm:text-6xl lg:text-7xl">
+                  {priveName}
+                </h2>
+              </KineticMaskReveal>
+              <p className="mt-3 max-w-md text-sm leading-relaxed text-[#B5AEA2]">
+                {priveTagline ||
+                  "Numbered handmade drops, 1-of-1 archive pieces, and exclusive community releases."}
+              </p>
+              <div className="mt-7">
+                <MagneticButton
+                  href="/prive"
+                  variant="champagne"
+                  cursorLabel="PRIVÉ"
+                >
+                  <span>{priveOpen ? "Enter Privé" : "Apply for Privé"}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </MagneticButton>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function ScrollExpandingAtelierSection({
+  section,
+  resolvedPalette,
+  gsmRangeLabel,
+}: {
+  section: HomeSectionItem;
+  resolvedPalette: {
+    bg: string;
+    surface: string;
+    ink: string;
+    muted: string;
+    border: string;
+  };
+  gsmRangeLabel: string;
+}) {
+  const prefersReduced = useReducedMotion();
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: stageRef,
+    offset: ["start end", "center center"],
+  });
+
+  const frameScale = useTransform(scrollYProgress, [0, 1], [0.9, 1.0]);
+  const frameRadius = useTransform(scrollYProgress, [0, 1], [20, 0]);
+
+  return (
+    <section
+      id="kx-act-atelier"
+      data-kx-chapter="05"
+      data-kx-chapter-label="The Atelier"
+      style={{
+        backgroundColor: "#FAF9F7",
+        borderColor: resolvedPalette.border,
+        color: "#0A0A0B",
+      }}
+      className="overflow-x-clip border-t py-16 sm:py-24"
+    >
+      <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
+        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-3xl">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[#666666]">
+              05 · THE INDIAN ATELIER · SAMPLE-FIRST STANDARD
+            </span>
+            <KineticMaskReveal delay={0.05}>
+              <h2 className="mt-3 text-3xl leading-[0.95] tracking-[-0.03em] sm:text-5xl lg:text-6xl">
+                <span className="font-syne font-extrabold uppercase">
+                  {section.customTitle?.trim() || "ONE SAMPLE SHOT."}
+                </span>{" "}
+                <span className="font-editorial font-normal italic text-[#3F3D38]">
+                  Cut only when claimed.
+                </span>
+              </h2>
+            </KineticMaskReveal>
+          </div>
+
+          <MagneticButton
+            href={section.customCtaHref?.trim() || "/atelier"}
+            variant="outline-dark"
+            cursorLabel="ATELIER"
+          >
+            <span>{section.customCtaLabel?.trim() || "Inside the Atelier"}</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </MagneticButton>
+        </div>
+
+        {/* Scroll-Expanding Sunlit Atelier Cinema Plate */}
+        <div ref={stageRef} className="mt-10 sm:mt-12">
+          <motion.div
+            style={
+              prefersReduced
+                ? undefined
+                : { scale: frameScale, borderRadius: frameRadius }
+            }
+            data-cursor="ATELIER"
+            className="aspect-[16/10] w-full overflow-hidden border border-black/10 bg-[#ECEAE4] shadow-[0_24px_70px_rgba(10,10,10,0.08)] will-change-transform sm:aspect-[21/9]"
+          >
+            <img
+              src={FLAGSHIP_MEDIA.atelierSunlit}
+              alt="KNITX Indian Atelier sunlit pattern cutting table"
+              className="h-full w-full object-cover object-center"
+            />
+          </motion.div>
+        </div>
+
+        {/* Crisp 3-Pillar Craft Strip */}
+        <div className="mt-10 grid grid-cols-1 gap-6 border-t border-black/10 pt-8 sm:grid-cols-3">
+          <div>
+            <div className="font-editorial text-4xl italic leading-none text-[#0A0A0B] sm:text-5xl">
+              0% Deadstock
+            </div>
+            <div className="mt-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#666666]">
+              CUT TO ORDER IN INDIA
+            </div>
+          </div>
+          <div>
+            <div className="font-syne text-3xl font-extrabold leading-none uppercase tracking-[-0.02em] text-[#0A0A0B] sm:text-4xl">
+              LIMITED BATCHES
+            </div>
+            <div className="mt-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#666666]">
+              NUMBERED EDITION RUNS
+            </div>
+          </div>
+          <div>
+            <div className="font-syne text-3xl font-extrabold leading-none uppercase tracking-[-0.02em] text-[#0A0A0B] sm:text-4xl">
+              {gsmRangeLabel}
+            </div>
+            <div className="mt-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#666666]">
+              CUSTOM MILLED TEXTILES
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function FlagshipHomeClient({
   drop,
   products,
@@ -69,11 +672,13 @@ export default function FlagshipHomeClient({
 }) {
   const { user, setAuthModalOpen } = useAuth();
   const { config, resolvedPalette } = useStorefrontConfig();
-  const { waitlistPass, isVaultUnlocked, joinWaitlist } = useVault();
+  const { waitlistPass, isVaultUnlocked, joinWaitlist, addToCart } = useVault();
 
   const [mounted, setMounted] = useState(false);
   const [countdown, setCountdown] = useState<CountdownParts | null>(null);
   const [activeFilter, setActiveFilter] = useState<LookbookFilter>("all");
+  const [trailerOpen, setTrailerOpen] = useState(false);
+  const [quickAddedKey, setQuickAddedKey] = useState<string | null>(null);
 
   const activePalette = useMemo<CoreColor[]>(() => {
     const items = (config.coreStore?.palette || [])
@@ -269,96 +874,24 @@ export default function FlagshipHomeClient({
   };
 
   const renderHeroSection = (section: HomeSectionItem) => (
-    <section
-      key={section.id}
-      className="relative h-[100svh] min-h-[680px] w-full overflow-hidden bg-[#0A0A0A] text-white"
-    >
-      <img
-        src={FLAGSHIP_MEDIA.heroEditorialLight}
-        alt={section.customTitle?.trim() || heroTitle}
-        className="absolute inset-0 h-full w-full object-cover object-center"
+    <React.Fragment key={section.id}>
+      <PinnedMonumentalHero
+        section={section}
+        brandName={config.brandName || "KNITX"}
+        heroEyebrow={heroEyebrow}
+        heroTitle={heroTitle}
+        heroSubtitle={heroSubtitle}
+        accentColor={accentColor}
+        coreEnabled={coreEnabled}
+        priveEnabled={priveEnabled}
+        dropsIsLive={dropsIsLive}
+        mounted={mounted}
+        countdown={countdown}
+        gsmRangeLabel={gsmRangeLabel}
+        onOpenFilm={() => setTrailerOpen(true)}
       />
-
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/45"
-      />
-
-      <div className="relative z-10 mx-auto flex h-full max-w-[1600px] flex-col justify-end px-4 pt-24 pb-10 sm:px-8 sm:pb-14">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-white/85">
-              <span
-                aria-hidden="true"
-                style={{ backgroundColor: accentColor }}
-                className="h-1.5 w-1.5 shrink-0"
-              />
-              <span>{heroEyebrow}</span>
-            </div>
-
-            <h1 className="mt-3 font-syne text-4xl leading-[0.94] font-extrabold tracking-[-0.03em] text-white uppercase sm:text-6xl lg:text-7xl">
-              {section.customTitle?.trim() || heroTitle}
-            </h1>
-
-            <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
-              {section.customSubtitle?.trim() || heroSubtitle}
-            </p>
-
-            {/* Calm Editorial 3-CTA Row */}
-            <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-              {coreEnabled ? (
-                <Link
-                  href="/core"
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 bg-[#FFFFFF] px-6 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#0A0A0A] transition-opacity hover:opacity-90"
-                >
-                  <span>EXPLORE CORE</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              ) : null}
-              {priveEnabled ? (
-                <Link
-                  href={section.customCtaHref?.trim() || "/prive"}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 border border-white/35 bg-black/30 px-6 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-sm transition-colors hover:border-white hover:bg-black/55"
-                >
-                  <span>
-                    {section.customCtaLabel?.trim() ||
-                      (dropsIsLive ? "ENTER KNITX PRIVÉ" : "KNITX PRIVÉ")}
-                  </span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              ) : null}
-              <Link
-                href="/trailer"
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 px-4 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white/85 transition-colors hover:text-white"
-              >
-                <Play className="h-3 w-3 fill-current" />
-                <span>WATCH FILM</span>
-              </Link>
-            </div>
-
-            <div className="mt-8 hidden items-center gap-3 font-mono text-[9px] uppercase tracking-[0.22em] text-white/55 sm:inline-flex">
-              <span className="h-px w-8 bg-white/40" />
-              <span>SCROLL TO EXPLORE</span>
-            </div>
-          </div>
-
-          {/* Borderless Conditional NEXT DROP WINDOW (only when mounted + future date set) */}
-          {mounted && countdown !== null ? (
-            <div className="self-start text-left lg:self-end lg:text-right">
-              <div className="font-mono text-[9px] font-semibold uppercase tracking-[0.22em] text-white/75 drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]">
-                NEXT DROP WINDOW
-              </div>
-              <div className="mt-1.5 font-mono text-2xl font-bold tracking-[0.12em] tabular-nums text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)] sm:text-3xl">
-                {`${countdown.days} : ${countdown.hours} : ${countdown.minutes} : ${countdown.seconds}`}
-              </div>
-              <div className="mt-1 font-mono text-[8px] uppercase tracking-[0.22em] text-white/65 drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]">
-                DD · HH · MM · SS
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </section>
+      <VelocityDualTrackRibbon gsmRangeLabel={gsmRangeLabel} />
+    </React.Fragment>
   );
 
   const renderDropsSection = (section: HomeSectionItem) => {
@@ -727,87 +1260,12 @@ export default function FlagshipHomeClient({
   const renderAtelierSection = (section: HomeSectionItem) => {
     if (!config.showAtelierSection) return null;
     return (
-      <section
+      <ScrollExpandingAtelierSection
         key={section.id}
-        style={{
-          backgroundColor: resolvedPalette.bg,
-          borderColor: resolvedPalette.border,
-          color: resolvedPalette.ink,
-        }}
-        className="overflow-x-clip border-t py-14 sm:py-20"
-      >
-        <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <h2 className="max-w-3xl font-syne text-3xl leading-[0.95] font-extrabold uppercase tracking-[-0.03em] sm:text-5xl">
-              {section.customTitle?.trim() ||
-                "ONE SAMPLE SHOT. CUT ONLY WHEN CLAIMED."}
-            </h2>
-            <Link
-              href={section.customCtaHref?.trim() || "/atelier"}
-              style={{
-                borderColor: resolvedPalette.border,
-                color: resolvedPalette.ink,
-              }}
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start border px-5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] transition-opacity hover:opacity-75 md:self-auto"
-            >
-              <span>
-                {section.customCtaLabel?.trim() || "INSIDE THE ATELIER"}
-              </span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <div
-            style={{ borderColor: resolvedPalette.border }}
-            className="mt-8 aspect-[21/9] w-full overflow-hidden border bg-black/5"
-          >
-            <img
-              src={FLAGSHIP_MEDIA.atelierSunlit}
-              alt="KNITX Indian Atelier cutting table"
-              className="h-full w-full object-cover object-center"
-            />
-          </div>
-
-          <div
-            style={{ borderColor: resolvedPalette.border }}
-            className="mt-8 grid grid-cols-1 gap-6 border-t pt-7 sm:grid-cols-3"
-          >
-            <div>
-              <div className="font-poster text-4xl leading-none uppercase sm:text-5xl">
-                0% DEADSTOCK
-              </div>
-              <div
-                style={{ color: resolvedPalette.muted }}
-                className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.18em]"
-              >
-                CUT TO ORDER IN INDIA
-              </div>
-            </div>
-            <div>
-              <div className="font-poster text-4xl leading-none uppercase sm:text-5xl">
-                LIMITED BATCHES
-              </div>
-              <div
-                style={{ color: resolvedPalette.muted }}
-                className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.18em]"
-              >
-                NUMBERED EDITION RUNS
-              </div>
-            </div>
-            <div>
-              <div className="font-poster text-4xl leading-none uppercase sm:text-5xl">
-                310–520 GSM
-              </div>
-              <div
-                style={{ color: resolvedPalette.muted }}
-                className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.18em]"
-              >
-                CUSTOM MILLED TEXTILES
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+        section={section}
+        resolvedPalette={resolvedPalette}
+        gsmRangeLabel={gsmRangeLabel}
+      />
     );
   };
 
@@ -815,152 +1273,150 @@ export default function FlagshipHomeClient({
     <section
       key={section.id}
       id="waitlist"
-      style={{
-        backgroundColor: resolvedPalette.surface,
-        borderColor: resolvedPalette.border,
-        color: resolvedPalette.ink,
-      }}
-      className="overflow-x-clip border-t py-16 sm:py-24"
+      data-kx-chapter="06"
+      data-kx-chapter-label="Founding Pass"
+      className="relative overflow-x-clip border-t border-white/10 bg-[#0A0A0B] py-20 text-[#F5F0E8] sm:py-28"
     >
-      <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-32 right-0 h-96 w-96 rounded-full bg-[#C9A96E]/10 blur-3xl"
+      />
+
+      <div className="relative z-10 mx-auto max-w-[1600px] px-4 sm:px-8">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-center">
+          {/* Left: Registry Copy + Form */}
           <div className="lg:col-span-6">
-            <div
-              style={{ color: accentColor }}
-              className="font-mono text-[10px] font-bold uppercase tracking-[0.2em]"
-            >
-              {editionLabel} · COMMUNITY WAITLIST &amp; ACCOUNT ACCESS
-            </div>
-            <h2 className="mt-3 font-syne text-4xl leading-[0.94] font-extrabold uppercase tracking-[-0.03em] sm:text-6xl">
-              {section.customTitle?.trim() || "JOIN THE WAITLIST."}
-            </h2>
-            <p
-              style={{ color: resolvedPalette.muted }}
-              className="mt-4 max-w-lg text-sm leading-relaxed sm:text-[15px]"
-            >
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-[#C9A96E]">
+              06 · {editionLabel} · FOUNDING REGISTRY
+            </span>
+            <KineticMaskReveal delay={0.05}>
+              <h2 className="mt-3 text-4xl leading-[0.94] tracking-[-0.03em] text-[#F5F0E8] sm:text-6xl">
+                <span className="font-syne font-extrabold uppercase">
+                  {section.customTitle?.trim() || "JOIN THE"}
+                </span>{" "}
+                <span className="font-editorial font-normal italic text-[#E7D6B6]">
+                  Founding List.
+                </span>
+              </h2>
+            </KineticMaskReveal>
+            <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#A0988C] sm:text-[15px]">
               {section.customSubtitle?.trim() ||
-                "Leave your name and email for priority access to limited-run editions and studio dye lots. Every pass binds directly to your member profile."}
+                "Leave your name and email to engrave your member pass for priority access to limited-run editions and studio dye lots."}
             </p>
+
+            <div className="mt-8">
+              {showPass ? (
+                <div className="rounded-xl border border-[#C9A96E]/35 bg-white/[0.03] p-6 backdrop-blur-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#C9A96E]">
+                      #{String(showPass.position).padStart(4, "0")} FOUNDING MEMBER
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-emerald-300">
+                      <Check className="h-3 w-3" />
+                      <span>ADMITTED</span>
+                    </span>
+                  </div>
+                  <div className="mt-3 font-mono text-2xl font-bold tracking-[0.16em] text-[#F5F0E8]">
+                    {showPass.accessCode}
+                  </div>
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    <MagneticButton
+                      href="/drops"
+                      variant="champagne"
+                      cursorLabel="DROPS"
+                    >
+                      <span>Enter Drops</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </MagneticButton>
+                    <MagneticButton
+                      href="/core"
+                      variant="outline-light"
+                      cursorLabel="CORE"
+                    >
+                      <span>Explore Core</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </MagneticButton>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-white/15 bg-white/[0.03] p-6 backdrop-blur-sm sm:p-7">
+                  <form onSubmit={handleWaitlistSubmit} className="space-y-3.5">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <input
+                        id="kx-waitlist-name-input"
+                        suppressHydrationWarning
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Your Full Name"
+                        aria-label="Full Name"
+                        className="min-h-[48px] rounded-lg border border-white/15 bg-white/[0.04] px-4 text-sm text-[#F5F0E8] placeholder:text-[#7E776C] focus:border-[#C9A96E] focus:outline-none"
+                      />
+                      <input
+                        id="kx-waitlist-email-input"
+                        suppressHydrationWarning
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@domain.com"
+                        aria-label="Email Address"
+                        className="min-h-[48px] rounded-lg border border-white/15 bg-white/[0.04] px-4 text-sm text-[#F5F0E8] placeholder:text-[#7E776C] focus:border-[#C9A96E] focus:outline-none"
+                      />
+                    </div>
+                    <MagneticButton
+                      type="submit"
+                      disabled={waitlistSubmitting}
+                      variant="champagne"
+                      size="lg"
+                      cursorLabel="JOIN"
+                      className="w-full rounded-lg"
+                    >
+                      <span>
+                        {waitlistSubmitting
+                          ? "Engraving Pass..."
+                          : showUser
+                            ? "Issue Priority Pass"
+                            : "Request Priority Access"}
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </MagneticButton>
+                    {waitlistError ? (
+                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-red-400">
+                        {waitlistError}
+                      </p>
+                    ) : null}
+                  </form>
+
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 font-mono text-[10px] uppercase tracking-[0.14em]">
+                    <span className="text-[#8E877B]">
+                      Already granted access?
+                    </span>
+                    <button
+                      suppressHydrationWarning
+                      type="button"
+                      onClick={() => setAuthModalOpen(true)}
+                      className="cursor-pointer font-bold text-[#C9A96E] underline underline-offset-4 hover:opacity-80"
+                    >
+                      SIGN IN TO YOUR ACCOUNT
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
+          {/* Right: Live-Engraved 3D Metallic Founding Member Pass */}
           <div className="lg:col-span-6">
-            {showPass ? (
-              <div className="border border-black bg-[#0A0A0A] p-6 text-white sm:p-8">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/65">
-                    #{String(showPass.position).padStart(4, "0")} VIP COLLECTOR
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 bg-white px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-[#0A0A0A]">
-                    <Check className="h-3 w-3" />
-                    <span>ADMITTED</span>
-                  </span>
-                </div>
-                <div className="mt-3 font-mono text-2xl font-bold tracking-[0.16em]">
-                  {showPass.accessCode}
-                </div>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <Link
-                    href="/drops"
-                    className="inline-flex min-h-[44px] items-center gap-2 bg-white px-5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#0A0A0A] transition-opacity hover:opacity-85"
-                  >
-                    <span>ENTER DROPS</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                  <Link
-                    href="/core"
-                    className="inline-flex min-h-[44px] items-center gap-2 border border-white/35 px-5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white transition-colors hover:border-white"
-                  >
-                    <span>ENTER CORE</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <div
-                style={{
-                  backgroundColor: resolvedPalette.bg,
-                  borderColor: resolvedPalette.border,
-                }}
-                className="border p-6 sm:p-8"
-              >
-                <form onSubmit={handleWaitlistSubmit} className="space-y-3">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <input
-                      suppressHydrationWarning
-                      type="text"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Full Name"
-                      aria-label="Full Name"
-                      style={{
-                        backgroundColor: resolvedPalette.surface,
-                        borderColor: resolvedPalette.border,
-                        color: resolvedPalette.ink,
-                      }}
-                      className="min-h-[46px] border px-3.5 text-sm focus:outline-none"
-                    />
-                    <input
-                      suppressHydrationWarning
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@domain.com"
-                      aria-label="Email Address"
-                      style={{
-                        backgroundColor: resolvedPalette.surface,
-                        borderColor: resolvedPalette.border,
-                        color: resolvedPalette.ink,
-                      }}
-                      className="min-h-[46px] border px-3.5 text-sm focus:outline-none"
-                    />
-                  </div>
-                  <button
-                    suppressHydrationWarning
-                    type="submit"
-                    disabled={waitlistSubmitting}
-                    style={{
-                      backgroundColor: resolvedPalette.ink,
-                      color: resolvedPalette.bg,
-                    }}
-                    className="kx-btn-primary inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.18em] transition-opacity hover:opacity-85 disabled:opacity-55"
-                  >
-                    <span>
-                      {waitlistSubmitting
-                        ? "REGISTERING..."
-                        : showUser
-                          ? "ISSUE PRIORITY PASS"
-                          : "REQUEST PRIORITY ACCESS"}
-                    </span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                  {waitlistError ? (
-                    <p
-                      style={{ color: accentColor }}
-                      className="font-mono text-[10px] uppercase tracking-[0.16em]"
-                    >
-                      {waitlistError}
-                    </p>
-                  ) : null}
-                </form>
-
-                <div
-                  style={{ borderColor: resolvedPalette.border }}
-                  className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-4 font-mono text-[10px] uppercase tracking-[0.14em]"
-                >
-                  <span style={{ color: resolvedPalette.muted }}>
-                    Already granted access?
-                  </span>
-                  <button
-                    suppressHydrationWarning
-                    type="button"
-                    onClick={() => setAuthModalOpen(true)}
-                    className="cursor-pointer font-bold underline underline-offset-4 hover:opacity-75"
-                  >
-                    SIGN IN TO YOUR ACCOUNT
-                  </button>
-                </div>
-              </div>
-            )}
+            <LivingFoundingPass3D
+              holderName={fullName || showPass?.name || showUser?.displayName || ""}
+              serialCode={showPass?.accessCode || null}
+              position={showPass?.position || null}
+              gsmRangeLabel={gsmRangeLabel}
+              brandName={config.brandName || "KNITX"}
+            />
+            <p className="mt-4 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-[#7E776C]">
+              TYPE YOUR NAME TO PREVIEW LIVE ENGRAVING · MOVE CURSOR TO TILT
+            </p>
           </div>
         </div>
       </div>
@@ -1635,53 +2091,65 @@ export default function FlagshipHomeClient({
     const featured = spotlightGarments.slice(0, 4);
     if (featured.length === 0) return null;
 
+    const handleQuickAdd = (
+      garment: CoreGarment,
+      swatch: CoreGarment["swatches"][number],
+      size: string
+    ) => {
+      const payload = coreGarmentToProduct(garment, swatch);
+      const res = addToCart(payload, size);
+      if (res.ok) {
+        const feedbackKey = `${garment._id}-${size}`;
+        setQuickAddedKey(feedbackKey);
+        window.setTimeout(() => {
+          setQuickAddedKey((prev) => (prev === feedbackKey ? null : prev));
+        }, 1400);
+      }
+    };
+
     return (
       <section
         key={section.id}
-        style={{
-          backgroundColor: resolvedPalette.bg,
-          borderColor: resolvedPalette.border,
-          color: resolvedPalette.ink,
-        }}
-        className="overflow-x-clip border-t py-16 sm:py-24"
+        id="kx-act-core-gallery"
+        data-kx-chapter="03"
+        data-kx-chapter-label="Core Lookbook"
+        className="overflow-x-clip border-t border-black/10 bg-[#F7F5F0] py-20 text-[#0A0A0B] sm:py-28"
       >
         <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
-          <div className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div className="mb-12 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
-              <span
-                style={{ color: resolvedPalette.muted }}
-                className="font-mono text-[10px] font-medium uppercase tracking-[0.22em]"
-              >
-                CORE WARDROBE · {gsmRangeLabel}
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-[#666666]">
+                03 · CORE WARDROBE · {gsmRangeLabel}
               </span>
-              <h2 className="kx-display mt-2 font-syne text-3xl font-extrabold uppercase tracking-[-0.02em] sm:text-5xl">
-                {section.customTitle?.trim() || "CORE WARDROBE LOOKBOOK"}
-              </h2>
+              <KineticMaskReveal delay={0.05}>
+                <h2 className="mt-2.5 text-3xl leading-[0.95] tracking-[-0.02em] sm:text-5xl lg:text-[54px]">
+                  <span className="font-syne font-extrabold uppercase">
+                    {section.customTitle?.trim() || "CORE WARDROBE"}
+                  </span>{" "}
+                  <span className="font-editorial font-normal italic text-[#4B473F]">
+                    Lookbook
+                  </span>
+                </h2>
+              </KineticMaskReveal>
               {section.customSubtitle?.trim() ? (
-                <p
-                  style={{ color: resolvedPalette.muted }}
-                  className="mt-2 max-w-xl text-sm leading-relaxed"
-                >
+                <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-[#5C5A54]">
                   {section.customSubtitle.trim()}
                 </p>
               ) : null}
             </div>
 
-            <Link
+            <MagneticButton
               href={section.customCtaHref?.trim() || "/core"}
-              style={{
-                borderColor: resolvedPalette.border,
-                color: resolvedPalette.ink,
-              }}
-              className="inline-flex min-h-[42px] items-center gap-2 self-start border px-5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] transition-opacity hover:opacity-70 md:self-auto"
+              variant="outline-dark"
+              cursorLabel="ALL CORE"
             >
-              <span>{section.customCtaLabel?.trim() || "SHOP ALL CORE"}</span>
+              <span>{section.customCtaLabel?.trim() || "Shop All Core"}</span>
               <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            </MagneticButton>
           </div>
 
-          <div className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-            {featured.map((garment) => {
+          <div className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+            {featured.map((garment, cardIdx) => {
               const selectedSwatchId =
                 spotlightSwatches[garment._id] || garment.defaultSwatchId;
               const swatch =
@@ -1689,29 +2157,91 @@ export default function FlagshipHomeClient({
                 garment.swatches[0];
               if (!swatch) return null;
               const href = `/core/${garment._id}?color=${swatch.id}`;
-              return (
-                <article key={garment._id} className="group flex flex-col">
-                  <Link
-                    href={href}
-                    className="relative block aspect-[3/4] w-full overflow-hidden bg-[#F4F3F0]"
-                  >
-                    <img
-                      src={swatch.imageUrl}
-                      alt={`${garment.title} — ${swatch.name}`}
-                      className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
-                    />
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/60 via-black/15 to-transparent px-3.5 pt-8 pb-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                      <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-white">
-                        {swatch.name}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-white">
-                        <span>VIEW</span>
-                        <ArrowRight className="h-2.5 w-2.5" />
-                      </span>
-                    </div>
-                  </Link>
+              const quickSizes = (
+                garment.sizes?.length ? garment.sizes : ["S", "M", "L", "XL"]
+              ).slice(0, 4);
+              const isCardAdded = Boolean(
+                quickAddedKey && quickAddedKey.startsWith(`${garment._id}-`)
+              );
 
-                  <div className="mt-3.5 flex flex-col gap-2">
+              return (
+                <motion.article
+                  key={garment._id}
+                  initial={{ opacity: 0, y: 24 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{
+                    duration: 0.65,
+                    delay: cardIdx * 0.08,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="group flex flex-col"
+                >
+                  <KineticTiltCard
+                    maxTilt={5}
+                    sheenOpacity={0.14}
+                    dataCursor="VIEW"
+                  >
+                    <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#ECEAE4]">
+                      <Link href={href} className="block h-full w-full">
+                        <AnimatePresence mode="wait">
+                          <motion.img
+                            key={`${garment._id}-${swatch.id}`}
+                            src={swatch.imageUrl}
+                            alt={`${garment.title} — ${swatch.name}`}
+                            initial={{ opacity: 0.25, scale: 1.03 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0.2 }}
+                            transition={{
+                              duration: 0.34,
+                              ease: [0.22, 1, 0.36, 1],
+                            }}
+                            className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.04]"
+                          />
+                        </AnimatePresence>
+                      </Link>
+
+                      {/* Gliding Hover Quick-Add Size Bar */}
+                      <div
+                        data-cursor="ADD"
+                        className="absolute inset-x-0 bottom-0 z-30 translate-y-2 bg-gradient-to-t from-black/80 via-black/50 to-transparent px-3 pt-10 pb-3 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 focus-within:translate-y-0 focus-within:opacity-100"
+                      >
+                        <div className="mb-1.5 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.18em] text-white/85">
+                          <span>{isCardAdded ? "ADDED ✓" : "QUICK ADD"}</span>
+                          <span>{swatch.name}</span>
+                        </div>
+                        <div className="grid grid-cols-4 gap-1">
+                          {quickSizes.map((sz) => {
+                            const justAdded =
+                              quickAddedKey === `${garment._id}-${sz}`;
+                            return (
+                              <button
+                                key={sz}
+                                type="button"
+                                suppressHydrationWarning
+                                aria-label={`Quick add ${garment.title} size ${sz}`}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleQuickAdd(garment, swatch, sz);
+                                }}
+                                className={cn(
+                                  "flex h-8 cursor-pointer items-center justify-center font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors",
+                                  justAdded
+                                    ? "bg-[#C9A96E] text-[#0A0A0B]"
+                                    : "bg-white/95 text-[#0A0A0B] hover:bg-[#0A0A0B] hover:text-white"
+                                )}
+                              >
+                                {justAdded ? "✓" : sz}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </KineticTiltCard>
+
+                  <div className="mt-4 flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         {garment.swatches.slice(0, 6).map((sw) => {
@@ -1738,17 +2268,14 @@ export default function FlagshipHomeClient({
                               className={cn(
                                 "h-3.5 w-3.5 cursor-pointer rounded-full border transition-transform hover:scale-110",
                                 isSelected
-                                  ? "ring-1 ring-[#0A0A0A] ring-offset-2"
+                                  ? "ring-1 ring-[#0A0A0A] ring-offset-2 ring-offset-[#F7F5F0]"
                                   : "opacity-80 hover:opacity-100"
                               )}
                             />
                           );
                         })}
                       </div>
-                      <span
-                        style={{ color: resolvedPalette.muted }}
-                        className="font-mono text-[9px] uppercase tracking-[0.14em]"
-                      >
+                      <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#666666]">
                         {garment.gsmWeight}
                       </span>
                     </div>
@@ -1757,15 +2284,15 @@ export default function FlagshipHomeClient({
                       href={href}
                       className="flex items-baseline justify-between gap-3 pt-0.5"
                     >
-                      <h3 className="truncate font-sans text-[13px] font-semibold tracking-[0.01em] uppercase group-hover:underline group-hover:underline-offset-4">
+                      <h3 className="truncate font-sans text-[13px] font-semibold uppercase tracking-[0.01em] text-[#0A0A0B] group-hover:underline group-hover:underline-offset-4">
                         {garment.title}
                       </h3>
-                      <span className="shrink-0 font-mono text-[12px] font-medium tabular-nums">
+                      <span className="shrink-0 font-mono text-[12px] font-medium tabular-nums text-[#0A0A0B]">
                         {formatInr(garment.priceInr)}
                       </span>
                     </Link>
                   </div>
-                </article>
+                </motion.article>
               );
             })}
           </div>
@@ -1879,84 +2406,17 @@ export default function FlagshipHomeClient({
     const priveOpen =
       dropsIsLive || config.subBrands?.prive?.glimpseMode === "handmade_glimpses";
     return (
-      <section
+      <ExpandingTwoHousesCurtain
         key={section.id}
-        style={{
-          backgroundColor: resolvedPalette.bg,
-          borderColor: resolvedPalette.border,
-          color: resolvedPalette.ink,
-        }}
-        className="overflow-x-clip border-t"
-      >
-        <div className="grid grid-cols-1 lg:grid-cols-2">
-          {/* 01 · KNITX CORE (Sunlit Permanent Wardrobe) */}
-          <div className="group relative flex min-h-[520px] flex-col justify-end overflow-hidden bg-[#F4F3F0] sm:min-h-[600px]">
-            <img
-              src={FLAGSHIP_MEDIA.coreCampaignDuo}
-              alt="KNITX Core heavyweight studio silhouettes"
-              className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-            <div className="relative z-10 flex flex-col items-start p-7 text-white sm:p-12">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-white/80">
-                01 · PERMANENT ESSENTIALS · {gsmRangeLabel}
-              </span>
-              <h2 className="mt-2 font-syne text-3xl leading-[0.95] font-extrabold uppercase tracking-[-0.02em] sm:text-5xl">
-                {config.subBrands?.core?.name || "KNITX CORE"}
-              </h2>
-              <p className="mt-2.5 max-w-md text-sm leading-relaxed text-white/80">
-                {config.subBrands?.core?.tagline ||
-                  section.customSubtitle?.trim() ||
-                  `Milled in ${gsmRangeLabel} combed French terry, garment-dyed in curated tones for everyday rotation.`}
-              </p>
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <Link
-                  href="/core"
-                  className="inline-flex min-h-[42px] items-center gap-2 bg-white px-5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#0A0A0A] transition-opacity hover:opacity-90"
-                >
-                  <span>EXPLORE CORE</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </div>
-          </div>
-
-          {/* 02 · KNITX PRIVÉ (Obsidian & Champagne-Gold Drops & Community) */}
-          {priveEnabled ? (
-            <div className="group relative flex min-h-[520px] flex-col justify-end overflow-hidden border-t border-white/15 bg-[#070709] sm:min-h-[600px] lg:border-t-0 lg:border-l">
-              <img
-                src={FLAGSHIP_MEDIA.dropsShadowRunway}
-                alt="KNITX Privé numbered handmade releases"
-                className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
-              />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070709]/92 via-[#070709]/30 to-[#070709]/25" />
-              <div className="relative z-10 flex flex-col items-start p-7 text-[#F5F0E8] sm:p-12">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C9A96E]">
-                  02 · EXCLUSIVE DROPS &amp; SALON
-                </span>
-                <h2 className="mt-2 font-editorial text-4xl leading-[0.94] font-normal italic tracking-[-0.01em] text-[#F5F0E8] sm:text-6xl">
-                  {config.subBrands?.prive?.name || "KNITX PRIVÉ"}
-                </h2>
-                <p className="mt-2.5 max-w-md text-sm leading-relaxed text-[#9D9589]">
-                  {config.subBrands?.prive?.tagline ||
-                    "Numbered handmade drops, 1-of-1 archive pieces, and exclusive community releases."}
-                </p>
-                <div className="mt-6 flex flex-wrap items-center gap-3">
-                  <Link
-                    href="/prive"
-                    className="inline-flex min-h-[42px] items-center gap-2 border border-[#C9A96E] bg-[#C9A96E] px-5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#070709] transition-opacity hover:opacity-90"
-                  >
-                    <span>
-                      {priveOpen ? "ENTER PRIVÉ" : "APPLY FOR PRIVÉ"}
-                    </span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </section>
+        section={section}
+        coreName={config.subBrands?.core?.name || "KNITX CORE"}
+        coreTagline={config.subBrands?.core?.tagline || ""}
+        priveName={config.subBrands?.prive?.name || "KNITX Privé"}
+        priveTagline={config.subBrands?.prive?.tagline || ""}
+        priveEnabled={priveEnabled}
+        priveOpen={priveOpen}
+        gsmRangeLabel={gsmRangeLabel}
+      />
     );
   };
 
@@ -2131,6 +2591,16 @@ export default function FlagshipHomeClient({
             defaultSerialCode={showPass?.accessCode || undefined}
           />
         );
+      case "horizontal_lookbook_reel":
+        return (
+          <HorizontalLookbookReelSection key={section.id} section={section} />
+        );
+      case "interactive_gsm_lab":
+        return <InteractiveGsmLabSection key={section.id} section={section} />;
+      case "prive_spotlight_cinema":
+        return (
+          <PriveSpotlightCinemaSection key={section.id} section={section} />
+        );
       default:
         return null;
     }
@@ -2195,6 +2665,15 @@ export default function FlagshipHomeClient({
       ) : (
         orderedHomeSections.map((section) => renderSection(section))
       )}
+
+      {/* Inline Flagship Campaign Film Modal (ESC closes cleanly) */}
+      <EmbeddedTrailerModal
+        open={trailerOpen}
+        onClose={() => setTrailerOpen(false)}
+        defaultCutId={config.campaignStudio?.featuredCut || "knitx_manifesto"}
+        accentColor="#C9A96E"
+        brandTitle={config.brandName || "KNITX"}
+      />
     </div>
   );
 }

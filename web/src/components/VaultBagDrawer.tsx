@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -95,9 +95,15 @@ function resolveStudioImage(url: string, tier: ProductTier): string {
 
 export default function VaultBagDrawer() {
   const pathname = usePathname();
-  const releaseHref = pathname.startsWith("/core") ? "/core" : "/drops";
+  const isPriveRoute = /^\/(prive|drops|archive|vote|submit|product)(\/|$)/.test(
+    pathname || ""
+  );
+  const emptyPrimaryHref = isPriveRoute ? "/prive" : "/core";
+  const emptyPrimaryLabel = isPriveRoute ? "Explore KNITX Privé" : "Explore KNITX Core";
   const { user } = useAuth();
   const { config } = useStorefrontConfig();
+  const isCorePreorder = config.coreStore?.orderMode === "preorder";
+  const preorderShipDate = config.coreStore?.preorderShipDate?.trim() || "";
   const {
     cart,
     cartOpen,
@@ -193,6 +199,11 @@ export default function VaultBagDrawer() {
     setMounted(true);
   }, []);
 
+  const cartRef = useRef(cart);
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
+
   // Re-validate or clear applied promo whenever bag subtotal changes
   useEffect(() => {
     const activeCode = appliedPromo?.code;
@@ -209,7 +220,7 @@ export default function VaultBagDrawer() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             code: activeCode,
-            items: cart,
+            items: cartRef.current,
             subtotalInr: cartTotalInr,
           }),
         });
@@ -432,30 +443,71 @@ export default function VaultBagDrawer() {
               className="absolute inset-0 bg-ink/30 backdrop-blur-xs"
             />
 
-            {/* Drawer Panel */}
+            {/* Drawer Panel — Theme-Adaptive Obsidian/Gold on Privé vs Warm Alabaster on House/Core */}
             <motion.aside
+              id="kx-bag-drawer"
+              data-theme-mode={isPriveRoute ? "prive" : "alabaster"}
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-              className="relative z-10 flex h-full w-full max-w-lg flex-col border-l border-[#DDD7CB] bg-[#FFFFFF] text-[#111110] shadow-[-24px_0_80px_rgba(17,17,15,0.16)]"
+              className={cn(
+                "relative z-10 flex h-full w-full max-w-lg flex-col border-l shadow-[-24px_0_80px_rgba(17,17,15,0.28)]",
+                isPriveRoute
+                  ? "border-[#C9A96E]/25 bg-[#0A0A0D] text-[#F5F0E8]"
+                  : "border-[#DDD7CB] bg-[#FAF9F7] text-[#111110]"
+              )}
             >
               {/* Header */}
-              <div className="flex items-center justify-between border-b border-[#DDD7CB] bg-[#F7F5F0]/80 px-6 py-5 sm:px-7">
-                <div className="flex items-baseline gap-3">
-                  <h2 className="font-poster text-2xl tracking-[0.03em] text-[#111110] uppercase">
+              <div
+                className={cn(
+                  "flex items-center justify-between border-b px-6 py-5 sm:px-7",
+                  isPriveRoute
+                    ? "border-white/10 bg-[#0F0F13]"
+                    : "border-[#DDD7CB] bg-[#F3F0E9]/85"
+                )}
+              >
+                <div className="flex flex-wrap items-baseline gap-2.5">
+                  <h2
+                    className={cn(
+                      "font-syne text-xl font-extrabold tracking-[-0.02em] uppercase",
+                      isPriveRoute ? "text-[#F5F0E8]" : "text-[#111110]"
+                    )}
+                  >
                     YOUR BAG
                   </h2>
-                  <span className="font-mono text-[11px] tracking-[0.14em] text-[#6A655D] uppercase">
+                  <span
+                    className={cn(
+                      "font-mono text-[11px] tracking-[0.14em] uppercase",
+                      isPriveRoute ? "text-[#C9A96E]" : "text-[#6A655D]"
+                    )}
+                  >
                     ({totalQuantity})
                   </span>
+                  {isCorePreorder ? (
+                    <span
+                      className={cn(
+                        "rounded-full px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.14em]",
+                        isPriveRoute
+                          ? "border border-[#C9A96E]/40 bg-[#C9A96E]/15 text-[#C9A96E]"
+                          : "bg-[#111110] text-[#FAF9F7]"
+                      )}
+                    >
+                      PRE-ORDER{preorderShipDate ? ` · ${preorderShipDate}` : ""}
+                    </span>
+                  ) : null}
                 </div>
                 <button
                   type="button"
                   suppressHydrationWarning
                   onClick={() => !processingStage && setCartOpen(false)}
                   aria-label="Close bag"
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DDD7CB] bg-[#FFFFFF] text-[#6A655D] transition-colors hover:border-[#111110] hover:text-[#111110]"
+                  className={cn(
+                    "flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-colors",
+                    isPriveRoute
+                      ? "border-white/15 bg-white/[0.04] text-[#C9A96E] hover:border-[#C9A96E]"
+                      : "border-[#DDD7CB] bg-[#FFFFFF] text-[#6A655D] hover:border-[#111110] hover:text-[#111110]"
+                  )}
                 >
                   <X className="h-4 w-4 stroke-[1.75]" />
                 </button>
@@ -530,31 +582,57 @@ export default function VaultBagDrawer() {
               {/* Drawer Content */}
               {cart.length === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
-                  <p className="font-mono text-[10px] tracking-[0.2em] text-muted uppercase">
-                    KNITX · Drops &amp; Core
+                  <p
+                    className={cn(
+                      "font-mono text-[10px] tracking-[0.22em] uppercase",
+                      isPriveRoute ? "text-[#C9A96E]" : "text-[#6A655D]"
+                    )}
+                  >
+                    {isPriveRoute ? "KNITX PRIVÉ · SALON BAG" : "KNITX · CORE & ATELIER"}
                   </p>
-                  <h3 className="mt-3 font-syne text-2xl font-extrabold uppercase tracking-[-0.02em] text-ink">
+                  <h3
+                    className={cn(
+                      "mt-3 font-editorial text-3xl italic tracking-[-0.01em]",
+                      isPriveRoute ? "text-[#F5F0E8]" : "text-[#111110]"
+                    )}
+                  >
                     Your bag is empty.
                   </h3>
-                  <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">
-                    Explore the current drop or heavyweight Core wardrobe to
-                    reserve numbered silhouettes before editions close.
+                  <p
+                    className={cn(
+                      "mt-3 max-w-xs text-sm leading-relaxed",
+                      isPriveRoute ? "text-[#9D9589]" : "text-[#6A655D]"
+                    )}
+                  >
+                    {isPriveRoute
+                      ? "Explore numbered Privé releases and handmade 1-of-1 editions cut strictly to order."
+                      : "Explore the heavyweight KNITX Core wardrobe or build a coordinated monochrome set."}
                   </p>
                   <div className="mt-8 flex flex-col gap-2.5 sm:flex-row">
                     <Link
-                      href={releaseHref}
+                      href={emptyPrimaryHref}
                       onClick={() => setCartOpen(false)}
-                      className="inline-flex items-center justify-center gap-2.5 bg-ink px-7 py-3.5 text-xs font-medium tracking-[0.12em] text-paper uppercase transition-opacity hover:opacity-88"
+                      className={cn(
+                        "inline-flex items-center justify-center gap-2.5 px-7 py-3.5 font-mono text-[11px] font-bold tracking-[0.16em] uppercase transition-opacity hover:opacity-90",
+                        isPriveRoute
+                          ? "bg-[#C9A96E] text-[#070709]"
+                          : "bg-[#111110] text-[#FAF9F7]"
+                      )}
                     >
-                      <span>Explore Drops</span>
+                      <span>{emptyPrimaryLabel}</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                     <Link
-                      href="/core"
+                      href={isPriveRoute ? "/core" : "/prive"}
                       onClick={() => setCartOpen(false)}
-                      className="inline-flex items-center justify-center gap-2 border border-ink/20 px-6 py-3.5 text-xs font-medium tracking-[0.12em] text-ink uppercase transition-colors hover:border-ink"
+                      className={cn(
+                        "inline-flex items-center justify-center gap-2 border px-6 py-3.5 font-mono text-[11px] font-semibold tracking-[0.16em] uppercase transition-colors",
+                        isPriveRoute
+                          ? "border-white/20 text-[#F5F0E8] hover:border-[#C9A96E]"
+                          : "border-[#111110]/20 text-[#111110] hover:border-[#111110]"
+                      )}
                     >
-                      <span>Core Wardrobe</span>
+                      <span>{isPriveRoute ? "KNITX Core" : "KNITX Privé"}</span>
                     </Link>
                   </div>
                 </div>

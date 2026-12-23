@@ -1,14 +1,27 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Lock, Play, Sparkles, Unlock } from "lucide-react";
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from "framer-motion";
+import { ArrowDown, ArrowRight, Check, Lock, Play, Sparkles, Unlock } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useVault } from "@/context/VaultContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import { EmbeddedTrailerModal } from "@/components/ComingSoonGateView";
+import {
+  KineticMaskReveal,
+  LivingFoundingPass3D,
+  MagneticButton,
+  ScrollParallaxPlate,
+} from "@/components/flagship/KineticMotionPrimitives";
 import { isFutureLaunchDate } from "@/lib/core-catalog";
 import {
+  FLAGSHIP_MEDIA,
   cleanFlagshipText,
   formatDropEditionLabel,
   getFlagshipProductImage,
@@ -37,6 +50,285 @@ function computeCountdownParts(launchDateIso?: string): CountdownParts | null {
   };
 }
 
+function PriveMonolithHero({
+  heroBg,
+  priveName,
+  priveEyebrow,
+  priveTagline,
+  palette,
+  trailerEnabled,
+  coreEnabled,
+  mounted,
+  countdown,
+  onExploreDrops,
+  onOpenFilm,
+  onScrollApply,
+}: {
+  heroBg: string;
+  priveName: string;
+  priveEyebrow: string;
+  priveTagline: string;
+  palette: {
+    bg: string;
+    surface: string;
+    ink: string;
+    muted: string;
+    accent: string;
+    accentForeground: string;
+    border: string;
+  };
+  trailerEnabled: boolean;
+  coreEnabled: boolean;
+  mounted: boolean;
+  countdown: CountdownParts | null;
+  onExploreDrops: () => void;
+  onOpenFilm: () => void;
+  onScrollApply: () => void;
+}) {
+  const prefersReduced = useReducedMotion();
+  const heroRef = useRef<HTMLElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [heroAura, setHeroAura] = useState({ x: 50, y: 45, active: false });
+
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const bgScale = useTransform(scrollYProgress, [0, 1], [1.02, 1.14]);
+  const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "8%"]);
+  const monographOpacity = useTransform(scrollYProgress, [0, 0.7], [0.22, 0.03]);
+
+  // 60fps HTML5 Canvas obsidian silk & champagne-gold atmospheric dust drift
+  useEffect(() => {
+    if (prefersReduced) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let rafId = 0;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const resize = () => {
+      canvas.width = Math.floor(canvas.offsetWidth * dpr);
+      canvas.height = Math.floor(canvas.offsetHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+
+    const particles = Array.from({ length: 34 }, (_, i) => ({
+      x: ((i * 97) % 100) / 100,
+      y: ((i * 53) % 100) / 100,
+      r: 0.7 + (i % 3) * 0.55,
+      vx: ((i % 2 === 0 ? 1 : -1) * (0.00008 + (i % 5) * 0.000025)),
+      vy: -(0.0001 + (i % 4) * 0.000035),
+      alpha: 0.14 + (i % 4) * 0.09,
+    }));
+
+    const draw = () => {
+      const w = canvas.offsetWidth;
+      const h = canvas.offsetHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0) p.x = 1;
+        if (p.x > 1) p.x = 0;
+        if (p.y < 0) p.y = 1;
+        if (p.y > 1) p.y = 0;
+
+        ctx.beginPath();
+        ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(201, 169, 110, ${p.alpha})`;
+        ctx.fill();
+      }
+      rafId = window.requestAnimationFrame(draw);
+    };
+    rafId = window.requestAnimationFrame(draw);
+    window.addEventListener("resize", resize);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resize);
+    };
+  }, [prefersReduced]);
+
+  return (
+    <section
+      id="kx-prive-hero"
+      ref={heroRef}
+      data-kx-chapter="01"
+      data-kx-chapter-label="Privé Monolith"
+      onMouseMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        setHeroAura({
+          x: ((e.clientX - rect.left) / rect.width) * 100,
+          y: ((e.clientY - rect.top) / rect.height) * 100,
+          active: true,
+        });
+      }}
+      onMouseLeave={() => setHeroAura((prev) => ({ ...prev, active: false }))}
+      className="relative h-[128svh] w-full bg-[#070709]"
+    >
+      <div className="sticky top-0 flex h-[100svh] min-h-[680px] w-full flex-col justify-end overflow-hidden bg-[#070709]">
+        {/* Scroll-Linked Obsidian Backdrop */}
+        <motion.div
+          style={prefersReduced ? undefined : { scale: bgScale, y: bgY }}
+          className="absolute inset-0 will-change-transform"
+        >
+          <img
+            src={heroBg}
+            alt={priveName}
+            className="h-full w-full object-cover object-center opacity-62"
+          />
+        </motion.div>
+
+        {/* Atmospheric 60fps Champagne-Gold Dust Canvas */}
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[3] h-full w-full"
+        />
+
+        {/* Cursor-Tracking Golden Light Cone */}
+        <div
+          aria-hidden="true"
+          style={{
+            opacity: heroAura.active ? 1 : 0.45,
+            background: `radial-gradient(540px circle at ${heroAura.x}% ${heroAura.y}%, rgba(201,169,110,0.28), transparent 68%)`,
+          }}
+          className="pointer-events-none absolute inset-0 z-[4] transition-opacity duration-300"
+        />
+
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[5]"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(7,7,9,0.58) 0%, rgba(7,7,9,0.28) 42%, rgba(7,7,9,0.96) 100%)",
+          }}
+        />
+
+        {/* Hairline Architectural Privé Monograph Watermark */}
+        <motion.div
+          aria-hidden="true"
+          style={prefersReduced ? { opacity: 0.14 } : { opacity: monographOpacity }}
+          className="pointer-events-none absolute inset-x-0 top-[22%] z-[6] hidden select-none flex-col items-center justify-center sm:flex"
+        >
+          <span className="font-mono text-[11px] uppercase tracking-[0.65em] text-[#C9A96E]">
+            P R I V É · 0 1
+          </span>
+          <div className="mt-3 h-px w-44 bg-gradient-to-r from-transparent via-[#C9A96E]/60 to-transparent" />
+        </motion.div>
+
+        {/* Foreground Editorial Composition */}
+        <div className="relative z-10 mx-auto w-full max-w-[1600px] px-4 pt-24 pb-12 sm:px-8 sm:pb-16">
+          <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-3xl">
+              <KineticMaskReveal immediate delay={0.04}>
+                <div
+                  style={{ color: palette.accent }}
+                  className="inline-flex items-center gap-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.28em]"
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{ backgroundColor: palette.accent }}
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  />
+                  <span>{priveEyebrow}</span>
+                </div>
+              </KineticMaskReveal>
+
+              <KineticMaskReveal immediate delay={0.1}>
+                <h1 className="mt-4 font-editorial text-5xl leading-[0.9] font-normal italic tracking-[-0.02em] text-[#F5F0E8] sm:text-7xl lg:text-[98px]">
+                  {priveName}
+                </h1>
+              </KineticMaskReveal>
+
+              <KineticMaskReveal immediate delay={0.16}>
+                <p
+                  style={{ color: palette.muted }}
+                  className="mt-4 max-w-xl text-sm leading-relaxed sm:text-base"
+                >
+                  {priveTagline}
+                </p>
+              </KineticMaskReveal>
+
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <MagneticButton
+                  type="button"
+                  onClick={onExploreDrops}
+                  variant="champagne"
+                  cursorLabel="DROPS"
+                >
+                  <span>Explore Drops</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </MagneticButton>
+
+                {trailerEnabled ? (
+                  <MagneticButton
+                    type="button"
+                    onClick={onOpenFilm}
+                    variant="outline-light"
+                    cursorLabel="PLAY FILM"
+                    className="border-[#C9A96E]/55"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    <span>Screen Privé Film</span>
+                  </MagneticButton>
+                ) : null}
+
+                <MagneticButton
+                  type="button"
+                  onClick={onScrollApply}
+                  variant="ghost"
+                  cursorLabel="APPLY"
+                  className="border border-white/15 bg-black/35 text-[#E7D6B6] hover:border-[#C9A96E]/60"
+                >
+                  <span>Apply for Membership</span>
+                  <ArrowDown className="h-3.5 w-3.5" />
+                </MagneticButton>
+
+                {coreEnabled ? (
+                  <Link
+                    href="/core"
+                    className="inline-flex h-12 items-center px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#9D9589] transition-colors hover:text-[#F5F0E8]"
+                  >
+                    ← KNITX Core
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+
+            {mounted && countdown !== null ? (
+              <div
+                style={{ borderColor: palette.border }}
+                className="self-start border-l pl-5 text-left lg:self-end lg:border-r lg:border-l-0 lg:pr-5 lg:pl-0 lg:text-right"
+              >
+                <div
+                  style={{ color: palette.accent }}
+                  className="font-mono text-[9px] font-bold uppercase tracking-[0.24em]"
+                >
+                  NEXT SALON RELEASE
+                </div>
+                <div className="mt-1.5 font-mono text-2xl font-bold tracking-[0.12em] tabular-nums sm:text-3xl">
+                  {`${countdown.days} : ${countdown.hours} : ${countdown.minutes} : ${countdown.seconds}`}
+                </div>
+                <div
+                  style={{ color: palette.muted }}
+                  className="mt-1 font-mono text-[8px] uppercase tracking-[0.22em]"
+                >
+                  DD · HH · MM · SS
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function FlagshipPriveClient({
   drop,
   products,
@@ -52,10 +344,12 @@ export default function FlagshipPriveClient({
   const [countdown, setCountdown] = useState<CountdownParts | null>(null);
   const [trailerOpen, setTrailerOpen] = useState(false);
   const [tierFilter, setTierFilter] = useState<"all" | "one-of-one" | "small-batch">("all");
+  const [hoveredWorldIdx, setHoveredWorldIdx] = useState<number | null>(null);
 
   // Private Community Application / Glimpse Notice State
   const [registryName, setRegistryName] = useState("");
   const [registryEmail, setRegistryEmail] = useState("");
+  const [registryHandle, setRegistryHandle] = useState("");
   const [registryBusy, setRegistryBusy] = useState(false);
   const [registrySuccess, setRegistrySuccess] = useState<string | null>(null);
   const [registryError, setRegistryError] = useState<string | null>(null);
@@ -140,12 +434,18 @@ export default function FlagshipPriveClient({
     }
     setRegistryBusy(true);
     try {
+      const combinedName = [
+        registryName.trim(),
+        registryHandle.trim() ? `(${registryHandle.trim()})` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
       const res = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: trimmed,
-          ...(registryName.trim() ? { name: registryName.trim() } : {}),
+          ...(combinedName ? { name: combinedName } : {}),
           source: "prive_application",
           pageKey: "prive",
         }),
@@ -165,6 +465,7 @@ export default function FlagshipPriveClient({
         );
         setRegistryEmail("");
         setRegistryName("");
+        setRegistryHandle("");
       }
     } catch {
       setRegistryError("Network error while submitting application.");
@@ -232,218 +533,169 @@ export default function FlagshipPriveClient({
     },
   ];
 
+  const scrollToApply = () => {
+    const el = document.getElementById("prive-apply");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const gsmRangeLabel =
+    config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM";
+
+  const priveWorlds = [
+    {
+      num: "01",
+      title: "Exclusive Drops",
+      eyebrow: "NUMBERED RELEASES",
+      desc: "1-of-1 outerwear & strictly numbered small-batch capsules cut only when claimed.",
+      href: "/drops",
+      image: FLAGSHIP_MEDIA.dropsShadowRunway,
+      cursor: "DROPS",
+    },
+    {
+      num: "02",
+      title: "Editions Archive",
+      eyebrow: "PERMANENT LEDGER",
+      desc: "Sequential release history & retired pattern blocks documented across India.",
+      href: "/archive",
+      image: FLAGSHIP_MEDIA.knit1of1,
+      cursor: "ARCHIVE",
+    },
+    {
+      num: "03",
+      title: "Community Ballot",
+      eyebrow: "COLLECTOR CURATION",
+      desc: "UID-verified member voting deciding which prototypes enter upcoming production.",
+      href: "/vote",
+      image: FLAGSHIP_MEDIA.chainStitchTee,
+      cursor: "VOTE",
+    },
+    {
+      num: "04",
+      title: "Creator Residency",
+      eyebrow: "OPEN SUBMISSIONS",
+      desc: "Independent garment concept submissions reviewed directly by the studio.",
+      href: "/submit",
+      image: FLAGSHIP_MEDIA.atelierSunlit,
+      cursor: "SUBMIT",
+    },
+  ];
+
   return (
     <div
       style={{ backgroundColor: palette.bg, color: palette.ink }}
       className="min-h-screen overflow-x-clip"
     >
-      {/* ACT 1 — 100svh PRIVÉ SALON HERO */}
-      <section className="relative flex min-h-[100svh] w-full flex-col justify-end overflow-hidden bg-[#070709]">
-        <img
-          src={heroBg}
-          alt={priveConfig?.name || "KNITX PRIVÉ"}
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-70"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(7,7,9,0.55) 0%, rgba(7,7,9,0.28) 40%, rgba(7,7,9,0.94) 100%)",
-          }}
-        />
+      {/* ACT 1 — PINNED SCROLL-DRIVEN MONOLITH HERO + ATMOSPHERIC CANVAS */}
+      <PriveMonolithHero
+        heroBg={heroBg}
+        priveName={priveConfig?.name || "KNITX Privé"}
+        priveEyebrow={
+          priveConfig?.eyebrow || "KNITX PRIVÉ · EXCLUSIVE DROPS & SALON"
+        }
+        priveTagline={
+          priveConfig?.tagline ||
+          "Numbered handmade drops, 1-of-1 archive pieces, and exclusive community releases."
+        }
+        palette={palette}
+        trailerEnabled={priveConfig?.trailerEnabled !== false}
+        coreEnabled={coreEnabled}
+        mounted={mounted}
+        countdown={countdown}
+        onExploreDrops={scrollToCollection}
+        onOpenFilm={() => setTrailerOpen(true)}
+        onScrollApply={scrollToApply}
+      />
 
-        <div className="relative z-10 mx-auto w-full max-w-[1600px] px-4 pt-24 pb-12 sm:px-8 sm:pb-16">
-          <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-3xl">
-              <div
-                style={{ color: palette.accent }}
-                className="inline-flex items-center gap-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.26em]"
-              >
-                <span
-                  aria-hidden="true"
-                  style={{ backgroundColor: palette.accent }}
-                  className="h-1.5 w-1.5 shrink-0"
-                />
-                <span>
-                  {priveConfig?.eyebrow ||
-                    "KNITX PRIVÉ · EXCLUSIVE DROPS & SALON"}
-                </span>
-              </div>
-
-              <h1 className="mt-4 font-editorial text-5xl leading-[0.9] font-normal italic tracking-[-0.02em] sm:text-7xl lg:text-8xl">
-                {priveConfig?.name || "KNITX PRIVÉ"}
-              </h1>
-
-              <p
-                style={{ color: palette.muted }}
-                className="mt-4 max-w-xl text-sm leading-relaxed sm:text-base"
-              >
-                {priveConfig?.tagline ||
-                  "Numbered handmade drops, 1-of-1 archive pieces, and exclusive community releases."}
-              </p>
-
-              <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-                <button
-                  type="button"
-                  suppressHydrationWarning
-                  onClick={scrollToCollection}
-                  style={{
-                    backgroundColor: palette.accent,
-                    color: palette.accentForeground,
-                  }}
-                  className="inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 px-6 font-mono text-[11px] font-bold uppercase tracking-[0.2em] transition-opacity hover:opacity-90"
-                >
-                  <span>ENTER EXCLUSIVE DROPS</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-
-                {priveConfig?.trailerEnabled !== false ? (
-                  <button
-                    type="button"
-                    suppressHydrationWarning
-                    onClick={() => setTrailerOpen(true)}
-                    style={{
-                      borderColor: palette.accent,
-                      color: palette.ink,
-                    }}
-                    className="inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 border bg-black/45 px-6 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] backdrop-blur-sm transition-colors hover:bg-white hover:text-[#070709]"
-                  >
-                    <Play className="h-3.5 w-3.5 fill-current" />
-                    <span>WATCH PRIVÉ FILM</span>
-                  </button>
-                ) : null}
-
-                {coreEnabled ? (
-                  <Link
-                    href="/core"
-                    style={{
-                      borderColor: palette.border,
-                      color: palette.muted,
-                    }}
-                    className="inline-flex min-h-[46px] items-center justify-center border bg-black/40 px-5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] backdrop-blur-sm transition-colors hover:border-white hover:text-white"
-                  >
-                    ← SWITCH TO KNITX CORE
-                  </Link>
-                ) : null}
-              </div>
-            </div>
-
-            {mounted && countdown !== null ? (
-              <div
-                style={{ borderColor: palette.border }}
-                className="self-start border-l pl-5 text-left lg:self-end lg:border-r lg:border-l-0 lg:pr-5 lg:pl-0 lg:text-right"
-              >
-                <div
-                  style={{ color: palette.accent }}
-                  className="font-mono text-[9px] font-bold uppercase tracking-[0.24em]"
-                >
-                  NEXT SALON RELEASE
-                </div>
-                <div className="mt-1.5 font-mono text-2xl font-bold tracking-[0.12em] tabular-nums sm:text-3xl">
-                  {`${countdown.days} : ${countdown.hours} : ${countdown.minutes} : ${countdown.seconds}`}
-                </div>
-                <div
-                  style={{ color: palette.muted }}
-                  className="mt-1 font-mono text-[8px] uppercase tracking-[0.22em]"
-                >
-                  DD · HH · MM · SS
-                </div>
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </section>
-
-      {/* PRIVÉ WORLDS — 4-Column Luxury House Routing Strip */}
+      {/* ACT 2 — 4-COLUMN EXPANDING ARCHITECTURAL PRIVÉ WORLDS CURTAIN */}
       <section
-        style={{
-          backgroundColor: palette.surface,
-          borderColor: palette.border,
-        }}
-        className="border-t py-10 sm:py-12"
+        id="kx-prive-worlds"
+        data-kx-chapter="02"
+        data-kx-chapter-label="Privé Worlds"
+        style={{ borderColor: palette.border }}
+        className="overflow-x-clip border-t bg-[#070709]"
       >
-        <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-            <span
-              style={{ color: palette.accent }}
-              className="font-mono text-[10px] font-bold uppercase tracking-[0.22em]"
-            >
-              PRIVÉ WORLDS
-            </span>
-            <span
-              style={{ color: palette.muted }}
-              className="font-mono text-[10px] uppercase tracking-[0.16em]"
-            >
-              CURATED EDITIONS · ARCHIVE · BALLOT · RESIDENCY
-            </span>
-          </div>
-
-          <div
-            style={{ borderColor: palette.border }}
-            className="grid grid-cols-1 divide-y border sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between px-4 py-5 sm:px-8">
+          <span
+            style={{ color: palette.accent }}
+            className="font-mono text-[10px] font-bold uppercase tracking-[0.26em]"
           >
-            {(
-              [
-                {
-                  num: "01",
-                  title: "EXCLUSIVE DROPS",
-                  desc: "1-of-1 outerwear & numbered micro-batches",
-                  href: "/drops",
-                },
-                {
-                  num: "02",
-                  title: "EDITIONS ARCHIVE",
-                  desc: "Permanent sequential release ledger",
-                  href: "/archive",
-                },
-                {
-                  num: "03",
-                  title: "COMMUNITY BALLOT",
-                  desc: "Collector curation for upcoming drops",
-                  href: "/vote",
-                },
-                {
-                  num: "04",
-                  title: "CREATOR RESIDENCY",
-                  desc: "Independent garment concept submissions",
-                  href: "/submit",
-                },
-              ] as const
-            ).map((world) => (
+            02 · PRIVÉ WORLDS · ARCHITECTURAL CURTAIN
+          </span>
+          <span
+            style={{ color: palette.muted }}
+            className="hidden font-mono text-[10px] uppercase tracking-[0.18em] sm:inline"
+          >
+            HOVER ANY CHAPTER TO EXPAND
+          </span>
+        </div>
+
+        <div className="flex min-h-[72svh] flex-col border-t border-white/10 lg:flex-row">
+          {priveWorlds.map((world, idx) => {
+            const isDimmed = hoveredWorldIdx !== null && hoveredWorldIdx !== idx;
+            return (
               <Link
                 key={world.num}
                 href={world.href}
-                style={{ borderColor: palette.border }}
-                className="group flex flex-col justify-between gap-4 p-5 transition-colors hover:bg-black/35 sm:p-6"
+                data-cursor={world.cursor}
+                onMouseEnter={() => setHoveredWorldIdx(idx)}
+                onMouseLeave={() => setHoveredWorldIdx(null)}
+                onFocus={() => setHoveredWorldIdx(idx)}
+                onBlur={() => setHoveredWorldIdx(null)}
+                className={cn(
+                  "group relative flex min-h-[340px] flex-1 flex-col justify-end overflow-hidden border-b border-white/10 bg-[#0B0B0E] transition-[flex,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:min-h-[72svh] lg:flex-1 lg:border-r lg:border-b-0 lg:last:border-r-0 lg:hover:flex-[1.55]",
+                  isDimmed ? "lg:opacity-65" : "opacity-100"
+                )}
               >
-                <div>
-                  <span
-                    style={{ color: palette.accent }}
-                    className="font-mono text-[10px] font-bold uppercase tracking-[0.2em]"
-                  >
-                    {world.num}
-                  </span>
-                  <h2 className="mt-1.5 font-editorial text-2xl italic group-hover:underline">
-                    {world.title}
-                  </h2>
-                  <p
-                    style={{ color: palette.muted }}
-                    className="mt-1.5 text-xs leading-relaxed"
-                  >
-                    {world.desc}
-                  </p>
-                </div>
-                <span
-                  style={{ color: palette.ink }}
-                  className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
+                <ScrollParallaxPlate
+                  className="absolute inset-0 h-full w-full"
+                  offsetY={["-6%", "6%"]}
+                  scaleRange={[1.14, 1.03]}
                 >
-                  <span>ENTER</span>
-                  <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
-                </span>
+                  <img
+                    src={world.image}
+                    alt={world.title}
+                    className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.05]"
+                  />
+                </ScrollParallaxPlate>
+
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070709]/95 via-[#070709]/45 to-[#070709]/25 transition-opacity duration-500 group-hover:opacity-85"
+                />
+
+                {/* Top Gold Index Badge */}
+                <div className="relative z-10 flex h-full flex-col justify-between p-6 sm:p-8">
+                  <div className="flex items-center justify-between">
+                    <span
+                      style={{ color: palette.accent }}
+                      className="font-mono text-xs font-bold tracking-[0.24em]"
+                    >
+                      {world.num}
+                    </span>
+                    <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-white/55 transition-colors group-hover:text-[#C9A96E]">
+                      {world.eyebrow}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h2 className="font-editorial text-3xl italic leading-tight text-[#F5F0E8] transition-colors group-hover:text-[#E7D6B6] sm:text-4xl">
+                      {world.title}
+                    </h2>
+                    <p className="mt-2.5 max-w-xs text-xs leading-relaxed text-[#B5AEA2]">
+                      {world.desc}
+                    </p>
+                    <span
+                      style={{ color: palette.accent }}
+                      className="mt-5 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.2em]"
+                    >
+                      <span>ENTER CHAPTER</span>
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+                    </span>
+                  </div>
+                </div>
               </Link>
-            ))}
-          </div>
+            );
+          })}
         </div>
       </section>
 
@@ -478,40 +730,45 @@ export default function FlagshipPriveClient({
               </h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {(
-                [
-                  { id: "all", label: `ALL (${products.length})` },
-                  { id: "one-of-one", label: "1-OF-1 ARCHIVE" },
-                  { id: "small-batch", label: "SMALL BATCH" },
-                ] as const
-              ).map((tab) => {
-                const active = tierFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    suppressHydrationWarning
-                    onClick={() => setTierFilter(tab.id)}
-                    style={
-                      active
-                        ? {
-                            backgroundColor: palette.accent,
-                            color: palette.accentForeground,
-                            borderColor: palette.accent,
-                          }
-                        : {
-                            backgroundColor: palette.surface,
-                            color: palette.muted,
-                            borderColor: palette.border,
-                          }
-                    }
-                    className="h-9 cursor-pointer border px-3.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-5 border-b border-white/10">
+                {(
+                  [
+                    { id: "all", label: `ALL (${products.length})` },
+                    { id: "one-of-one", label: "1-OF-1" },
+                    { id: "small-batch", label: "SMALL-BATCH" },
+                  ] as const
+                ).map((tab) => {
+                  const active = tierFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() => setTierFilter(tab.id)}
+                      className={cn(
+                        "relative h-10 cursor-pointer px-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] transition-colors",
+                        active
+                          ? "text-[#C9A96E]"
+                          : "text-[#9D9589] hover:text-[#F5F0E8]"
+                      )}
+                    >
+                      <span>{tab.label}</span>
+                      {active ? (
+                        <motion.span
+                          layoutId="kx-prive-tier-underline"
+                          transition={{
+                            type: "spring",
+                            stiffness: 380,
+                            damping: 30,
+                          }}
+                          className="absolute inset-x-0 bottom-0 h-[2px] bg-[#C9A96E]"
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
 
               <Link
                 href="/drops"
@@ -519,7 +776,7 @@ export default function FlagshipPriveClient({
                   borderColor: palette.border,
                   color: palette.ink,
                 }}
-                className="inline-flex h-9 items-center gap-1.5 border px-4 font-mono text-[10px] font-bold uppercase tracking-[0.16em] hover:opacity-80"
+                className="inline-flex h-9 items-center gap-1.5 border px-4 font-mono text-[10px] font-bold uppercase tracking-[0.16em] transition-colors hover:border-[#C9A96E] hover:text-[#C9A96E]"
               >
                 <span>FULL DROPS CATALOG</span>
                 <ArrowRight className="h-3 w-3" />
@@ -825,92 +1082,131 @@ export default function FlagshipPriveClient({
             ))}
           </div>
 
-          {/* Private Community Application & Waitlist Capture */}
+          {/* Act 5 — Privé Community Application + Interactive 3D Privé Black Key Card */}
           <div
-            id="prive-waitlist"
+            id="prive-apply"
+            data-kx-chapter="05"
+            data-kx-chapter-label="Privé Black Key"
             style={{ backgroundColor: palette.bg, borderColor: palette.border }}
-            className="grid grid-cols-1 items-center gap-6 border p-6 sm:p-10 lg:grid-cols-12"
+            className="grid grid-cols-1 items-center gap-10 rounded-2xl border p-6 sm:p-10 lg:grid-cols-12"
           >
             <div className="lg:col-span-6">
               <span
                 style={{ color: palette.accent }}
-                className="font-mono text-[10px] font-bold uppercase tracking-[0.22em]"
+                className="font-mono text-[10px] font-bold uppercase tracking-[0.24em]"
               >
-                APPLY FOR KNITX PRIVÉ COMMUNITY
+                05 · INVITATION REGISTRY · PRIVÉ BLACK KEY
               </span>
-              <h3 className="mt-2 font-editorial text-2xl italic sm:text-4xl">
-                Join the KNITX Privé Community
-              </h3>
+              <KineticMaskReveal delay={0.05}>
+                <h3 className="mt-2.5 font-editorial text-3xl italic sm:text-5xl">
+                  Apply for KNITX Privé
+                </h3>
+              </KineticMaskReveal>
               <p
                 style={{ color: palette.muted }}
-                className="mt-2 max-w-lg text-sm leading-relaxed"
+                className="mt-3 max-w-lg text-sm leading-relaxed"
               >
-                Submit your email and optional Instagram handle to apply for upcoming handmade releases, community ballots, and preview notices.
+                Submit your name, email, and optional Instagram handle to engrave your Privé Black Key application for upcoming handmade drops and private community ballots.
               </p>
-            </div>
 
-            <form
-              onSubmit={handleRegistrySubmit}
-              className="space-y-2.5 lg:col-span-6"
-              noValidate
-            >
-              <div className="flex flex-col gap-2.5 sm:flex-row">
+              <form
+                onSubmit={handleRegistrySubmit}
+                className="mt-6 space-y-3"
+                noValidate
+              >
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <input
+                    id="kx-prive-apply-name"
+                    type="text"
+                    suppressHydrationWarning
+                    value={registryName}
+                    onChange={(e) => setRegistryName(e.target.value)}
+                    placeholder="Full Name"
+                    aria-label="Full Name for Privé community application"
+                    style={{
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                      color: palette.ink,
+                    }}
+                    className="min-h-[48px] rounded-lg border px-4 text-sm focus:border-[#C9A96E] focus:outline-none"
+                  />
+                  <input
+                    id="kx-prive-community-email"
+                    type="email"
+                    suppressHydrationWarning
+                    value={registryEmail}
+                    onChange={(e) => setRegistryEmail(e.target.value)}
+                    placeholder="you@domain.com"
+                    aria-label="Email for Privé community application"
+                    style={{
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                      color: palette.ink,
+                    }}
+                    className="min-h-[48px] rounded-lg border px-4 text-sm focus:border-[#C9A96E] focus:outline-none"
+                  />
+                </div>
+
                 <input
+                  id="kx-prive-apply-instagram"
                   type="text"
                   suppressHydrationWarning
-                  value={registryName}
-                  onChange={(e) => setRegistryName(e.target.value)}
-                  placeholder="Name or @instagram (optional)"
-                  aria-label="Name or Instagram handle for Privé community application"
+                  value={registryHandle}
+                  onChange={(e) => setRegistryHandle(e.target.value)}
+                  placeholder="Instagram handle (optional, e.g. @handle)"
+                  aria-label="Instagram handle for Privé community application"
                   style={{
                     backgroundColor: palette.surface,
                     borderColor: palette.border,
                     color: palette.ink,
                   }}
-                  className="min-h-[46px] border px-3.5 text-sm focus:outline-none sm:w-52"
+                  className="min-h-[46px] w-full rounded-lg border px-4 text-sm focus:border-[#C9A96E] focus:outline-none"
                 />
-                <input
-                  id="kx-prive-community-email"
-                  type="email"
-                  suppressHydrationWarning
-                  value={registryEmail}
-                  onChange={(e) => setRegistryEmail(e.target.value)}
-                  placeholder="you@domain.com"
-                  aria-label="Email for Privé community application"
-                  style={{
-                    backgroundColor: palette.surface,
-                    borderColor: palette.border,
-                    color: palette.ink,
-                  }}
-                  className="min-h-[46px] flex-1 border px-4 text-sm focus:outline-none"
-                />
-                <button
+
+                <MagneticButton
                   type="submit"
-                  suppressHydrationWarning
                   disabled={registryBusy}
-                  style={{
-                    backgroundColor: palette.accent,
-                    color: palette.accentForeground,
-                  }}
-                  className="inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 px-6 font-mono text-[11px] font-bold uppercase tracking-[0.18em] transition-opacity hover:opacity-90 disabled:opacity-60"
+                  variant="champagne"
+                  size="lg"
+                  cursorLabel="APPLY"
+                  className="w-full rounded-lg"
                 >
-                  <span>{registryBusy ? "SAVING..." : "APPLY TO PRIVÉ"}</span>
+                  <span>
+                    {registryBusy ? "Engraving Application..." : "Apply for Privé Key"}
+                  </span>
                   <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              {registrySuccess || registryError ? (
-                <p
-                  aria-live="polite"
-                  style={{ color: registryError ? "#F87171" : palette.accent }}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em]"
-                  )}
-                >
-                  {registrySuccess ? <Check className="h-3.5 w-3.5" /> : null}
-                  <span>{registryError || registrySuccess}</span>
-                </p>
-              ) : null}
-            </form>
+                </MagneticButton>
+
+                {registrySuccess || registryError ? (
+                  <p
+                    aria-live="polite"
+                    style={{ color: registryError ? "#F87171" : palette.accent }}
+                    className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em]"
+                  >
+                    {registrySuccess ? <Check className="h-3.5 w-3.5" /> : null}
+                    <span>{registryError || registrySuccess}</span>
+                  </p>
+                ) : null}
+              </form>
+            </div>
+
+            <div className="lg:col-span-6">
+              <LivingFoundingPass3D
+                holderName={
+                  registryName ||
+                  registryHandle.replace(/^@/, "") ||
+                  user?.displayName ||
+                  ""
+                }
+                serialCode={registrySuccess ? "PRV-KEY-01" : "PRV-0000"}
+                gsmRangeLabel={gsmRangeLabel}
+                brandName={priveConfig?.name || "KNITX PRIVÉ"}
+                statusLabel={registrySuccess ? "APPLICATION FILED" : "PRIVÉ BLACK KEY"}
+              />
+              <p className="mt-4 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-[#7E776C]">
+                TYPE YOUR NAME TO ENGRAVE YOUR PRIVÉ BLACK KEY LIVE
+              </p>
+            </div>
           </div>
         </div>
       </section>

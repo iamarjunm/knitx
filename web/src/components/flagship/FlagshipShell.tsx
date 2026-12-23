@@ -12,6 +12,11 @@ import AmbientThemeOverlay from "@/components/AmbientThemeOverlay";
 import AnalyticsTracker from "@/components/AnalyticsTracker";
 import ComingSoonGateView from "@/components/ComingSoonGateView";
 import FounderPreviewBar from "@/components/FounderPreviewBar";
+import KnitxOpeningCurtain from "@/components/flagship/KnitxOpeningCurtain";
+import {
+  CustomAtelierCursor,
+  ScrollProgressRail,
+} from "@/components/flagship/KineticMotionPrimitives";
 import {
   HOUSE_NAV_KEYS,
   PRIVE_PAGE_KEYS,
@@ -387,48 +392,6 @@ export default function FlagshipShell({
     return <>{children}</>;
   }
 
-  if (loading) {
-    return (
-      <div
-        id="kx-boot-loader"
-        role="status"
-        aria-live="polite"
-        aria-label="Loading storefront configuration"
-        className="fixed inset-0 z-50 flex h-[100svh] w-full flex-col items-center justify-center bg-[#070709] text-[#F5F0E8]"
-      >
-        <div className="flex flex-col items-center gap-5 px-6 text-center">
-          <div className="inline-flex items-center gap-2.5 font-syne text-lg font-extrabold uppercase tracking-[0.34em]">
-            <span aria-hidden="true" className="h-1.5 w-1.5 bg-[#C9A96E]" />
-            <span>KNITX</span>
-          </div>
-          <div className="relative h-[1px] w-40 overflow-hidden bg-white/15">
-            <div className="h-full w-1/2 animate-[pulse_1.1s_ease-in-out_infinite] bg-[#C9A96E]" />
-          </div>
-          <span className="font-mono text-[9px] uppercase tracking-[0.28em] text-[#9D9589]">
-            PREPARING STOREFRONT
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  // Zero-header, zero-navbar, zero-footer full-screen Coming Soon Gate
-  if (activeGate) {
-    return (
-      <>
-        <AnalyticsTracker />
-        <ComingSoonGateView
-          gate={activeGate.gate}
-          pageKey={activeGate.pageKey}
-          onBypassGranted={() => setGateBypassed(true)}
-        />
-        {previewAuthorized ? (
-          <FounderPreviewBar onExitPreview={handleExitPreview} />
-        ) : null}
-      </>
-    );
-  }
-
   const privePalette = config.subBrands?.prive?.palette;
   const shellPalette = isPriveChrome
     ? {
@@ -477,6 +440,7 @@ export default function FlagshipShell({
   const showAnnouncement =
     mounted &&
     (announcementText.length > 0 || seasonalBadge.length > 0);
+  const headerOffset = showAnnouncement ? "92px" : "60px";
   const isTransparent =
     isHome &&
     !(mounted && scrolled) &&
@@ -491,22 +455,46 @@ export default function FlagshipShell({
     : null;
 
   return (
-    <div
-      style={{
-        backgroundColor: shellPalette.bg,
-        color: shellPalette.ink,
-      }}
-      className="kx-surface-texture min-h-screen selection:bg-[var(--kx-ink,#0A0A0A)] selection:text-[var(--kx-bg,#FFFFFF)]"
-    >
+    <>
+      {!loading ? (
+        activeGate ? (
+          <>
+            <AnalyticsTracker />
+            <ComingSoonGateView
+              gate={activeGate.gate}
+              pageKey={activeGate.pageKey}
+              onBypassGranted={() => setGateBypassed(true)}
+            />
+            {previewAuthorized ? (
+              <FounderPreviewBar onExitPreview={handleExitPreview} />
+            ) : null}
+          </>
+        ) : (
+          <div
+            style={
+              {
+                backgroundColor: shellPalette.bg,
+                color: shellPalette.ink,
+                "--kx-header-offset": headerOffset,
+              } as React.CSSProperties
+            }
+            className="kx-surface-texture min-h-screen selection:bg-[var(--kx-ink,#0A0A0A)] selection:text-[var(--kx-bg,#FFFFFF)]"
+          >
       <AnalyticsTracker />
       {mounted ? (
-        <AmbientThemeOverlay
-          effect={resolvedVisuals.ambientEffect || "none"}
-          intensity={resolvedVisuals.ambientIntensity || "subtle"}
-          accentColor={accentColor}
-          particleSpeed={resolvedVisuals.particleSpeed}
-          particleOpacity={resolvedVisuals.particleOpacity}
-        />
+        <>
+          <ScrollProgressRail
+            accentColor={isPriveChrome ? "#C9A96E" : accentColor}
+          />
+          <CustomAtelierCursor />
+          <AmbientThemeOverlay
+            effect={resolvedVisuals.ambientEffect || "none"}
+            intensity={resolvedVisuals.ambientIntensity || "subtle"}
+            accentColor={accentColor}
+            particleSpeed={resolvedVisuals.particleSpeed}
+            particleOpacity={resolvedVisuals.particleOpacity}
+          />
+        </>
       ) : null}
 
       {/* Optional Live 32px Top Announcement & Seasonal Strip */}
@@ -1353,5 +1341,10 @@ export default function FlagshipShell({
         <FounderPreviewBar onExitPreview={handleExitPreview} />
       ) : null}
     </div>
+        )
+      ) : null}
+
+      <KnitxOpeningCurtain loading={loading} brandName={brandName} />
+    </>
   );
 }

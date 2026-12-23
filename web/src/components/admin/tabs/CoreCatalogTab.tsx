@@ -108,12 +108,52 @@ export default function CoreCatalogTab({
   );
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [syncingGarmentId, setSyncingGarmentId] = useState<string | null>(null);
+  const [newCategoryInput, setNewCategoryInput] = useState("");
+
+  const coreCategories = useMemo(
+    () =>
+      Array.isArray(coreStore.categories) && coreStore.categories.length > 0
+        ? coreStore.categories
+        : ["Tee", "Cap", "Sock", "Hoodie", "Sweatshirt", "Jogger"],
+    [coreStore.categories]
+  );
 
   const updateCoreStore = (patch: Partial<CoreStoreConfig>) => {
     patchDraft("coreStore", {
       ...coreStore,
       ...patch,
     });
+  };
+
+  const handleAddCategory = () => {
+    const cleaned = newCategoryInput.trim();
+    if (!cleaned) return;
+    if (
+      coreCategories.some(
+        (c) => c.toLowerCase() === cleaned.toLowerCase()
+      )
+    ) {
+      setNewCategoryInput("");
+      return;
+    }
+    updateCoreStore({ categories: [...coreCategories, cleaned] });
+    setNewCategoryInput("");
+  };
+
+  const handleRemoveCategory = (cat: string) => {
+    const next = coreCategories.filter(
+      (c) => c.toLowerCase() !== cat.toLowerCase()
+    );
+    updateCoreStore({ categories: next });
+  };
+
+  const handleMoveCategory = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= coreCategories.length) return;
+    const next = [...coreCategories];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    updateCoreStore({ categories: next });
   };
 
   // --- Palette handlers ---
@@ -733,6 +773,98 @@ export default function CoreCatalogTab({
               })}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* 2B. Editable Core Category Tabs Manager */}
+      <section
+        id="kx-admin-core-categories"
+        className="space-y-4 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECECF0] pb-4">
+          <div className="flex items-center gap-2.5">
+            <Layers className="h-4 w-4 text-[#111114]" />
+            <div>
+              <h2 className="text-sm font-semibold text-[#111114]">
+                Core Category Tabs ({coreCategories.length})
+              </h2>
+              <p className="text-xs text-[#6B6B73]">
+                Add, remove, or reorder the category filter tabs displayed on /core.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              id="kx-admin-core-category-input"
+              type="text"
+              suppressHydrationWarning
+              value={newCategoryInput}
+              onChange={(e) => setNewCategoryInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleAddCategory();
+                }
+              }}
+              placeholder="e.g. Shorts, Jacket..."
+              aria-label="New Core category name"
+              className="h-9 w-48 rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 text-xs text-[#111114] focus:border-[#111114] focus:bg-white focus:outline-none"
+            />
+            <button
+              id="kx-admin-core-category-add"
+              type="button"
+              suppressHydrationWarning
+              onClick={handleAddCategory}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3.5 text-xs font-medium text-white hover:opacity-90"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add Category</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {coreCategories.map((cat, idx) => (
+            <div
+              key={cat}
+              data-category-item={cat}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 py-1.5 text-xs font-medium text-[#111114]"
+            >
+              <span>{cat}</span>
+              <div className="ml-1 flex items-center gap-0.5 border-l border-[#E8E8EC] pl-1.5">
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  disabled={idx === 0}
+                  onClick={() => handleMoveCategory(idx, -1)}
+                  aria-label={`Move ${cat} left`}
+                  className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-[#6B6B73] hover:bg-white hover:text-[#111114] disabled:opacity-30"
+                >
+                  <ArrowUp className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  disabled={idx === coreCategories.length - 1}
+                  onClick={() => handleMoveCategory(idx, 1)}
+                  aria-label={`Move ${cat} right`}
+                  className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-[#6B6B73] hover:bg-white hover:text-[#111114] disabled:opacity-30"
+                >
+                  <ArrowDown className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() => handleRemoveCategory(cat)}
+                  aria-label={`Remove ${cat}`}
+                  className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-[#6B6B73] hover:bg-red-50 hover:text-red-600"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 

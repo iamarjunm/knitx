@@ -325,7 +325,26 @@ export type HomeSectionType =
   | "kinetic_runway_deck"
   | "atelier_dissection"
   | "craft_before_after"
-  | "live_fabric_loom";
+  | "live_fabric_loom"
+  | "horizontal_lookbook_reel"
+  | "interactive_gsm_lab"
+  | "prive_spotlight_cinema";
+
+export type HomeLayoutPresetId =
+  | "editorial_flagship"
+  | "kinetic_runway"
+  | "core_atelier"
+  | "prive_cinema";
+
+export interface HomeLayoutPreset {
+  id: HomeLayoutPresetId;
+  shortLabel: string;
+  name: string;
+  tagline: string;
+  bestFor: string;
+  activeSectionIds: string[];
+  wireframeBlocks: string[];
+}
 
 export interface HomeSectionItem {
   id: string;
@@ -359,6 +378,7 @@ export interface SiteAccessConfig {
   navOrder: ManagedPageKey[];
   homeSections: HomeSectionItem[];
   productCardDesign: ProductCardDesign;
+  activeHomeLayoutPreset?: HomeLayoutPresetId;
 }
 
 export interface CoreColor {
@@ -1169,7 +1189,7 @@ export const DEFAULT_CORE_STORE_CONFIG: CoreStoreConfig = {
     "Heavyweight hoodies, sweatshirts, tees, and joggers in curated mineral colorways with subtle signature KNITX branding.",
   accessMode: "open",
   palette: DEFAULT_CORE_PALETTE,
-  categories: ["Hoodie", "Sweatshirt", "Jogger"],
+  categories: ["Tee", "Cap", "Sock", "Hoodie", "Sweatshirt", "Jogger"],
   collections: DEFAULT_CORE_COLLECTIONS,
   bundleDiscountInr: 0,
   setBuilderEnabled: true,
@@ -1341,6 +1361,27 @@ export const HOME_SECTION_CATALOG: ReadonlyArray<{
       "Interactive 3D-tilt brushed obsidian collector pass with live name engraving",
     repeatable: false,
   },
+  {
+    type: "horizontal_lookbook_reel",
+    defaultLabel: "Horizontal Lookbook Filmstrip",
+    description:
+      "Pinned horizontal scroll lookbook filmstrip across Core & Privé editorial plates",
+    repeatable: false,
+  },
+  {
+    type: "interactive_gsm_lab",
+    defaultLabel: "Interactive Fabric & GSM Weave Lab",
+    description:
+      "Tactile fabric density selector with animated yarn weave loupe and drape specs",
+    repeatable: false,
+  },
+  {
+    type: "prive_spotlight_cinema",
+    defaultLabel: "Cursor-Torch Privé Spotlight Salon",
+    description:
+      "Obsidian salon teaser with cursor-torch illumination and serial provenance",
+    repeatable: false,
+  },
 ];
 
 export const DEFAULT_HOME_SECTIONS: HomeSectionItem[] = [
@@ -1366,51 +1407,51 @@ export const DEFAULT_HOME_SECTIONS: HomeSectionItem[] = [
     order: 2,
   },
   {
+    id: "home-horizontal-lookbook-reel",
+    type: "horizontal_lookbook_reel",
+    label: "Horizontal Lookbook Filmstrip",
+    enabled: true,
+    order: 3,
+  },
+  {
     id: "home-atelier-dissection",
     type: "atelier_dissection",
     label: "Garment Craft Study",
     enabled: true,
-    order: 3,
+    order: 4,
   },
   {
     id: "home-atelier",
     type: "atelier",
     label: "Sunlit Atelier",
     enabled: true,
-    order: 4,
+    order: 5,
   },
   {
     id: "home-waitlist",
     type: "waitlist",
     label: "Community Waitlist",
     enabled: true,
-    order: 5,
+    order: 6,
   },
   {
-    id: "home-community-diptych",
-    type: "community_diptych",
-    label: "Vote / Submit Diptych",
+    id: "home-prive-spotlight-cinema",
+    type: "prive_spotlight_cinema",
+    label: "Cursor-Torch Privé Spotlight Salon",
     enabled: false,
-    order: 6,
+    order: 7,
+  },
+  {
+    id: "home-interactive-gsm-lab",
+    type: "interactive_gsm_lab",
+    label: "Interactive Fabric & GSM Weave Lab",
+    enabled: false,
+    order: 8,
   },
   {
     id: "home-drops",
     type: "drops",
     label: "Edition 01 Drops",
-    enabled: false,
-    order: 7,
-  },
-  {
-    id: "home-edition-vault-ticker",
-    type: "edition_vault_ticker",
-    label: "Dual Kinetic Runway Ticker",
-    enabled: false,
-    order: 8,
-  },
-  {
-    id: "home-kinetic-runway-deck",
-    type: "kinetic_runway_deck",
-    label: "Expanding Runway Curtain",
     enabled: false,
     order: 9,
   },
@@ -1422,60 +1463,81 @@ export const DEFAULT_HOME_SECTIONS: HomeSectionItem[] = [
     order: 10,
   },
   {
+    id: "home-community-diptych",
+    type: "community_diptych",
+    label: "Vote / Submit Diptych",
+    enabled: false,
+    order: 11,
+  },
+  {
+    id: "home-kinetic-runway-deck",
+    type: "kinetic_runway_deck",
+    label: "Expanding Runway Curtain",
+    enabled: false,
+    order: 12,
+  },
+  {
+    id: "home-edition-vault-ticker",
+    type: "edition_vault_ticker",
+    label: "Dual Kinetic Runway Ticker",
+    enabled: false,
+    order: 13,
+  },
+  {
     id: "home-craft-before-after",
     type: "craft_before_after",
     label: "Drops vs Core Split Curtain",
     enabled: false,
-    order: 11,
+    order: 14,
   },
   {
     id: "home-live-fabric-loom",
     type: "live_fabric_loom",
     label: "3D Collector Pass Studio",
     enabled: false,
-    order: 12,
+    order: 15,
   },
   {
     id: "home-drops-coming-soon",
     type: "drops_coming_soon",
     label: "Drops Coming Soon Showcase",
     enabled: false,
-    order: 13,
+    order: 16,
   },
   {
     id: "home-fabric-manifesto",
     type: "fabric_manifesto",
     label: "Textile & GSM Spec Bar",
     enabled: false,
-    order: 14,
+    order: 17,
   },
   {
     id: "home-lookbook-marquee",
     type: "lookbook_marquee",
     label: "Editorial Lookbook Strip",
     enabled: false,
-    order: 15,
+    order: 18,
   },
   {
     id: "home-campaign-film",
     type: "campaign_film",
     label: "Campaign Film Teaser",
     enabled: false,
-    order: 16,
+    order: 19,
   },
   {
     id: "home-manifesto-ticker",
     type: "manifesto_ticker",
     label: "Studio Manifesto Ticker",
     enabled: false,
-    order: 17,
+    order: 20,
   },
   {
     id: "home-founder-quote",
     type: "founder_quote",
     label: "House Manifesto Quote",
     enabled: false,
-    order: 18,
+    order: 21,
     customTitle: "WEIGHT YOU FEEL BEFORE YOU READ THE LABEL.",
     customSubtitle:
       "Heavyweight combed Indian terry and strictly numbered editions — cut only when claimed.",
@@ -1485,28 +1547,139 @@ export const DEFAULT_HOME_SECTIONS: HomeSectionItem[] = [
     type: "membership_perks",
     label: "Collector & Core Standards",
     enabled: false,
-    order: 19,
+    order: 22,
   },
   {
     id: "home-offer-game",
     type: "offer_game",
     label: "Interactive Offer Mini-Game",
     enabled: false,
-    order: 20,
+    order: 23,
   },
   {
     id: "home-archive-preview",
     type: "archive_preview",
     label: "Editions Archive Timeline",
     enabled: false,
-    order: 21,
+    order: 24,
   },
   {
     id: "home-social-proof-press",
     type: "social_proof_press",
     label: "House Craft Metrics Strip",
     enabled: false,
-    order: 22,
+    order: 25,
+  },
+];
+
+export const HOME_LAYOUT_PRESETS: ReadonlyArray<HomeLayoutPreset> = [
+  {
+    id: "editorial_flagship",
+    shortLabel: "Default 1",
+    name: "Editorial Flagship",
+    tagline:
+      "Balanced 7-act house narrative from sunlit hero & filmstrip to craft study and founding pass.",
+    bestFor:
+      "Brand launch, full Core & Privé storytelling, and waitlist capture",
+    activeSectionIds: [
+      "home-hero",
+      "home-split-campaign-feature",
+      "home-core-spotlight-grid",
+      "home-horizontal-lookbook-reel",
+      "home-atelier-dissection",
+      "home-atelier",
+      "home-waitlist",
+    ],
+    wireframeBlocks: [
+      "Hero",
+      "Two Houses",
+      "Core Grid",
+      "Filmstrip",
+      "Craft Study",
+      "Atelier",
+      "Waitlist",
+    ],
+  },
+  {
+    id: "kinetic_runway",
+    shortLabel: "Default 2",
+    name: "Kinetic Runway",
+    tagline:
+      "High-motion runway curtain, kinetic ticker, pinned horizontal filmstrip, and collector salon.",
+    bestFor:
+      "Campaign premieres, visual lookbook drops, and kinetic motion showcases",
+    activeSectionIds: [
+      "home-hero",
+      "home-edition-vault-ticker",
+      "home-kinetic-runway-deck",
+      "home-horizontal-lookbook-reel",
+      "home-prive-spotlight-cinema",
+      "home-campaign-film",
+      "home-waitlist",
+    ],
+    wireframeBlocks: [
+      "Hero",
+      "Runway Ticker",
+      "Runway Curtain",
+      "Filmstrip",
+      "Privé Salon",
+      "Film",
+      "Waitlist",
+    ],
+  },
+  {
+    id: "core_atelier",
+    shortLabel: "Default 3",
+    name: "Core Atelier Boutique",
+    tagline:
+      "Shop-first Core catalog spotlight paired with the Interactive GSM Weave Lab and garment craft.",
+    bestFor:
+      "Everyday Core releases, fabric education, and direct add-to-bag flow",
+    activeSectionIds: [
+      "home-hero",
+      "home-core-spotlight-grid",
+      "home-interactive-gsm-lab",
+      "home-atelier-dissection",
+      "home-core",
+      "home-atelier",
+      "home-waitlist",
+    ],
+    wireframeBlocks: [
+      "Hero",
+      "Core Grid",
+      "GSM Lab",
+      "Craft Study",
+      "Core Wardrobe",
+      "Atelier",
+      "Waitlist",
+    ],
+  },
+  {
+    id: "prive_cinema",
+    shortLabel: "Default 4",
+    name: "Privé Cinema & Hype",
+    tagline:
+      "Obsidian collector sanctuary with cursor-torch spotlight, Editions reveal, and Community Ballot.",
+    bestFor:
+      "Limited numbered editions, 1-of-1 previews, and invitation-only Privé waves",
+    activeSectionIds: [
+      "home-hero",
+      "home-prive-spotlight-cinema",
+      "home-drops",
+      "home-horizontal-lookbook-reel",
+      "home-community-diptych",
+      "home-archive-preview",
+      "home-waitlist",
+    ],
+    wireframeBlocks: [
+      "Hero",
+      "Privé Salon",
+      "Editions",
+      "Filmstrip",
+      "Vote / Submit",
+      "Archive",
+      "Waitlist",
+    ],
   },
 ];
 
@@ -1772,6 +1945,7 @@ export const DEFAULT_SITE_ACCESS: SiteAccessConfig = {
   navOrder: [...NAV_PAGE_KEYS],
   homeSections: DEFAULT_HOME_SECTIONS.map((s) => ({ ...s })),
   productCardDesign: "gallery_frameless",
+  activeHomeLayoutPreset: "editorial_flagship",
 };
 
 export const DEFAULT_ENGAGEMENT_CONFIG: EngagementConfig = {
@@ -2819,7 +2993,71 @@ const VALID_HOME_SECTION_TYPES: readonly HomeSectionType[] = [
   "atelier_dissection",
   "craft_before_after",
   "live_fabric_loom",
+  "horizontal_lookbook_reel",
+  "interactive_gsm_lab",
+  "prive_spotlight_cinema",
 ];
+
+const VALID_HOME_LAYOUT_PRESETS: readonly HomeLayoutPresetId[] = [
+  "editorial_flagship",
+  "kinetic_runway",
+  "core_atelier",
+  "prive_cinema",
+];
+
+export function applyHomeLayoutPreset(
+  presetId: HomeLayoutPresetId,
+  existingSections: HomeSectionItem[] = DEFAULT_HOME_SECTIONS
+): HomeSectionItem[] {
+  const preset =
+    HOME_LAYOUT_PRESETS.find((p) => p.id === presetId) ?? HOME_LAYOUT_PRESETS[0];
+
+  const byId = new Map<string, HomeSectionItem>();
+  const orderedSource: HomeSectionItem[] = [];
+
+  for (let i = 0; i < existingSections.length; i += 1) {
+    const item = existingSections[i];
+    if (!item || typeof item.id !== "string" || byId.has(item.id)) continue;
+    const cloned: HomeSectionItem = { ...item };
+    byId.set(cloned.id, cloned);
+    orderedSource.push(cloned);
+  }
+
+  for (let i = 0; i < DEFAULT_HOME_SECTIONS.length; i += 1) {
+    const def = DEFAULT_HOME_SECTIONS[i];
+    if (!byId.has(def.id)) {
+      const cloned: HomeSectionItem = { ...def };
+      byId.set(cloned.id, cloned);
+      orderedSource.push(cloned);
+    }
+  }
+
+  const activeSet = new Set<string>(preset.activeSectionIds);
+  const result: HomeSectionItem[] = [];
+
+  for (let i = 0; i < preset.activeSectionIds.length; i += 1) {
+    const id = preset.activeSectionIds[i];
+    const match = byId.get(id);
+    if (!match) continue;
+    result.push({
+      ...match,
+      enabled: true,
+      order: result.length,
+    });
+  }
+
+  for (let i = 0; i < orderedSource.length; i += 1) {
+    const item = orderedSource[i];
+    if (activeSet.has(item.id)) continue;
+    result.push({
+      ...item,
+      enabled: false,
+      order: result.length,
+    });
+  }
+
+  return result;
+}
 
 const VALID_PRODUCT_CARD_DESIGNS: readonly ProductCardDesign[] = [
   "gallery_frameless",
@@ -2949,6 +3187,12 @@ export function mergeSiteAccessConfig(
     base.productCardDesign
   );
 
+  const activeHomeLayoutPreset = asEnum(
+    rec.activeHomeLayoutPreset,
+    VALID_HOME_LAYOUT_PRESETS,
+    base.activeHomeLayoutPreset ?? "editorial_flagship"
+  );
+
   return {
     siteWideComingSoon: asBoolean(
       rec.siteWideComingSoon,
@@ -2961,6 +3205,7 @@ export function mergeSiteAccessConfig(
     navOrder,
     homeSections,
     productCardDesign,
+    activeHomeLayoutPreset,
   };
 }
 
@@ -3022,8 +3267,16 @@ export function mergeCoreStoreConfig(
         .map((col, idx): CoreCollection => ({ ...col, order: idx }))
     : base.collections.map((c, idx): CoreCollection => ({ ...c, order: idx }));
 
-  const categories = Array.isArray(rec.categories)
-    ? rec.categories.filter((c): c is string => typeof c === "string")
+  const hasExplicitCategories = Array.isArray(rec.categories);
+  const categories = hasExplicitCategories
+    ? Array.from(
+        new Set(
+          (rec.categories as unknown[])
+            .filter((c): c is string => typeof c === "string")
+            .map((c) => c.trim())
+            .filter(Boolean)
+        )
+      )
     : [...base.categories];
 
   const garments: CoreGarment[] | undefined = Array.isArray(rec.garments)
@@ -3094,7 +3347,7 @@ export function mergeCoreStoreConfig(
     subtitle: asString(rec.subtitle, base.subtitle),
     accessMode,
     palette: palette.length > 0 ? palette : base.palette.map((c) => ({ ...c })),
-    categories: categories.length > 0 ? categories : [...base.categories],
+    categories: hasExplicitCategories ? categories : [...base.categories],
     collections:
       collections.length > 0
         ? collections

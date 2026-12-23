@@ -27,14 +27,17 @@ import {
   DEFAULT_LAUNCH_SEQUENCE,
   DEFAULT_PREVIEW_ACCESS,
   DEFAULT_SUB_BRANDS_CONFIG,
+  HOME_LAYOUT_PRESETS,
   HOME_SECTION_CATALOG,
   MANAGED_PAGE_KEYS,
   PRODUCT_CARD_DESIGNS,
+  applyHomeLayoutPreset,
   applyLaunchPhasePreset,
   reorderOrderedItems,
   type ComingSoonGate,
   type CoreSubBrandConfig,
   type GateStatus,
+  type HomeLayoutPresetId,
   type HomeSectionItem,
   type HomeSectionType,
   type LaunchPhaseEntry,
@@ -451,10 +454,26 @@ export default function PagesComingSoonTab({
   };
 
   const handleResetHomeSections = () => {
-    setHomeSections(
-      DEFAULT_HOME_SECTIONS.map((item, idx) => ({ ...item, order: idx }))
+    const resetSections = applyHomeLayoutPreset(
+      "editorial_flagship",
+      DEFAULT_HOME_SECTIONS
     );
+    updateSiteAccess({
+      homeSections: resetSections,
+      activeHomeLayoutPreset: "editorial_flagship",
+    });
   };
+
+  const handleApplyHomePreset = (presetId: HomeLayoutPresetId) => {
+    const nextSections = applyHomeLayoutPreset(presetId, homeSections);
+    updateSiteAccess({
+      homeSections: nextSections,
+      activeHomeLayoutPreset: presetId,
+    });
+  };
+
+  const activeHomePresetId: HomeLayoutPresetId =
+    siteAccess.activeHomeLayoutPreset || "editorial_flagship";
 
   const enabledCount = homeSections.filter((s) => s.enabled).length;
   const hiddenCount = Math.max(0, homeSections.length - enabledCount);
@@ -1454,41 +1473,40 @@ export default function PagesComingSoonTab({
       {/* 2. Homepage Section Builder (Add, Subtract, Reorder, Show/Hide) */}
       <section
         id="kx-admin-home-builder"
-        className="space-y-5 rounded-[3px] border border-[#E5E5E7] bg-[#FFFFFF] p-6"
+        className="space-y-5 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECECF0] pb-4">
           <div className="flex items-center gap-2.5">
-            <LayoutTemplate className="h-4 w-4 text-[#000000]" />
+            <LayoutTemplate className="h-4 w-4 text-[#111114]" />
             <div>
-              <h2 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
-                HOMEPAGE SECTION BUILDER ({enabledCount} ACTIVE ·{" "}
-                {hiddenCount} HIDDEN)
+              <h2 className="text-sm font-semibold text-[#111114]">
+                Homepage Section Builder ({enabledCount} active · {hiddenCount}{" "}
+                hidden)
               </h2>
-              <p className="text-[12px] text-[#666666]">
-                Reorder, enable/hide, subtract, or add editorial components on
-                /.
+              <p className="text-xs text-[#6B6B73]">
+                Switch between 4 curated Default Homepage Layouts or customize individual sections below.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {draftDirty ? (
-              <span className="rounded-[2px] border border-amber-300 bg-amber-50 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-amber-900">
-                UNSAVED CHANGES
+              <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[10px] font-medium text-amber-900">
+                Unsaved changes
               </span>
             ) : lastSavedInfo ? (
               <span
-                className={`rounded-[2px] border px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.14em] ${
+                className={`rounded-full border px-2.5 py-1 text-[10px] font-medium ${
                   lastSavedInfo.via === "error"
                     ? "border-red-300 bg-red-50 text-red-800"
                     : "border-emerald-300 bg-emerald-50 text-emerald-900"
                 }`}
               >
                 {lastSavedInfo.via === "sanity_disk"
-                  ? "SAVED · SANITY + DISK"
+                  ? "Saved · Sanity + Disk"
                   : lastSavedInfo.via === "disk"
-                    ? "SAVED · DISK"
-                    : "SAVE ERROR"}
+                    ? "Saved · Disk"
+                    : "Save error"}
               </span>
             ) : null}
 
@@ -1498,9 +1516,9 @@ export default function PagesComingSoonTab({
                 suppressHydrationWarning
                 disabled={saving}
                 onClick={onSaveNow}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] bg-[#0A0A0A] px-3.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white hover:opacity-85 disabled:opacity-50"
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
               >
-                <span>{saving ? "SAVING..." : "SAVE SEQUENCE NOW"}</span>
+                <span>{saving ? "Saving..." : "Save Sequence"}</span>
               </button>
             ) : null}
 
@@ -1508,11 +1526,101 @@ export default function PagesComingSoonTab({
               type="button"
               suppressHydrationWarning
               onClick={handleResetHomeSections}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#000000] hover:border-[#000000]"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 text-xs font-medium text-[#111114] hover:border-[#111114]"
             >
               <RotateCcw className="h-3 w-3" />
-              <span>Reset Default Layout</span>
+              <span>Reset Default 1</span>
             </button>
+          </div>
+        </div>
+
+        {/* 4 Default Homepage Layout Presets Picker */}
+        <div
+          id="kx-admin-home-presets"
+          className="space-y-3 rounded-xl border border-[#ECECF0] bg-[#FAFAFB] p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-xs font-semibold text-[#111114]">
+                Default Homepage Layout Presets (4 Flagship Architectures)
+              </h3>
+              <p className="text-[11px] text-[#6B6B73]">
+                1-click swap preserving your custom copy and banners. Click Save Sequence to publish live.
+              </p>
+            </div>
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6B6B73]">
+              ACTIVE: {activeHomePresetId.replace(/_/g, " ")}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {HOME_LAYOUT_PRESETS.map((preset) => {
+              const isSelected = activeHomePresetId === preset.id;
+              return (
+                <div
+                  key={preset.id}
+                  data-home-preset={preset.id}
+                  className={`flex flex-col justify-between rounded-xl border p-4 transition-all ${
+                    isSelected
+                      ? "border-[#0A0A0A] bg-white shadow-[0_6px_20px_rgba(0,0,0,0.06)] ring-1 ring-[#0A0A0A]"
+                      : "border-[#E8E8EC] bg-white hover:border-[#111114]/40"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#6B6B73]">
+                        {preset.shortLabel}
+                      </span>
+                      {isSelected ? (
+                        <span className="rounded-full bg-[#0A0A0A] px-2 py-0.5 text-[9.5px] font-medium text-white">
+                          Active
+                        </span>
+                      ) : (
+                        <span className="font-mono text-[9.5px] text-[#8E8E96]">
+                          {preset.activeSectionIds.length} acts
+                        </span>
+                      )}
+                    </div>
+
+                    <h4 className="mt-1.5 text-[13px] font-semibold text-[#111114]">
+                      {preset.name}
+                    </h4>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#6B6B73]">
+                      {preset.tagline}
+                    </p>
+
+                    {/* Mini Wireframe Block Stack */}
+                    <div className="mt-3 space-y-1 rounded-lg border border-[#ECECF0] bg-[#FAFAFB] p-2">
+                      {preset.wireframeBlocks.slice(0, 6).map((block, bIdx) => (
+                        <div
+                          key={`${preset.id}-wf-${bIdx}`}
+                          className={`truncate rounded px-2 py-0.5 font-mono text-[9px] ${
+                            bIdx === 0
+                              ? "bg-[#111114] text-white"
+                              : "bg-white text-[#55555C] border border-[#E8E8EC]"
+                          }`}
+                        >
+                          {block}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() => handleApplyHomePreset(preset.id)}
+                    className={`mt-3.5 h-8 w-full cursor-pointer rounded-lg text-xs font-medium transition-colors ${
+                      isSelected
+                        ? "bg-[#F4F4F6] text-[#111114] hover:bg-[#E8E8EC]"
+                        : "bg-[#0A0A0A] text-white hover:opacity-90"
+                    }`}
+                  >
+                    {isSelected ? "Re-Apply Preset" : "Apply Preset"}
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
 

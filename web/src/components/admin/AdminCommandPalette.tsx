@@ -126,6 +126,15 @@ export default function AdminCommandPalette({
         onSelect: () => onNavigate("design", "brand"),
       },
       {
+        id: "nav-announcement-bar",
+        group: "Design Studio",
+        label: "Announcement Bar",
+        hint: "Toggle top storefront bar, copy, promo code & colors",
+        keywords: "announcement bar banner top strip promo",
+        icon: Palette,
+        onSelect: () => onNavigate("design", "brand"),
+      },
+      {
         id: "nav-film",
         group: "Design Studio",
         label: "Campaign Film Studio",

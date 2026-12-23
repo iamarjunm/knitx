@@ -65,6 +65,7 @@ const {
   DEFAULT_SITE_ACCESS,
   DEFAULT_SUB_BRANDS_CONFIG,
   DEFAULT_THEME_CONFIG,
+  HOME_LAYOUT_PRESETS,
   HOME_SECTION_CATALOG,
   HOUSE_NAV_KEYS,
   MANAGED_PAGE_KEYS,
@@ -72,6 +73,7 @@ const {
   PRIVE_PAGE_KEYS,
   PRODUCT_CARD_DESIGNS,
   THEME_PRESETS,
+  applyHomeLayoutPreset,
   applyLaunchPhasePreset,
   applyThemePreset,
   buildCommunityActionSuggestions,
@@ -821,13 +823,14 @@ test("Editorial trailer engine supports all 6 cuts, 4 background styles, 3 aspec
 });
 
 test("Sprint 6: Home section builder, 5 Drop product card designs, and conditional future launch date contracts", () => {
-  assert.equal(DEFAULT_HOME_SECTIONS.length, 23);
+  assert.equal(DEFAULT_HOME_SECTIONS.length, 26);
   assert.deepEqual(
     DEFAULT_HOME_SECTIONS.filter((s) => s.enabled).map((s) => s.id),
     [
       "home-hero",
       "home-split-campaign-feature",
       "home-core-spotlight-grid",
+      "home-horizontal-lookbook-reel",
       "home-atelier-dissection",
       "home-atelier",
       "home-waitlist",
@@ -837,11 +840,11 @@ test("Sprint 6: Home section builder, 5 Drop product card designs, and condition
     DEFAULT_HOME_SECTIONS.map((s) => s.order),
     [
       0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
-      21, 22,
+      21, 22, 23, 24, 25,
     ]
   );
 
-  assert.equal(HOME_SECTION_CATALOG.length, 24);
+  assert.equal(HOME_SECTION_CATALOG.length, 27);
   assert.equal(
     HOME_SECTION_CATALOG.find((c) => c.type === "editorial_banner")?.repeatable,
     true
@@ -910,12 +913,12 @@ test("Sprint 6: Home section builder, 5 Drop product card designs, and condition
     false,
     "Subtracted section must stay removed across save/reload"
   );
-  assert.equal(reloaded.siteAccess.homeSections.length, 23);
+  assert.equal(reloaded.siteAccess.homeSections.length, 26);
   assert.deepEqual(
     reloaded.siteAccess.homeSections.map((s) => s.order),
     [
       0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
-      21, 22,
+      21, 22, 23, 24, 25,
     ]
   );
   const banner = reloaded.siteAccess.homeSections.find((s) => s.id === "banner-1");
@@ -954,7 +957,7 @@ test("Sprint 6: Home section builder, 5 Drop product card designs, and condition
     { siteAccess: { homeSections: "corrupt" } },
     DEFAULT_STOREFRONT_CONFIG
   );
-  assert.equal(nonArrayFallback.siteAccess.homeSections.length, 23);
+  assert.equal(nonArrayFallback.siteAccess.homeSections.length, 26);
 
   // isFutureLaunchDate & dropLaunchDate === ""
   const fixedNow = Date.parse("2026-12-03T00:00:00.000Z");
@@ -981,7 +984,7 @@ test("Sprint 6: Home section builder, 5 Drop product card designs, and condition
   assert.equal(clearedDate.dropLaunchDate, "");
 });
 
-test("Sprint 7, 8 & 9: 24 HomeSectionType catalog, 23 defaults (6 active + 17 hidden), toggle/reorder/remove persistence, 36-item cap, Set Builder & Core photos", () => {
+test("Sprint 7, 8 & 9: 27 HomeSectionType catalog, 26 defaults (7 active + 19 hidden), toggle/reorder/remove persistence, 36-item cap, Set Builder & Core photos", () => {
   const expectedTypes = [
     "hero",
     "drops",
@@ -1007,6 +1010,9 @@ test("Sprint 7, 8 & 9: 24 HomeSectionType catalog, 23 defaults (6 active + 17 hi
     "atelier_dissection",
     "craft_before_after",
     "live_fabric_loom",
+    "horizontal_lookbook_reel",
+    "interactive_gsm_lab",
+    "prive_spotlight_cinema",
   ];
   assert.deepEqual(
     HOME_SECTION_CATALOG.map((c) => c.type),
@@ -1106,8 +1112,8 @@ test("Sprint 7, 8 & 9: 24 HomeSectionType catalog, 23 defaults (6 active + 17 hi
 
   const enabledDefaults = DEFAULT_HOME_SECTIONS.filter((s) => s.enabled);
   const hiddenDefaults = DEFAULT_HOME_SECTIONS.filter((s) => !s.enabled);
-  assert.equal(enabledDefaults.length, 6);
-  assert.equal(hiddenDefaults.length, 17);
+  assert.equal(enabledDefaults.length, 7);
+  assert.equal(hiddenDefaults.length, 19);
   assert.deepEqual(
     enabledDefaults.map((s) => ({ id: s.id, type: s.type, order: s.order })),
     [
@@ -1118,31 +1124,46 @@ test("Sprint 7, 8 & 9: 24 HomeSectionType catalog, 23 defaults (6 active + 17 hi
         order: 1,
       },
       { id: "home-core-spotlight-grid", type: "core_spotlight_grid", order: 2 },
-      { id: "home-atelier-dissection", type: "atelier_dissection", order: 3 },
-      { id: "home-atelier", type: "atelier", order: 4 },
-      { id: "home-waitlist", type: "waitlist", order: 5 },
+      {
+        id: "home-horizontal-lookbook-reel",
+        type: "horizontal_lookbook_reel",
+        order: 3,
+      },
+      { id: "home-atelier-dissection", type: "atelier_dissection", order: 4 },
+      { id: "home-atelier", type: "atelier", order: 5 },
+      { id: "home-waitlist", type: "waitlist", order: 6 },
     ]
   );
   assert.deepEqual(
     hiddenDefaults.map((s) => ({ id: s.id, type: s.type, order: s.order })),
     [
-      { id: "home-community-diptych", type: "community_diptych", order: 6 },
-      { id: "home-drops", type: "drops", order: 7 },
-      { id: "home-edition-vault-ticker", type: "edition_vault_ticker", order: 8 },
-      { id: "home-kinetic-runway-deck", type: "kinetic_runway_deck", order: 9 },
+      {
+        id: "home-prive-spotlight-cinema",
+        type: "prive_spotlight_cinema",
+        order: 7,
+      },
+      { id: "home-interactive-gsm-lab", type: "interactive_gsm_lab", order: 8 },
+      { id: "home-drops", type: "drops", order: 9 },
       { id: "home-core", type: "core", order: 10 },
-      { id: "home-craft-before-after", type: "craft_before_after", order: 11 },
-      { id: "home-live-fabric-loom", type: "live_fabric_loom", order: 12 },
-      { id: "home-drops-coming-soon", type: "drops_coming_soon", order: 13 },
-      { id: "home-fabric-manifesto", type: "fabric_manifesto", order: 14 },
-      { id: "home-lookbook-marquee", type: "lookbook_marquee", order: 15 },
-      { id: "home-campaign-film", type: "campaign_film", order: 16 },
-      { id: "home-manifesto-ticker", type: "manifesto_ticker", order: 17 },
-      { id: "home-founder-quote", type: "founder_quote", order: 18 },
-      { id: "home-membership-perks", type: "membership_perks", order: 19 },
-      { id: "home-offer-game", type: "offer_game", order: 20 },
-      { id: "home-archive-preview", type: "archive_preview", order: 21 },
-      { id: "home-social-proof-press", type: "social_proof_press", order: 22 },
+      { id: "home-community-diptych", type: "community_diptych", order: 11 },
+      { id: "home-kinetic-runway-deck", type: "kinetic_runway_deck", order: 12 },
+      {
+        id: "home-edition-vault-ticker",
+        type: "edition_vault_ticker",
+        order: 13,
+      },
+      { id: "home-craft-before-after", type: "craft_before_after", order: 14 },
+      { id: "home-live-fabric-loom", type: "live_fabric_loom", order: 15 },
+      { id: "home-drops-coming-soon", type: "drops_coming_soon", order: 16 },
+      { id: "home-fabric-manifesto", type: "fabric_manifesto", order: 17 },
+      { id: "home-lookbook-marquee", type: "lookbook_marquee", order: 18 },
+      { id: "home-campaign-film", type: "campaign_film", order: 19 },
+      { id: "home-manifesto-ticker", type: "manifesto_ticker", order: 20 },
+      { id: "home-founder-quote", type: "founder_quote", order: 21 },
+      { id: "home-membership-perks", type: "membership_perks", order: 22 },
+      { id: "home-offer-game", type: "offer_game", order: 23 },
+      { id: "home-archive-preview", type: "archive_preview", order: 24 },
+      { id: "home-social-proof-press", type: "social_proof_press", order: 25 },
     ]
   );
 
@@ -1192,7 +1213,7 @@ test("Sprint 7, 8 & 9: 24 HomeSectionType catalog, 23 defaults (6 active + 17 hi
     (s) => s.id === "home-founder-quote"
   );
   assert.equal(splitCurtain?.enabled, true);
-  assert.equal(splitCurtain?.order, 10);
+  assert.equal(splitCurtain?.order, 13);
   assert.equal(passStudio?.enabled, true);
   assert.equal(quoteAfter?.enabled, true);
   assert.equal(
@@ -1211,7 +1232,7 @@ test("Sprint 7, 8 & 9: 24 HomeSectionType catalog, 23 defaults (6 active + 17 hi
     { siteAccess: { homeSections: pruned } },
     DEFAULT_STOREFRONT_CONFIG
   );
-  assert.equal(afterPrune.siteAccess.homeSections.length, 20);
+  assert.equal(afterPrune.siteAccess.homeSections.length, 23);
   assert.equal(
     afterPrune.siteAccess.homeSections.some(
       (s) => s.id === "home-edition-vault-ticker"
@@ -1970,4 +1991,144 @@ test("Sprint 14: 5-phase launch sequence, Founder Preview, Pre-Order & GSM contr
       `Forbidden dummy reference ${fake} found in overview/route.ts`
     );
   }
+});
+
+test("Sprint 18: 3 new HomeSectionTypes, 4 Home Layout Presets, announcement default OFF & editable Core categories", () => {
+  // Re-exported cleanly through core-catalog.ts
+  assert.equal(coreCatalog.HOME_LAYOUT_PRESETS, HOME_LAYOUT_PRESETS);
+  assert.equal(coreCatalog.applyHomeLayoutPreset, applyHomeLayoutPreset);
+  assert.equal(DEFAULT_STOREFRONT_CONFIG.announcementEnabled, false);
+  assert.equal(DEFAULT_SITE_ACCESS.activeHomeLayoutPreset, "editorial_flagship");
+
+  // New section catalog entries
+  for (const type of [
+    "horizontal_lookbook_reel",
+    "interactive_gsm_lab",
+    "prive_spotlight_cinema",
+  ]) {
+    const entry = HOME_SECTION_CATALOG.find((c) => c.type === type);
+    assert.ok(entry, `Missing catalog entry for ${type}`);
+    assert.equal(entry.repeatable, false);
+  }
+
+  // 4 distinct Homepage Layout Presets
+  assert.equal(HOME_LAYOUT_PRESETS.length, 4);
+  assert.deepEqual(
+    HOME_LAYOUT_PRESETS.map((p) => p.id),
+    ["editorial_flagship", "kinetic_runway", "core_atelier", "prive_cinema"]
+  );
+  const validDefaultIds = new Set(DEFAULT_HOME_SECTIONS.map((s) => s.id));
+  for (const preset of HOME_LAYOUT_PRESETS) {
+    assert.ok(preset.shortLabel.startsWith("Default "));
+    assert.ok(preset.wireframeBlocks.length > 0);
+    assert.ok(preset.activeSectionIds.length >= 5);
+    const uniqueIds = new Set(preset.activeSectionIds);
+    assert.equal(uniqueIds.size, preset.activeSectionIds.length);
+    for (const id of preset.activeSectionIds) {
+      assert.ok(validDefaultIds.has(id), `Unknown section id ${id} in preset ${preset.id}`);
+    }
+  }
+  assert.ok(
+    HOME_LAYOUT_PRESETS.find((p) => p.id === "core_atelier")?.activeSectionIds.includes(
+      "home-interactive-gsm-lab"
+    )
+  );
+  assert.ok(
+    HOME_LAYOUT_PRESETS.find((p) => p.id === "prive_cinema")?.activeSectionIds.includes(
+      "home-prive-spotlight-cinema"
+    )
+  );
+
+  // applyHomeLayoutPreset immutability, custom copy preservation, ordering & partial restore
+  const customSections = DEFAULT_HOME_SECTIONS.map((s) =>
+    s.id === "home-drops"
+      ? {
+          ...s,
+          customTitle: "CUSTOM EDITION DROP TITLE ₹500 — café 🚀",
+          customSubtitle: "Preserved subtitle",
+        }
+      : { ...s }
+  ).concat({
+    id: "banner-custom-1",
+    type: "editorial_banner",
+    label: "Custom Banner",
+    enabled: true,
+    order: 99,
+    customTitle: "HOLD THIS BANNER",
+  });
+  const snapshotBefore = JSON.stringify(customSections);
+
+  const priveApplied = applyHomeLayoutPreset("prive_cinema", customSections);
+  assert.equal(JSON.stringify(customSections), snapshotBefore, "applyHomeLayoutPreset must stay immutable");
+
+  const privePreset = HOME_LAYOUT_PRESETS.find((p) => p.id === "prive_cinema");
+  const activeSlice = priveApplied.filter((s) => s.enabled);
+  const disabledSlice = priveApplied.filter((s) => !s.enabled);
+  assert.deepEqual(
+    activeSlice.map((s) => s.id),
+    privePreset?.activeSectionIds
+  );
+  assert.deepEqual(
+    priveApplied.map((s) => s.order),
+    priveApplied.map((_, idx) => idx)
+  );
+  assert.ok(disabledSlice.every((s, idx) => s.order === activeSlice.length + idx));
+
+  const preservedDrop = priveApplied.find((s) => s.id === "home-drops");
+  assert.equal(preservedDrop?.enabled, true);
+  assert.equal(preservedDrop?.customTitle, "CUSTOM EDITION DROP TITLE ₹500 — café 🚀");
+  assert.equal(preservedDrop?.customSubtitle, "Preserved subtitle");
+
+  const preservedCustomBanner = priveApplied.find((s) => s.id === "banner-custom-1");
+  assert.ok(preservedCustomBanner);
+  assert.equal(preservedCustomBanner?.enabled, false);
+  assert.equal(preservedCustomBanner?.customTitle, "HOLD THIS BANNER");
+
+  // Missing Sprint 18 defaults in older saved arrays are safely restored
+  const legacySections = DEFAULT_HOME_SECTIONS.filter(
+    (s) =>
+      s.id !== "home-horizontal-lookbook-reel" &&
+      s.id !== "home-interactive-gsm-lab" &&
+      s.id !== "home-prive-spotlight-cinema"
+  );
+  const coreApplied = applyHomeLayoutPreset("core_atelier", legacySections);
+  assert.ok(coreApplied.some((s) => s.id === "home-interactive-gsm-lab" && s.enabled));
+  assert.ok(coreApplied.some((s) => s.id === "home-horizontal-lookbook-reel"));
+  assert.ok(coreApplied.some((s) => s.id === "home-prive-spotlight-cinema"));
+
+  // mergeStorefrontConfigV2 persists activeHomeLayoutPreset and edited shorter/reordered Core categories
+  assert.deepEqual(DEFAULT_CORE_STORE_CONFIG.categories, [
+    "Tee",
+    "Cap",
+    "Sock",
+    "Hoodie",
+    "Sweatshirt",
+    "Jogger",
+  ]);
+  const merged = mergeStorefrontConfigV2(
+    {
+      announcementEnabled: false,
+      siteAccess: {
+        activeHomeLayoutPreset: "core_atelier",
+        homeSections: coreApplied,
+      },
+      coreStore: {
+        categories: ["Shorts", "Hoodie"],
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.equal(merged.siteAccess.activeHomeLayoutPreset, "core_atelier");
+  assert.deepEqual(merged.coreStore.categories, ["Shorts", "Hoodie"]);
+
+  // Invalid activeHomeLayoutPreset falls back safely; explicit empty categories is preserved
+  const mergedEdge = mergeStorefrontConfigV2(
+    {
+      siteAccess: { activeHomeLayoutPreset: "invalid_preset" },
+      coreStore: { categories: [] },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.equal(mergedEdge.siteAccess.activeHomeLayoutPreset, "editorial_flagship");
+  assert.deepEqual(mergedEdge.coreStore.categories, []);
 });

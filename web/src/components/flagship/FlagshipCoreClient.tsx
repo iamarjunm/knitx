@@ -24,6 +24,12 @@ import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import { useVault } from "@/context/VaultContext";
 import OfferGameWidget from "@/components/OfferGameWidget";
 import {
+  KineticMaskReveal,
+  KineticTiltCard,
+  MagneticButton,
+  ScrollParallaxPlate,
+} from "@/components/flagship/KineticMotionPrimitives";
+import {
   CORE_COLLECTION_GARMENTS,
   coreGarmentToProduct,
   resolveGarmentOrderMode,
@@ -277,28 +283,21 @@ export default function FlagshipCoreClient({
     const list: Array<{ value: string; label: string }> = [
       { value: "ALL", label: "ALL" },
     ];
-    for (const cat of [
-      "Tee",
-      "Cap",
-      "Sock",
-      "Hoodie",
-      "Sweatshirt",
-      "Jogger",
-      ...(config.coreStore?.categories || []),
-    ]) {
-      const normalized = cat.trim();
-      if (normalized && !seen.has(normalized.toLowerCase())) {
-        seen.add(normalized.toLowerCase());
-        list.push({ value: normalized, label: normalized.toUpperCase() });
-      }
-    }
-    for (const garment of coreGarments) {
-      if (garment.category && !seen.has(garment.category.toLowerCase())) {
-        seen.add(garment.category.toLowerCase());
-        list.push({
-          value: garment.category,
-          label: garment.category.toUpperCase(),
-        });
+    const configured = (config.coreStore?.categories || [])
+      .map((cat) => cat.trim())
+      .filter(Boolean);
+
+    const sourceCategories =
+      configured.length > 0
+        ? configured
+        : coreGarments
+            .map((g) => (g.category || "").trim())
+            .filter(Boolean);
+
+    for (const cat of sourceCategories) {
+      if (!seen.has(cat.toLowerCase())) {
+        seen.add(cat.toLowerCase());
+        list.push({ value: cat, label: cat.toUpperCase() });
       }
     }
     return list;
@@ -524,19 +523,20 @@ export default function FlagshipCoreClient({
       className="min-h-screen overflow-x-clip"
     >
       {/* ================================================================= */}
-      {/* SECTION 1 — AIRY EDITORIAL LOOKBOOK HERO                          */}
+      {/* SECTION 1 — OPPOSING-PARALLAX EDITORIAL LOOKBOOK HERO             */}
       {/* ================================================================= */}
       <section
-        style={{ borderColor: resolvedPalette.border }}
-        className="border-b pt-24 pb-12 sm:pt-28 sm:pb-16"
+        data-kx-chapter="01"
+        data-kx-chapter-label="Core Lookbook"
+        className="flex min-h-[80svh] items-center border-b border-black/10 bg-[#F7F5F0] pt-24 pb-14 text-[#0A0A0B] sm:pt-28 sm:pb-20"
       >
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-            {/* LEFT (5 COLS): Quiet Editorial Typography & Fit Guide */}
+        <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14">
+            {/* LEFT (5 COLS): Mixed Grotesque + Italic Serif Editorial Lead */}
             <div className="flex flex-col justify-between lg:col-span-5">
               <div>
-                <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] font-medium tracking-[0.2em] uppercase">
-                  <span style={{ color: resolvedPalette.muted }}>
+                <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] font-semibold tracking-[0.22em] text-[#5C5A54] uppercase">
+                  <span>
                     {coreTitle} · {gsmRangeLabel}
                   </span>
                   <span className="opacity-30">/</span>
@@ -544,30 +544,31 @@ export default function FlagshipCoreClient({
                     type="button"
                     suppressHydrationWarning
                     onClick={() => setFitGuideOpen(true)}
-                    style={{ color: resolvedPalette.ink }}
-                    className="inline-flex cursor-pointer items-center gap-1 underline underline-offset-4 hover:opacity-70"
+                    className="inline-flex cursor-pointer items-center gap-1.5 text-[#0A0A0B] underline underline-offset-4 transition-opacity hover:opacity-65"
                   >
                     <Ruler className="h-3 w-3" />
                     <span>FIT GUIDE</span>
                   </button>
                 </div>
 
-                <h1 className="mt-4 font-syne text-5xl leading-[0.9] font-extrabold tracking-[-0.04em] uppercase sm:text-6xl xl:text-[68px]">
-                  <span className="block">KNITX</span>
-                  <span className="block">CORE</span>
-                </h1>
+                <KineticMaskReveal delay={0.05}>
+                  <h1 className="mt-5 text-5xl leading-[0.88] tracking-[-0.04em] sm:text-6xl xl:text-[76px]">
+                    <span className="block font-syne font-extrabold uppercase">
+                      KNITX
+                    </span>
+                    <span className="block font-editorial font-normal italic tracking-[-0.01em] text-[#2F2D29]">
+                      Core.
+                    </span>
+                  </h1>
+                </KineticMaskReveal>
 
-                <p
-                  style={{ color: resolvedPalette.muted }}
-                  className="mt-4 max-w-md text-sm leading-relaxed sm:text-[15px]"
-                >
-                  {coreSubtitle}
-                </p>
+                <KineticMaskReveal delay={0.14}>
+                  <p className="mt-5 max-w-md text-sm leading-relaxed text-[#5C5A54] sm:text-[15px]">
+                    {coreSubtitle}
+                  </p>
+                </KineticMaskReveal>
 
-                <div
-                  style={{ borderColor: resolvedPalette.border }}
-                  className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-4 font-mono text-[10px] uppercase tracking-[0.16em]"
-                >
+                <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-black/10 pt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-[#3F3D38]">
                   <span>{coreGarments.length} SILHOUETTES</span>
                   <span className="opacity-30">·</span>
                   <span>{activePalette.length} MINERAL TONES</span>
@@ -580,71 +581,70 @@ export default function FlagshipCoreClient({
                 </div>
               </div>
 
-              <div className="mt-8 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
-                <button
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <MagneticButton
                   type="button"
-                  suppressHydrationWarning
                   onClick={() => scrollToElement("core-studio")}
-                  style={{
-                    backgroundColor: resolvedPalette.ink,
-                    color: resolvedPalette.bg,
-                  }}
-                  className="inline-flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 px-5 py-3 font-mono text-[10px] font-bold tracking-[0.18em] uppercase transition-opacity hover:opacity-85"
+                  variant="dark"
+                  cursorLabel="SILHOUETTES"
                 >
-                  <span>EXPLORE {coreGarments.length} SILHOUETTES</span>
+                  <span>Explore Silhouettes</span>
                   <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                </button>
+                </MagneticButton>
 
-                <button
+                <MagneticButton
                   type="button"
-                  suppressHydrationWarning
                   onClick={() => scrollToElement("monochrome-set")}
-                  style={{
-                    borderColor: resolvedPalette.border,
-                    color: resolvedPalette.ink,
-                  }}
-                  className="inline-flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 border px-5 py-3 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase transition-opacity hover:opacity-75"
+                  variant="outline-dark"
+                  cursorLabel="SET BUILDER"
                 >
                   <span>
                     {bundleDiscountInr > 0
-                      ? `BUILD A SET · SAVE ₹${bundleDiscountInr}`
-                      : "BUILD MONOCHROME SET"}
+                      ? `Build a Set · Save ₹${bundleDiscountInr}`
+                      : "Build a Set"}
                   </span>
-                </button>
+                </MagneticButton>
               </div>
             </div>
 
-            {/* RIGHT (7 COLS): Refined 2-Photo Asymmetric Lookbook Plate */}
-            <div className="flex flex-col gap-3 lg:col-span-7">
+            {/* RIGHT (7 COLS): Opposing-Parallax Asymmetric Lookbook Plates */}
+            <div className="flex flex-col gap-4 lg:col-span-7">
               <div
                 id="kx-core-hero-collections"
-                className="grid grid-cols-1 gap-4 sm:grid-cols-12"
+                className="grid grid-cols-1 items-start gap-4 sm:grid-cols-12"
               >
                 {uniformCollection ? (
                   <button
                     type="button"
                     suppressHydrationWarning
                     data-collection-id={uniformCollection.id}
+                    data-cursor="EXPLORE"
                     onClick={() =>
                       handleSelectCollectionCard(uniformCollection.id)
                     }
                     className={cn(
-                      "group relative min-h-[340px] cursor-pointer overflow-hidden bg-[#F4F3F0] text-left sm:col-span-7 sm:min-h-[460px]",
+                      "group relative min-h-[360px] cursor-pointer overflow-hidden bg-[#ECEAE4] text-left sm:col-span-7 sm:min-h-[480px]",
                       activeCollectionId === uniformCollection.id
                         ? "ring-2 ring-[#0A0A0A]"
                         : ""
                     )}
                   >
-                    <Image
-                      src={FLAGSHIP_MEDIA.coreJoggerSet}
-                      alt="Core Uniform — Monochrome Heavyweight Set"
-                      fill
-                      sizes="(max-width: 640px) 100vw, 42vw"
-                      className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
-                    />
+                    <ScrollParallaxPlate
+                      className="absolute inset-0 h-full w-full"
+                      offsetY={["-8%", "8%"]}
+                      scaleRange={[1.14, 1.04]}
+                    >
+                      <Image
+                        src={FLAGSHIP_MEDIA.coreJoggerSet}
+                        alt="Core Uniform — Monochrome Heavyweight Set"
+                        fill
+                        sizes="(max-width: 640px) 100vw, 42vw"
+                        className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.04]"
+                      />
+                    </ScrollParallaxPlate>
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-                    <div className="relative z-10 flex h-full flex-col justify-end p-5 text-white">
-                      <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-white/75">
+                    <div className="relative z-10 flex h-full flex-col justify-end p-6 text-white">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-white/80">
                         01 · CORE SETS
                       </span>
                       <h2 className="mt-1 font-syne text-xl font-extrabold uppercase sm:text-2xl">
@@ -661,29 +661,36 @@ export default function FlagshipCoreClient({
                     data-collection-id={
                       (hoodiesCollection || sweatshirtsCollection)!.id
                     }
+                    data-cursor="EXPLORE"
                     onClick={() =>
                       handleSelectCollectionCard(
                         (hoodiesCollection || sweatshirtsCollection)!.id
                       )
                     }
                     className={cn(
-                      "group relative min-h-[300px] cursor-pointer overflow-hidden bg-[#F4F3F0] text-left sm:col-span-5 sm:min-h-[460px]",
+                      "group relative min-h-[310px] cursor-pointer overflow-hidden bg-[#ECEAE4] text-left sm:col-span-5 sm:mt-10 sm:min-h-[430px]",
                       activeCollectionId ===
                         (hoodiesCollection || sweatshirtsCollection)!.id
                         ? "ring-2 ring-[#0A0A0A]"
                         : ""
                     )}
                   >
-                    <Image
-                      src={FLAGSHIP_MEDIA.coreHoodieObsidian}
-                      alt="Core Heavyweight Hoodies & Crewnecks"
-                      fill
-                      sizes="(max-width: 640px) 100vw, 28vw"
-                      className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
-                    />
+                    <ScrollParallaxPlate
+                      className="absolute inset-0 h-full w-full"
+                      offsetY={["8%", "-8%"]}
+                      scaleRange={[1.04, 1.14]}
+                    >
+                      <Image
+                        src={FLAGSHIP_MEDIA.coreHoodieObsidian}
+                        alt="Core Heavyweight Hoodies & Crewnecks"
+                        fill
+                        sizes="(max-width: 640px) 100vw, 28vw"
+                        className="object-cover object-center transition-transform duration-700 group-hover:scale-[1.04]"
+                      />
+                    </ScrollParallaxPlate>
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-                    <div className="relative z-10 flex h-full flex-col justify-end p-5 text-white">
-                      <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-white/75">
+                    <div className="relative z-10 flex h-full flex-col justify-end p-6 text-white">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-white/80">
                         02 · {gsmRangeLabel} FLEECE
                       </span>
                       <h2 className="mt-1 font-syne text-xl font-extrabold uppercase">
@@ -703,20 +710,12 @@ export default function FlagshipCoreClient({
                       type="button"
                       suppressHydrationWarning
                       onClick={() => handleSelectCollectionCard(col.id)}
-                      style={
+                      className={cn(
+                        "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] transition-all",
                         selected
-                          ? {
-                              backgroundColor: resolvedPalette.ink,
-                              color: resolvedPalette.bg,
-                              borderColor: resolvedPalette.ink,
-                            }
-                          : {
-                              backgroundColor: "transparent",
-                              color: resolvedPalette.muted,
-                              borderColor: resolvedPalette.border,
-                            }
-                      }
-                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 border px-3 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] transition-colors hover:opacity-80"
+                          ? "border-[#0A0A0B] bg-[#0A0A0B] text-white"
+                          : "border-black/15 bg-white/60 text-[#5C5A54] hover:border-black hover:text-[#0A0A0B]"
+                      )}
                     >
                       <span>{col.title}</span>
                     </button>
@@ -912,113 +911,111 @@ export default function FlagshipCoreClient({
             </p>
           </div>
 
-          {/* Season Filter Pills */}
+          {/* Glassmorphic Sticky Season, Category & Mineral Swatch Filter Bar */}
           <div
-            id="kx-core-season-bar"
-            className="mb-3 flex flex-wrap items-center justify-between gap-3"
+            id="kx-core-sticky-filters"
+            className="sticky top-[calc(var(--kx-header-offset,60px)+10px)] z-20 mb-10 rounded-xl border border-black/10 bg-[#F7F5F0]/92 px-4 py-3.5 shadow-[0_8px_28px_rgba(10,10,10,0.06)] backdrop-blur-md"
           >
-            <div className="flex flex-wrap items-center gap-2">
-              {(
-                [
-                  { id: "all", label: "ALL SEASONS" },
-                  { id: "summer", label: "SUMMER" },
-                  { id: "winter", label: "WINTER" },
-                  { id: "forever", label: "FOREVER" },
-                ] as const
-              ).map((seasonOption) => {
-                const selected = activeSeasonFilter === seasonOption.id;
-                return (
-                  <button
-                    key={seasonOption.id}
-                    type="button"
-                    suppressHydrationWarning
-                    onClick={() => setActiveSeasonFilter(seasonOption.id)}
-                    style={
-                      selected
-                        ? {
-                            backgroundColor: resolvedPalette.ink,
-                            color: resolvedPalette.bg,
-                            borderColor: resolvedPalette.ink,
-                          }
-                        : {
-                            backgroundColor: resolvedPalette.surface,
-                            color: resolvedPalette.ink,
-                            borderColor: resolvedPalette.border,
-                          }
-                    }
-                    className="h-8 cursor-pointer border px-3 font-mono text-[10px] font-bold uppercase tracking-[0.14em] transition-colors"
-                  >
-                    {seasonOption.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {config.coreStore?.orderMode === "preorder" ? (
-              <div
-                style={{
-                  borderColor: resolvedPalette.border,
-                  backgroundColor: resolvedPalette.surface,
-                }}
-                className="inline-flex items-center gap-2.5 border px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em]"
-              >
-                <span
-                  aria-hidden="true"
-                  style={{ backgroundColor: accentColor }}
-                  className="h-1.5 w-1.5 shrink-0"
-                />
-                <span>{preorderBadgeText}</span>
-                {preorderShipDate ? (
-                  <span style={{ color: resolvedPalette.muted }}>
-                    · SHIPS {preorderShipDate}
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-
-          {/* Single-Row E-Commerce Category, Color, Sort & Count Bar */}
-          <div
-            style={{
-              backgroundColor: resolvedPalette.bg,
-              borderColor: resolvedPalette.border,
-            }}
-            className="mb-8 flex flex-col gap-3 border-y py-3.5 sm:mb-10 md:flex-row md:items-center md:justify-between"
-          >
-            {/* Left: Underline Category Tabs */}
-            <div className="no-scrollbar -mx-4 flex flex-nowrap items-center gap-5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-              {categoryTabs.map((tab) => {
-                const isSelected = activeCategory === tab.value;
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    suppressHydrationWarning
-                    onClick={() => setActiveCategory(tab.value)}
-                    style={
-                      isSelected
-                        ? {
-                            color: resolvedPalette.ink,
-                            borderColor: resolvedPalette.ink,
-                          }
-                        : {
-                            color: resolvedPalette.muted,
-                            borderColor: "transparent",
-                          }
-                    }
-                    className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center whitespace-nowrap border-b-2 px-0.5 py-2 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase transition-colors sm:text-[11px]"
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Right: Color Select, Sort Select, Item Count, Clear */}
+            {/* Season Filter Pills with layoutId Sliding Highlight */}
             <div
-              id="kx-core-palette-bar"
-              className="flex flex-wrap items-center gap-2.5 sm:gap-3"
+              id="kx-core-season-bar"
+              className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 pb-3"
             >
+              <div className="inline-flex flex-wrap items-center gap-1 rounded-full bg-black/[0.04] p-1">
+                {(
+                  [
+                    { id: "all", label: "ALL SEASONS" },
+                    { id: "summer", label: "SUMMER" },
+                    { id: "winter", label: "WINTER" },
+                    { id: "forever", label: "FOREVER" },
+                  ] as const
+                ).map((seasonOption) => {
+                  const selected = activeSeasonFilter === seasonOption.id;
+                  return (
+                    <button
+                      key={seasonOption.id}
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() => setActiveSeasonFilter(seasonOption.id)}
+                      className={cn(
+                        "relative h-8 cursor-pointer rounded-full px-3.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] transition-colors",
+                        selected ? "text-white" : "text-[#5C5A54] hover:text-[#0A0A0B]"
+                      )}
+                    >
+                      {selected ? (
+                        <motion.span
+                          layoutId="kx-core-season-pill"
+                          transition={{
+                            type: "spring",
+                            stiffness: 380,
+                            damping: 32,
+                          }}
+                          className="absolute inset-0 rounded-full bg-[#0A0A0B]"
+                        />
+                      ) : null}
+                      <span className="relative z-10">{seasonOption.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {config.coreStore?.orderMode === "preorder" ? (
+                <div className="inline-flex items-center gap-2.5 rounded-full border border-black/10 bg-white/80 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em]">
+                  <span
+                    aria-hidden="true"
+                    style={{ backgroundColor: accentColor }}
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  />
+                  <span>{preorderBadgeText}</span>
+                  {preorderShipDate ? (
+                    <span className="text-[#5C5A54]">
+                      · SHIPS {preorderShipDate}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+
+            {/* Category Tabs (with layoutId underline) + Palette / Sort */}
+            <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div className="no-scrollbar flex flex-nowrap items-center gap-5 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+                {categoryTabs.map((tab) => {
+                  const isSelected = activeCategory === tab.value;
+                  return (
+                    <button
+                      key={tab.value}
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() => setActiveCategory(tab.value)}
+                      className={cn(
+                        "relative inline-flex min-h-[34px] shrink-0 cursor-pointer items-center whitespace-nowrap px-0.5 py-1.5 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase transition-colors sm:text-[11px]",
+                        isSelected
+                          ? "text-[#0A0A0B]"
+                          : "text-[#666666] hover:text-[#0A0A0B]"
+                      )}
+                    >
+                      <span>{tab.label}</span>
+                      {isSelected ? (
+                        <motion.span
+                          layoutId="kx-core-cat-underline"
+                          transition={{
+                            type: "spring",
+                            stiffness: 400,
+                            damping: 32,
+                          }}
+                          className="absolute inset-x-0 bottom-0 h-[2px] bg-[#0A0A0B]"
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Right: Color Select, Sort Select, Item Count, Clear */}
+              <div
+                id="kx-core-palette-bar"
+                className="flex flex-wrap items-center gap-2.5 sm:gap-3"
+              >
               <select
                 suppressHydrationWarning
                 aria-label="Filter Core silhouettes by color"
@@ -1085,6 +1082,7 @@ export default function FlagshipCoreClient({
               ) : null}
             </div>
           </div>
+          </div>
 
           {/* Elevated Product Grid */}
           {filteredGarments.length === 0 ? (
@@ -1129,9 +1127,6 @@ export default function FlagshipCoreClient({
                   garment,
                   selectedSwatches
                 );
-                const hoverSwatch =
-                  garment.swatches.find((s) => s.id !== activeSwatch.id) ||
-                  activeSwatch;
                 const productHref = `/core/${garment._id}?color=${activeSwatch.id}`;
                 const canOpenCorePage =
                   effectiveAccessMode === "open" || (mounted && hasCoreAccess);
@@ -1146,37 +1141,40 @@ export default function FlagshipCoreClient({
 
                 const imageFrameContent = (
                   <>
-                    <Image
-                      src={activeSwatch.imageUrl}
-                      alt={`${garment.title} — ${activeSwatch.name}`}
-                      fill
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                      className="object-cover object-center transition-all duration-700 group-hover:scale-[1.03] group-hover:opacity-0"
-                    />
-                    <Image
-                      src={
-                        hoverSwatch.imageUrl !== activeSwatch.imageUrl
-                          ? hoverSwatch.imageUrl
-                          : FLAGSHIP_MEDIA.core8ColorMacro
-                      }
-                      alt={`${garment.title} alternate detail`}
-                      fill
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                      className="object-cover object-center opacity-0 transition-all duration-700 group-hover:scale-[1.03] group-hover:opacity-100"
-                    />
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={`${garment._id}-${activeSwatch.id}`}
+                        initial={{ opacity: 0.25, scale: 1.03 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0.2 }}
+                        transition={{
+                          duration: 0.34,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                        className="absolute inset-0 h-full w-full"
+                      >
+                        <Image
+                          src={activeSwatch.imageUrl}
+                          alt={`${garment.title} — ${activeSwatch.name}`}
+                          fill
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                          className="object-cover object-center transition-all duration-700 group-hover:scale-[1.04]"
+                        />
+                      </motion.div>
+                    </AnimatePresence>
 
                     <div
                       style={{
                         backgroundColor: resolvedPalette.bg,
                         color: resolvedPalette.ink,
                       }}
-                      className="pointer-events-none absolute top-3 right-3 px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.12em] uppercase"
+                      className="pointer-events-none absolute top-3 right-3 z-10 px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.12em] uppercase"
                     >
                       {garment.gsmWeight}
                     </div>
 
                     {!canOpenCorePage ? (
-                      <div className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1 bg-white/95 px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.12em] text-[#0A0A0A] uppercase">
+                      <div className="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-1 bg-white/95 px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.12em] text-[#0A0A0A] uppercase">
                         <Lock className="h-2.5 w-2.5" />
                         <span>PREVIEW</span>
                       </div>
@@ -1186,12 +1184,12 @@ export default function FlagshipCoreClient({
                           backgroundColor: accentColor,
                           color: "#FFFFFF",
                         }}
-                        className="pointer-events-none absolute top-3 left-3 px-2.5 py-1 font-mono text-[9px] font-bold tracking-[0.14em] uppercase"
+                        className="pointer-events-none absolute top-3 left-3 z-10 px-2.5 py-1 font-mono text-[9px] font-bold tracking-[0.14em] uppercase"
                       >
                         PRE-ORDER
                       </div>
                     ) : itemOrderMode === "sold_out" ? (
-                      <div className="pointer-events-none absolute top-3 left-3 bg-[#18181B] px-2.5 py-1 font-mono text-[9px] font-bold tracking-[0.14em] text-white uppercase">
+                      <div className="pointer-events-none absolute top-3 left-3 z-10 bg-[#18181B] px-2.5 py-1 font-mono text-[9px] font-bold tracking-[0.14em] text-white uppercase">
                         ALLOCATED
                       </div>
                     ) : null}
@@ -1203,65 +1201,81 @@ export default function FlagshipCoreClient({
                     key={garment._id}
                     className="group flex flex-col"
                   >
-                    {canOpenCorePage ? (
-                      <Link
-                        href={productHref}
-                        aria-label={`View ${garment.title} in ${activeSwatch.name}`}
-                        className="relative block aspect-[3/4] w-full overflow-hidden bg-[#F4F3F0] focus:outline-none focus-visible:ring-2"
-                      >
-                        {imageFrameContent}
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        suppressHydrationWarning
-                        onClick={() => scrollToElement("core-access")}
-                        aria-label={`${garment.title} — access required`}
-                        className="relative block aspect-[3/4] w-full cursor-pointer overflow-hidden bg-[#F4F3F0] text-left focus:outline-none"
-                      >
-                        {imageFrameContent}
-                      </button>
-                    )}
-
-                    {/* Subtle Quick-Add Size Strip */}
-                    <div
-                      style={{ borderColor: resolvedPalette.border }}
-                      className="mt-2.5 grid grid-cols-4 gap-1 border-b pb-2.5"
+                    <KineticTiltCard
+                      maxTilt={5}
+                      sheenOpacity={0.14}
+                      dataCursor="VIEW"
                     >
-                      {garment.sizes.slice(0, 4).map((size) => {
-                        const isJustAdded =
-                          quickAddedKey === `${garment._id}:${size}`;
-                        return (
+                      <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#ECEAE4]">
+                        {canOpenCorePage ? (
+                          <Link
+                            href={productHref}
+                            aria-label={`View ${garment.title} in ${activeSwatch.name}`}
+                            className="relative block h-full w-full focus:outline-none focus-visible:ring-2"
+                          >
+                            {imageFrameContent}
+                          </Link>
+                        ) : (
                           <button
-                            key={size}
                             type="button"
                             suppressHydrationWarning
-                            disabled={itemOrderMode === "sold_out"}
-                            onClick={() =>
-                              handleQuickAddSize(garment, activeSwatch, size)
-                            }
-                            style={
-                              isJustAdded
-                                ? {
-                                    backgroundColor: resolvedPalette.ink,
-                                    color: resolvedPalette.bg,
-                                    borderColor: resolvedPalette.ink,
-                                  }
-                                : {
-                                    backgroundColor: resolvedPalette.bg,
-                                    color: resolvedPalette.ink,
-                                    borderColor: resolvedPalette.border,
-                                  }
-                            }
-                            className="h-8 cursor-pointer border font-mono text-[10px] font-semibold uppercase tracking-[0.1em] transition-colors hover:opacity-80"
+                            onClick={() => scrollToElement("core-access")}
+                            aria-label={`${garment.title} — access required`}
+                            className="relative block h-full w-full cursor-pointer text-left focus:outline-none"
                           >
-                            {isJustAdded ? "ADDED" : size}
+                            {imageFrameContent}
                           </button>
-                        );
-                      })}
-                    </div>
+                        )}
 
-                    <div className="mt-3 flex flex-1 flex-col justify-between">
+                        {/* Gliding Hover Quick-Add Size Bar */}
+                        <div
+                          data-cursor="ADD"
+                          className="absolute inset-x-0 bottom-0 z-30 translate-y-2 bg-gradient-to-t from-black/82 via-black/48 to-transparent px-3 pt-10 pb-3 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 focus-within:translate-y-0 focus-within:opacity-100"
+                        >
+                          <div className="mb-1.5 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.18em] text-white/85">
+                            <span>
+                              {itemOrderMode === "sold_out"
+                                ? "ALLOCATED"
+                                : "QUICK ADD"}
+                            </span>
+                            <span>{activeSwatch.name}</span>
+                          </div>
+                          <div className="grid grid-cols-4 gap-1">
+                            {garment.sizes.slice(0, 4).map((size) => {
+                              const isJustAdded =
+                                quickAddedKey === `${garment._id}:${size}`;
+                              return (
+                                <button
+                                  key={size}
+                                  type="button"
+                                  suppressHydrationWarning
+                                  disabled={itemOrderMode === "sold_out"}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleQuickAddSize(
+                                      garment,
+                                      activeSwatch,
+                                      size
+                                    );
+                                  }}
+                                  className={cn(
+                                    "h-8 cursor-pointer font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors disabled:opacity-45",
+                                    isJustAdded
+                                      ? "bg-[#C9A96E] text-[#0A0A0B]"
+                                      : "bg-white/95 text-[#0A0A0B] hover:bg-[#0A0A0B] hover:text-white"
+                                  )}
+                                >
+                                  {isJustAdded ? "✓" : size}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </KineticTiltCard>
+
+                    <div className="mt-3.5 flex flex-1 flex-col justify-between">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {garment.swatches.map((swatch) => {
@@ -1362,37 +1376,39 @@ export default function FlagshipCoreClient({
       </section>
 
       {/* ================================================================= */}
-      {/* SECTION 3 — SUNLIT SIGNATURE GALLERY PAIRING STUDIO               */}
+      {/* SECTION 3 — WARM TRAVERTINE MONOCHROME SET STUDIO                 */}
       {/* ================================================================= */}
       {config.coreStore?.setBuilderEnabled !== false &&
       selectedSetTop &&
       selectedSetBottom ? (
         <section
           id="monochrome-set"
+          data-kx-chapter="03"
+          data-kx-chapter-label="Set Studio"
           style={{
-            backgroundColor: resolvedPalette.surface,
+            backgroundColor: "#EFECE6",
             borderColor: resolvedPalette.border,
-            color: resolvedPalette.ink,
+            color: "#0A0A0B",
           }}
-          className="scroll-mt-24 border-t py-14 sm:py-20"
+          className="scroll-mt-24 border-t py-16 sm:py-24"
         >
           <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-            <div
-              style={{
-                backgroundColor: resolvedPalette.bg,
-                borderColor: resolvedPalette.border,
-              }}
-              className="kx-card grid grid-cols-1 overflow-hidden border lg:grid-cols-12"
-            >
-              {/* Left (5 cols): Full-Height Photography + Frosted Dye-Lot Chip */}
-              <div className="relative min-h-[340px] bg-black/5 lg:col-span-5 lg:min-h-[500px]">
-                <img
-                  src={FLAGSHIP_MEDIA.coreJoggerSet}
-                  alt="Build your KNITX Core monochrome set"
-                  className="h-full w-full object-cover object-center"
-                />
+            <div className="kx-card grid grid-cols-1 overflow-hidden border border-black/10 bg-[#FAF9F7] shadow-[0_20px_54px_rgba(10,10,10,0.06)] lg:grid-cols-12">
+              {/* Left (5 cols): Full-Height Parallax Photography + Frosted Dye-Lot Chip */}
+              <div className="relative min-h-[340px] overflow-hidden bg-black/5 lg:col-span-5 lg:min-h-[520px]">
+                <ScrollParallaxPlate
+                  className="absolute inset-0 h-full w-full"
+                  offsetY={["-6%", "6%"]}
+                  scaleRange={[1.1, 1.02]}
+                >
+                  <img
+                    src={FLAGSHIP_MEDIA.coreJoggerSet}
+                    alt="Build your KNITX Core monochrome set"
+                    className="h-full w-full object-cover object-center"
+                  />
+                </ScrollParallaxPlate>
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
-                <div className="absolute right-4 bottom-4 left-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="absolute right-4 bottom-4 left-4 z-10 flex flex-wrap items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-2 bg-white/92 px-3 py-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-[#0A0A0A] backdrop-blur-md">
                     <span
                       className="h-2.5 w-2.5 rounded-full border border-black/20"

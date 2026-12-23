@@ -1,10 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from "framer-motion";
 import { ArrowRight, Crosshair } from "lucide-react";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
+import { KineticMaskReveal } from "@/components/flagship/KineticMotionPrimitives";
 import type { HomeSectionItem, ThemePalette } from "@/lib/storefront-config";
 import { cn } from "@/lib/utils";
 
@@ -247,6 +254,14 @@ export default function AtelierDissectionSection({
   accentColor,
 }: AtelierDissectionSectionProps) {
   const { config } = useStorefrontConfig();
+  const prefersReduced = useReducedMotion();
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+  const quoteX = useTransform(scrollYProgress, [0, 1], ["-3%", "3%"]);
+
   const gsmRangeLabel =
     config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM";
   const [selectedSilhouetteId, setSelectedSilhouetteId] =
@@ -255,8 +270,8 @@ export default function AtelierDissectionSection({
 
   const activeSilhouette =
     SILHOUETTES.find((s) => s.id === selectedSilhouetteId) || SILHOUETTES[0];
-  const activePin =
-    activeSilhouette.pins[activePinIndex] || activeSilhouette.pins[0];
+  const visiblePins = activeSilhouette.pins.slice(0, 4);
+  const activePin = visiblePins[activePinIndex] || visiblePins[0];
 
   const gsmMax = 550;
   const activeBarPct = Math.min(
@@ -269,29 +284,45 @@ export default function AtelierDissectionSection({
   return (
     <section
       key={section.id}
+      id="kx-act-craft"
+      ref={sectionRef}
+      data-kx-chapter="04"
+      data-kx-chapter-label="Craft Study"
       style={{
-        backgroundColor: resolvedPalette.surface,
+        backgroundColor: "#EFECE6",
         borderColor: resolvedPalette.border,
-        color: resolvedPalette.ink,
+        color: "#0A0A0B",
       }}
-      className="overflow-x-clip border-t py-14 sm:py-20"
+      className="overflow-x-clip border-t py-16 sm:py-24"
     >
       <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
+        {/* Scroll-Linked Editorial Pull Quote */}
+        <div className="mb-10 overflow-hidden border-b border-black/10 pb-8">
+          <motion.p
+            style={prefersReduced ? undefined : { x: quoteX }}
+            className="font-editorial text-2xl italic leading-snug text-[#272521] will-change-transform sm:text-4xl lg:text-[42px]"
+          >
+            &ldquo;Weight you feel before you read the label.&rdquo;
+          </motion.p>
+        </div>
+
         {/* Header + 3-Silhouette Selector */}
         <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.2em]">
+            <div className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.22em]">
               <Crosshair
                 style={{ color: accentColor }}
                 className="h-3.5 w-3.5 shrink-0"
               />
-              <span style={{ color: resolvedPalette.muted }}>
-                GARMENT CRAFT STUDY · {gsmRangeLabel}
+              <span className="text-[#5C5A54]">
+                04 · GARMENT CRAFT STUDY · {gsmRangeLabel}
               </span>
             </div>
-            <h2 className="kx-display mt-2 font-syne text-3xl font-extrabold uppercase sm:text-5xl">
-              {section.customTitle?.trim() || "GARMENT CRAFT STUDY"}
-            </h2>
+            <KineticMaskReveal delay={0.05}>
+              <h2 className="kx-display mt-2 font-syne text-3xl font-extrabold uppercase tracking-[-0.02em] sm:text-5xl">
+                {section.customTitle?.trim() || "GARMENT CRAFT STUDY"}
+              </h2>
+            </KineticMaskReveal>
             {section.customSubtitle?.trim() ? (
               <p
                 style={{ color: resolvedPalette.muted }}
@@ -368,7 +399,7 @@ export default function AtelierDissectionSection({
               {activeSilhouette.serial} · {activeSilhouette.gsmLabel}
             </div>
 
-            {activeSilhouette.pins.map((pin, idx) => {
+            {visiblePins.map((pin, idx) => {
               const isSelected = idx === activePinIndex;
               return (
                 <button
@@ -389,18 +420,24 @@ export default function AtelierDissectionSection({
                       : "border-black/20 bg-white/90 text-[#0A0A0A] hover:scale-105 hover:bg-white"
                   )}
                 >
-                  <span>{pin.id}</span>
+                  {isSelected && !prefersReduced ? (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-2 animate-ping rounded-full border border-white/65 opacity-60"
+                    />
+                  ) : null}
+                  <span className="relative z-10">{pin.id}</span>
                 </button>
               );
             })}
 
             <div className="pointer-events-none absolute bottom-4 left-4 z-20 font-mono text-[9px] uppercase tracking-[0.18em] text-white/85">
-              SELECT 01–05 FOR TEXTILE NOTES
+              SELECT 01–04 FOR TEXTILE NOTES
             </div>
           </div>
 
           {/* Right (5 cols): Editorial Textile Notes */}
-          <div className="flex flex-col justify-between gap-6 p-6 sm:p-8 lg:col-span-5">
+          <div className="flex flex-col justify-between gap-6 bg-[#FAF9F7] p-6 sm:p-8 lg:col-span-5">
             <div>
               <div className="flex items-center justify-between gap-2 border-b pb-4" style={{ borderColor: resolvedPalette.border }}>
                 <span
@@ -410,7 +447,7 @@ export default function AtelierDissectionSection({
                   CONSTRUCTION NOTES
                 </span>
                 <div className="flex items-center gap-1.5">
-                  {activeSilhouette.pins.map((pin, idx) => {
+                  {visiblePins.map((pin, idx) => {
                     const active = idx === activePinIndex;
                     return (
                       <button
