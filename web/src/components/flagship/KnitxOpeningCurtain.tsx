@@ -1,74 +1,231 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 interface KnitxOpeningCurtainProps {
   loading: boolean;
   brandName?: string;
 }
 
+const REEL_FRAMES = [
+  {
+    src: "/images/v12-hero-flagship.jpg",
+    label: "CAMPAIGN 01",
+  },
+  {
+    src: "/images/v13-core-hoodie-obsidian.jpg",
+    label: "KNITX CORE",
+  },
+  {
+    src: "/images/v13-drops-shadow-runway.jpg",
+    label: "KNITX PRIVÉ",
+  },
+  {
+    src: "/images/v13-core-sweatshirt-sand.jpg",
+    label: "MINERAL TERRY",
+  },
+  {
+    src: "/images/v12-atelier-sunlit.jpg",
+    label: "INDIA ATELIER",
+  },
+] as const;
+
+const CURTAIN_EASE: [number, number, number, number] = [0.76, 0, 0.24, 1];
+const REVEAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
 export default function KnitxOpeningCurtain({
   loading,
   brandName = "KNITX",
 }: KnitxOpeningCurtainProps) {
   const prefersReduced = useReducedMotion();
-  const [exiting, setExiting] = useState(false);
-  const [done, setDone] = useState(!loading);
+  const [frameIndex, setFrameIndex] = useState(0);
+  const [minSequenceDone, setMinSequenceDone] = useState(false);
+  const [phase, setPhase] = useState<"reel" | "expand" | "exit" | "done">(
+    loading ? "reel" : "done"
+  );
 
+  // Brief high-impact 35mm lookbook contact-sheet cadence (680ms total minimum so it lands with impact without delaying)
   useEffect(() => {
-    if (done) return;
-    if (loading) {
-      setExiting(false);
+    if (phase === "done") return;
+    if (prefersReduced) {
+      setMinSequenceDone(true);
       return;
     }
+
+    const reelInterval = window.setInterval(() => {
+      setFrameIndex((prev) => (prev + 1) % REEL_FRAMES.length);
+    }, 150);
+
+    const minTimer = window.setTimeout(() => {
+      setMinSequenceDone(true);
+    }, 760);
+
+    return () => {
+      window.clearInterval(reelInterval);
+      window.clearTimeout(minTimer);
+    };
+  }, [phase, prefersReduced]);
+
+  // Transition from reel -> aperture expansion -> smooth curtain lift once data is ready
+  useEffect(() => {
+    if (phase === "done") return;
+    if (loading || !minSequenceDone) return;
 
     if (prefersReduced) {
-      setDone(true);
+      setPhase("done");
       return;
     }
 
-    setExiting(true);
-    const timer = window.setTimeout(() => {
-      setDone(true);
+    setPhase("expand");
+    const exitTimer = window.setTimeout(() => {
+      setPhase("exit");
     }, 340);
 
-    return () => window.clearTimeout(timer);
-  }, [loading, prefersReduced, done]);
+    const doneTimer = window.setTimeout(() => {
+      setPhase("done");
+    }, 960);
 
-  if (done) return null;
+    return () => {
+      window.clearTimeout(exitTimer);
+      window.clearTimeout(doneTimer);
+    };
+  }, [loading, minSequenceDone, prefersReduced, phase]);
+
+  if (phase === "done") return null;
 
   const cleanWordmark = (brandName || "KNITX").trim().toUpperCase();
+  const letters = cleanWordmark.split("");
+  const currentFrame = REEL_FRAMES[frameIndex];
+  const isExpanding = phase === "expand" || phase === "exit";
 
   return (
     <motion.div
       id="kx-boot-loader"
       role="status"
       aria-live="polite"
-      aria-label="Loading KNITX"
-      initial={{ opacity: 1 }}
-      animate={{ opacity: exiting ? 0 : 1 }}
-      transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-      className={`fixed inset-0 z-[100] flex h-[100svh] w-full flex-col items-center justify-center bg-[#FFFFFF] text-[#0A0A0A] select-none ${
-        exiting ? "pointer-events-none" : "pointer-events-auto"
+      aria-label={`Entering ${cleanWordmark}`}
+      initial={{ clipPath: "inset(0% 0% 0% 0%)" }}
+      animate={{
+        clipPath:
+          phase === "exit"
+            ? "inset(0% 0% 100% 0%)"
+            : "inset(0% 0% 0% 0%)",
+      }}
+      transition={{ duration: 0.62, ease: CURTAIN_EASE }}
+      className={`fixed inset-0 z-[100] flex h-[100svh] w-full flex-col justify-between overflow-hidden bg-[#08080A] px-6 py-6 text-[#F5F2EC] select-none sm:px-10 sm:py-8 ${
+        phase === "exit" ? "pointer-events-none" : "pointer-events-auto"
       }`}
     >
-      <span className="font-syne text-xl font-extrabold uppercase tracking-[0.28em] sm:text-2xl">
-        {cleanWordmark}
-      </span>
+      {/* Top Quiet Editorial Index */}
+      <div className="relative z-20 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.24em] text-white/55">
+        <span>{cleanWordmark} · STUDIO</span>
+        <span className="tabular-nums text-white/80">
+          {String(frameIndex + 1).padStart(2, "0")} / 0{REEL_FRAMES.length}
+        </span>
+      </div>
 
-      <div className="mt-5 h-[1px] w-16 overflow-hidden bg-[#E5E5E7]">
+      {/* Center Stage: Expanding 35mm Fashion Lookbook Aperture + Difference-Blended Monumental Wordmark */}
+      <div className="relative z-10 flex flex-1 items-center justify-center">
+        {/* Expanding Photographic Frame */}
         <motion.div
-          aria-hidden="true"
-          initial={{ x: "-100%" }}
-          animate={exiting ? { x: "0%" } : { x: ["-100%", "100%"] }}
-          transition={
-            exiting
-              ? { duration: 0.2 }
-              : { repeat: Infinity, duration: 1.1, ease: "easeInOut" }
+          initial={{ scale: 0.92, opacity: 0 }}
+          animate={
+            isExpanding
+              ? {
+                  scale: 1.42,
+                  opacity: 0.92,
+                }
+              : {
+                  scale: 1,
+                  opacity: 1,
+                }
           }
-          className="h-full w-full bg-[#0A0A0A]"
-        />
+          transition={{
+            duration: isExpanding ? 0.55 : 0.45,
+            ease: isExpanding ? CURTAIN_EASE : REVEAL_EASE,
+          }}
+          className="relative aspect-[3/4] w-[220px] overflow-hidden bg-[#141418] shadow-[0_32px_90px_rgba(0,0,0,0.75)] sm:w-[290px] md:w-[320px]"
+        >
+          {/* Preload all 5 frames smoothly with instant crisp exposure cross-cut */}
+          {REEL_FRAMES.map((frame, idx) => (
+            <img
+              key={frame.src}
+              src={frame.src}
+              alt=""
+              aria-hidden="true"
+              style={{
+                opacity: idx === frameIndex ? 1 : 0,
+                transform: idx === frameIndex ? "scale(1.03)" : "scale(1.1)",
+              }}
+              className="absolute inset-0 h-full w-full object-cover object-center transition-[opacity,transform] duration-200 ease-out"
+            />
+          ))}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/25" />
+
+          {/* Tiny Bottom-Left Plate Caption inside Photo */}
+          <div className="absolute right-3 bottom-3 left-3 flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.2em] text-white/85">
+            <span>{currentFrame.label}</span>
+            <span>INDIA</span>
+          </div>
+        </motion.div>
+
+        {/* Masked Rising Monumental Wordmark in Mix-Blend-Difference */}
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-4 mix-blend-difference">
+          <div className="flex items-baseline overflow-hidden py-2">
+            {letters.map((char, idx) => (
+              <motion.span
+                key={`${char}-${idx}`}
+                initial={
+                  prefersReduced ? { y: "0%", opacity: 1 } : { y: "110%", opacity: 0 }
+                }
+                animate={
+                  phase === "exit"
+                    ? { y: "-105%", opacity: 0 }
+                    : { y: "0%", opacity: 1 }
+                }
+                transition={{
+                  duration: phase === "exit" ? 0.42 : 0.52,
+                  delay: phase === "exit" ? idx * 0.025 : idx * 0.045,
+                  ease: REVEAL_EASE,
+                }}
+                className="inline-block font-syne text-[clamp(3.6rem,13vw,11rem)] font-extrabold leading-[0.86] tracking-[-0.04em] text-white"
+              >
+                {char === " " ? "\u00A0" : char}
+              </motion.span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Quiet Editorial Tagline + Expanding Film Strip Rule */}
+      <div className="relative z-20 flex flex-col gap-3">
+        <div className="h-[1px] w-full overflow-hidden bg-white/15">
+          <motion.div
+            initial={{ scaleX: 0.08 }}
+            animate={{
+              scaleX: isExpanding ? 1 : (frameIndex + 1) / REEL_FRAMES.length,
+            }}
+            transition={{ duration: 0.28, ease: REVEAL_EASE }}
+            style={{ transformOrigin: "left center" }}
+            className="h-full w-full bg-white"
+          />
+        </div>
+
+        <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.22em] text-white/55">
+          <AnimatePresence mode="wait">
+            <motion.span
+              key={currentFrame.label}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16 }}
+            >
+              {currentFrame.label}
+            </motion.span>
+          </AnimatePresence>
+          <span>CUT TO ORDER · ZERO DEADSTOCK</span>
+        </div>
       </div>
     </motion.div>
   );

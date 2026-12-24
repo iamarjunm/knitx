@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
   Check,
@@ -424,9 +425,11 @@ export default function ComingSoonGateView({
   onBypassGranted,
 }: ComingSoonGateViewProps) {
   const { config } = useStorefrontConfig();
+  const prefersReduced = useReducedMotion();
   const [mounted, setMounted] = useState(false);
   const [countdown, setCountdown] = useState<CountdownParts | null>(null);
   const [trailerOpen, setTrailerOpen] = useState(false);
+  const [activePlateIdx, setActivePlateIdx] = useState(0);
 
   const [email, setEmail] = useState("");
   const [applicantName, setApplicantName] = useState("");
@@ -632,6 +635,50 @@ export default function ComingSoonGateView({
   const headlineLead = headlineWords.slice(0, headlineMid).join(" ");
   const headlineTail = headlineWords.slice(headlineMid).join(" ");
 
+  const editorialPlates = useMemo(
+    () => [
+      {
+        index: "01",
+        tag: isPriveMood ? "PRIVÉ · SALON" : "HOUSE · EDITION 01",
+        title: isPriveMood
+          ? priveConfig?.name || "KNITX Privé"
+          : "Campaign Flagship",
+        spec: isPriveMood
+          ? "NUMBERED HANDMADE ARCHIVE"
+          : `${gsmRangeLabel.toUpperCase()} · INDIA ATELIER`,
+        image: bgImage,
+      },
+      {
+        index: "02",
+        tag: "01 · PERMANENT LINE",
+        title: coreConfig?.name || "KNITX Core",
+        spec: `${gsmRangeLabel.toUpperCase()} COMBED FRENCH TERRY`,
+        image: "/images/v13-core-hoodie-obsidian.jpg",
+      },
+      {
+        index: "03",
+        tag: "02 · BY INVITATION",
+        title: priveConfig?.name || "KNITX Privé",
+        spec: "1-OF-1 COLLECTOR RELEASES · ZERO RESTOCKS",
+        image: "/images/v13-drops-shadow-runway.jpg",
+      },
+    ],
+    [bgImage, coreConfig?.name, gsmRangeLabel, isPriveMood, priveConfig?.name]
+  );
+
+  // Subtle auto-advance through the 3 studio plates every 7s (pauses if user prefers reduced motion)
+  useEffect(() => {
+    if (prefersReduced || trailerOpen || showPasscodeBox) return;
+    const timer = window.setInterval(() => {
+      setActivePlateIdx((prev) => (prev + 1) % editorialPlates.length);
+    }, 7000);
+    return () => window.clearInterval(timer);
+  }, [prefersReduced, trailerOpen, showPasscodeBox, editorialPlates.length]);
+
+  const activePlate = editorialPlates[activePlateIdx] || editorialPlates[0];
+  const isMinimalTypo = comingSoonLayout === "minimal_typo";
+  const isSplitEditorial = comingSoonLayout === "split_editorial";
+
   return (
     <section
       id="kx-coming-soon-gate"
@@ -639,60 +686,84 @@ export default function ComingSoonGateView({
       data-layout={comingSoonLayout}
       style={{
         backgroundColor: isPriveMood
-          ? priveConfig?.palette?.bg || "#08080A"
-          : "#09090B",
+          ? priveConfig?.palette?.bg || "#070709"
+          : "#070709",
         color: inkColor,
       }}
-      className={`relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip px-6 py-6 transition-colors sm:px-10 lg:h-[100svh] lg:max-h-[100svh] lg:overflow-hidden lg:px-14 lg:py-8 ${
-        comingSoonLayout === "split_editorial" ? "lg:pr-[48%]" : ""
-      }`}
+      className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip px-5 py-5 sm:px-9 sm:py-6 lg:h-[100svh] lg:max-h-[100svh] lg:overflow-hidden lg:px-14 lg:py-7"
     >
-      {/* Editorial Atmospheric Photography + Clean Scrim */}
+      {/* Live Crossfading Editorial Photography Backdrop */}
       {showBackdropPhoto ? (
         <div
           aria-hidden="true"
           className={`pointer-events-none fixed inset-y-0 left-0 z-0 overflow-hidden ${
-            comingSoonLayout === "split_editorial"
-              ? "right-0 lg:left-[54%]"
-              : "right-0"
+            isSplitEditorial ? "right-0 lg:left-[52%]" : "right-0"
           }`}
         >
-          <img
-            src={bgImage}
-            alt=""
-            className={`h-full w-full object-cover object-center ${
-              comingSoonLayout === "split_editorial"
-                ? "opacity-35 lg:opacity-95"
-                : "opacity-45"
-            }`}
+          <AnimatePresence mode="sync">
+            <motion.img
+              key={activePlate.image}
+              src={activePlate.image}
+              alt=""
+              initial={{ opacity: 0, scale: 1.07 }}
+              animate={{
+                opacity: isSplitEditorial ? 0.85 : 0.44,
+                scale: prefersReduced ? 1.02 : 1.01,
+              }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 1.35, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute inset-0 h-full w-full object-cover object-center will-change-transform"
+            />
+          </AnimatePresence>
+
+          {/* Architectural Editorial Scrim + Subtle Film Grain */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background: isSplitEditorial
+                ? "linear-gradient(90deg, rgba(7,7,9,0.92) 0%, rgba(7,7,9,0.28) 45%, rgba(7,7,9,0.5) 100%)"
+                : "linear-gradient(115deg, rgba(7,7,9,0.92) 0%, rgba(7,7,9,0.68) 48%, rgba(7,7,9,0.48) 100%)",
+            }}
           />
           <div
             className="absolute inset-0"
             style={{
               background:
-                comingSoonLayout === "split_editorial"
-                  ? "linear-gradient(180deg, rgba(9,9,11,0.35) 0%, rgba(9,9,11,0.18) 50%, rgba(9,9,11,0.58) 100%)"
-                  : "linear-gradient(180deg, rgba(9,9,11,0.72) 0%, rgba(9,9,11,0.46) 45%, rgba(9,9,11,0.92) 100%)",
+                "linear-gradient(180deg, rgba(7,7,9,0.55) 0%, transparent 30%, rgba(7,7,9,0.88) 100%)",
             }}
           />
         </div>
       ) : null}
 
-      {/* Top Architectural Header Bar */}
-      <div className="relative z-10 mx-auto flex w-full max-w-[1440px] shrink-0 items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      {/* Monumental Architectural Watermark Ghost Behind Content */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-12 z-[1] hidden select-none justify-center overflow-hidden opacity-[0.045] lg:flex"
+      >
+        <span className="font-syne text-[19vw] font-extrabold leading-none tracking-[-0.06em] uppercase text-white">
+          {config.brandName || "KNITX"}
+        </span>
+      </div>
+
+      {/* Top Architectural Bar */}
+      <div className="relative z-10 mx-auto flex w-full max-w-[1480px] shrink-0 items-center justify-between gap-4 border-b border-white/15 pb-4">
+        <div className="flex items-center gap-3.5">
           <span
             className={
               isPriveMood
-                ? "font-editorial text-lg italic tracking-[0.06em] text-[#F5F0E8]"
-                : "font-syne text-[15px] font-extrabold uppercase tracking-[0.28em] text-white"
+                ? "font-editorial text-xl italic tracking-[0.06em] text-[#F5F0E8]"
+                : "font-syne text-[16px] font-extrabold uppercase tracking-[0.28em] text-white"
             }
           >
             {isSiteWideGate ? config.brandName || "KNITX" : displayBrandWordmark}
           </span>
-          <span className="hidden h-3 w-px bg-white/25 sm:inline-block" />
-          <span className="hidden font-mono text-[10px] uppercase tracking-[0.22em] text-white/55 sm:inline">
-            {isDated ? "Scheduled Opening" : "Atelier · India"}
+          <span className="hidden h-3.5 w-px bg-white/25 sm:inline-block" />
+          <span className="hidden items-center gap-2 font-mono text-[9.5px] uppercase tracking-[0.24em] text-white/65 sm:inline-flex">
+            <span
+              style={{ backgroundColor: isPriveMood ? accentColor : "#E5D3B3" }}
+              className="h-1.5 w-1.5 animate-pulse rounded-full"
+            />
+            <span>{isDated ? "Scheduled Opening" : "Opening Soon · India"}</span>
           </span>
         </div>
 
@@ -700,7 +771,7 @@ export default function ComingSoonGateView({
           {coreIsLive ? (
             <Link
               href="/core"
-              className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white/80 transition-colors hover:text-white"
+              className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white/85 transition-colors hover:text-white"
             >
               <span>{config.subBrands?.core?.name || "KNITX Core"}</span>
               <ArrowRight className="h-3 w-3" />
@@ -713,7 +784,7 @@ export default function ComingSoonGateView({
               type="button"
               suppressHydrationWarning
               onClick={() => setShowPasscodeBox((prev) => !prev)}
-              className="inline-flex cursor-pointer items-center gap-2 border-b border-white/30 pb-1 font-mono text-[10px] uppercase tracking-[0.18em] text-white/75 transition-colors hover:border-white hover:text-white"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/25 bg-white/[0.04] px-3.5 py-1.5 font-mono text-[9.5px] uppercase tracking-[0.18em] text-white/85 backdrop-blur-md transition-all hover:border-white hover:bg-white hover:text-[#070709]"
             >
               <KeyRound className="h-3 w-3" />
               <span>Access Code</span>
@@ -722,33 +793,40 @@ export default function ComingSoonGateView({
         </div>
       </div>
 
-      {/* Main Editorial Centerpiece */}
+      {/* Main Asymmetric Editorial Stage */}
       <div
-        className={`relative z-10 mx-auto my-auto flex w-full max-w-[1440px] flex-1 min-h-0 flex-col justify-center py-6 ${
-          comingSoonLayout === "split_editorial"
-            ? "items-start text-left"
-            : "items-center text-center"
+        className={`relative z-10 mx-auto my-auto grid w-full max-w-[1480px] flex-1 min-h-0 grid-cols-1 items-center gap-8 py-5 ${
+          isMinimalTypo
+            ? "max-w-3xl text-center"
+            : "lg:grid-cols-12 lg:gap-10 lg:py-3"
         }`}
       >
+        {/* LEFT COLUMN (7 cols): Sculptural Type, Countdown, Waitlist + Cinema Film Card */}
         <div
-          className={
-            comingSoonLayout === "split_editorial"
-              ? "w-full max-w-xl"
-              : "w-full max-w-3xl"
-          }
+          className={`flex flex-col ${
+            isMinimalTypo
+              ? "items-center text-center"
+              : "items-start text-left lg:col-span-7"
+          }`}
         >
-          <p
-            style={{ color: isPriveMood ? accentColor : "rgba(255,255,255,0.68)" }}
-            className="font-mono text-[10px] font-medium uppercase tracking-[0.3em]"
+          <motion.p
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            style={{ color: isPriveMood ? accentColor : "#E5D3B3" }}
+            className="font-mono text-[10px] font-semibold uppercase tracking-[0.3em]"
           >
             {gate.eyebrow?.trim() ||
               (isSiteWideGate
-                ? "KNITX · FIRST EDITION"
+                ? "EDITION 01 · PRIVATE FOUNDING LIST"
                 : `${displayBrandWordmark} · OPENING SOON`)}
-          </p>
+          </motion.p>
 
-          <h1
-            className="mt-5 text-4xl leading-[0.95] tracking-[-0.03em] break-words sm:text-6xl lg:text-[72px]"
+          <motion.h1
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-4 text-4xl leading-[0.92] tracking-[-0.03em] break-words sm:text-6xl xl:text-[74px]"
             style={{ color: inkColor }}
           >
             {isPriveMood ? (
@@ -757,213 +835,303 @@ export default function ComingSoonGateView({
               </span>
             ) : (
               <>
-                <span className="font-syne font-extrabold uppercase">
+                <span className="block font-syne font-extrabold uppercase">
                   {headlineLead}
                 </span>
                 {headlineTail ? (
-                  <>
-                    {" "}
-                    <span className="font-editorial font-normal italic text-white/90">
-                      {headlineTail}
-                    </span>
-                  </>
+                  <span className="block font-editorial font-normal italic text-[#EFE8DC]">
+                    {headlineTail}
+                  </span>
                 ) : null}
               </>
             )}
-          </h1>
+          </motion.h1>
 
           {gate.subline ? (
-            <p
-              className={`mt-5 text-sm leading-relaxed text-white/70 sm:text-[15px] ${
-                comingSoonLayout === "split_editorial"
-                  ? "max-w-md"
-                  : "mx-auto max-w-lg"
+            <motion.p
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+              className={`mt-4 text-sm leading-relaxed text-white/70 sm:text-[15px] ${
+                isMinimalTypo ? "max-w-lg" : "max-w-xl"
               }`}
             >
               {gate.subline}
-            </p>
+            </motion.p>
           ) : null}
 
-          {/* Borderless Hairline Countdown (only rendered if future date is set) */}
+          {/* Conditional Architectural Countdown */}
           {isDated ? (
             <div
               id="kx-gate-countdown"
-              className={`mt-8 grid max-w-md grid-cols-4 gap-4 border-y border-white/15 py-4 ${
-                comingSoonLayout === "split_editorial" ? "" : "mx-auto"
+              className={`mt-6 flex flex-wrap items-baseline gap-5 border-y border-white/15 py-3.5 sm:gap-8 ${
+                isMinimalTypo ? "justify-center" : ""
               }`}
             >
               {[
                 { label: "DAYS", val: mounted && countdown ? countdown.days : "--" },
-                { label: "HOURS", val: mounted && countdown ? countdown.hours : "--" },
-                { label: "MINS", val: mounted && countdown ? countdown.minutes : "--" },
-                { label: "SECS", val: mounted && countdown ? countdown.seconds : "--" },
+                { label: "HRS", val: mounted && countdown ? countdown.hours : "--" },
+                { label: "MIN", val: mounted && countdown ? countdown.minutes : "--" },
+                { label: "SEC", val: mounted && countdown ? countdown.seconds : "--" },
               ].map((cell) => (
-                <div key={cell.label} className="text-center">
-                  <div className="font-mono text-2xl font-semibold tracking-[0.08em] tabular-nums text-white sm:text-3xl">
+                <div key={cell.label} className="flex items-baseline gap-1.5">
+                  <span className="font-mono text-2xl font-bold tracking-[0.06em] tabular-nums text-white sm:text-3xl">
                     {cell.val}
-                  </div>
-                  <div className="mt-1 font-mono text-[8.5px] uppercase tracking-[0.24em] text-white/45">
+                  </span>
+                  <span className="font-mono text-[8.5px] uppercase tracking-[0.2em] text-white/45">
                     {cell.label}
-                  </div>
+                  </span>
                 </div>
               ))}
             </div>
           ) : null}
 
-          {/* Refined Single-Line Waitlist Form */}
+          {/* Sculptural Waitlist Bar -> Flips into Engraved Founding Pass */}
           {gate.showEmailSignup ? (
-            <form
-              id="kx-gate-email-form"
-              onSubmit={handleLeadSubmit}
-              noValidate
-              className={`mt-8 w-full max-w-lg ${
-                comingSoonLayout === "split_editorial" ? "" : "mx-auto"
-              }`}
+            <div
+              className={`mt-6 w-full max-w-xl ${isMinimalTypo ? "mx-auto" : ""}`}
             >
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-stretch">
-                {isPriveMood ? (
-                  <input
-                    type="text"
-                    suppressHydrationWarning
-                    value={applicantName}
-                    onChange={(e) => setApplicantName(e.target.value)}
-                    placeholder="Name or @handle"
-                    aria-label="Name or Instagram handle"
-                    className="h-12 border border-white/20 bg-white/[0.05] px-4 text-sm text-white placeholder:text-white/40 backdrop-blur-md transition-colors focus:border-white/70 focus:outline-none sm:w-40"
-                  />
-                ) : null}
-                <input
-                  id="kx-gate-email-input"
-                  type="email"
-                  suppressHydrationWarning
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email for early access"
-                  aria-label="Email address for early notice"
-                  className="h-12 flex-1 border border-white/20 bg-white/[0.05] px-4 text-sm text-white placeholder:text-white/40 backdrop-blur-md transition-colors focus:border-white/70 focus:outline-none"
-                />
-                <button
-                  id="kx-gate-email-submit"
-                  type="submit"
-                  suppressHydrationWarning
-                  disabled={submitting}
-                  style={{
-                    backgroundColor: isPriveMood ? accentColor : "#FFFFFF",
-                    color: "#09090B",
-                  }}
-                  className="inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 px-6 font-mono text-[10px] font-bold uppercase tracking-[0.2em] transition-opacity hover:opacity-90 disabled:opacity-50"
+              {foundingSerial && submittedMsg && !errorMsg ? (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="flex flex-col justify-between gap-3 border border-[#E5D3B3]/40 bg-[#111114]/90 p-4 backdrop-blur-md sm:flex-row sm:items-center"
                 >
-                  <span>
-                    {submitting
-                      ? "Saving..."
-                      : isPriveMood
-                        ? "Apply"
-                        : "Notify Me"}
-                  </span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              {submittedMsg || errorMsg ? (
-                <div
-                  className={`mt-3 flex flex-wrap items-center gap-3 ${
-                    comingSoonLayout === "split_editorial"
-                      ? "justify-start"
-                      : "justify-center"
-                  }`}
-                >
-                  <p
-                    id="kx-gate-status"
-                    aria-live="polite"
-                    className={`inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] ${
-                      errorMsg ? "text-red-300" : "text-emerald-300"
-                    }`}
-                  >
-                    {submittedMsg ? (
-                      <Check className="h-3.5 w-3.5 shrink-0" />
-                    ) : null}
-                    <span>{errorMsg || submittedMsg}</span>
-                  </p>
-
-                  {foundingSerial && !errorMsg ? (
-                    <button
-                      type="button"
-                      suppressHydrationWarning
-                      onClick={() => void handleCopyReferral()}
-                      className="inline-flex cursor-pointer items-center gap-1.5 border border-white/25 bg-white/[0.05] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-white/85 transition-colors hover:border-white"
+                  <div>
+                    <p
+                      id="kx-gate-status"
+                      aria-live="polite"
+                      className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-300"
                     >
-                      <Copy className="h-2.5 w-2.5" />
-                      <span>
-                        {refCopied
-                          ? "Referral Link Copied"
-                          : `Pass ${foundingSerial} · Copy Invite`}
+                      <Check className="h-3.5 w-3.5" />
+                      <span>{submittedMsg}</span>
+                    </p>
+                    <div className="mt-1.5 flex items-baseline gap-2.5">
+                      <span className="font-mono text-lg font-bold tracking-[0.18em] text-[#E5D3B3]">
+                        {foundingSerial}
                       </span>
+                      <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-white/50">
+                        FOUNDING PASS
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() => void handleCopyReferral()}
+                    className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 bg-[#F5F2EC] px-4 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#070709] transition-opacity hover:opacity-90"
+                  >
+                    <Copy className="h-3 w-3" />
+                    <span>{refCopied ? "Link Copied" : "Share Invite"}</span>
+                  </button>
+                </motion.div>
+              ) : (
+                <form
+                  id="kx-gate-email-form"
+                  onSubmit={handleLeadSubmit}
+                  noValidate
+                  className="space-y-2.5"
+                >
+                  <div className="flex flex-col gap-2 bg-white/[0.06] p-1.5 ring-1 ring-white/20 backdrop-blur-md sm:flex-row sm:items-stretch">
+                    {isPriveMood ? (
+                      <input
+                        type="text"
+                        suppressHydrationWarning
+                        value={applicantName}
+                        onChange={(e) => setApplicantName(e.target.value)}
+                        placeholder="Name / @handle"
+                        aria-label="Name or Instagram handle"
+                        className="h-11 bg-transparent px-3.5 text-sm text-white placeholder:text-white/45 focus:outline-none sm:w-36 sm:border-r sm:border-white/15"
+                      />
+                    ) : null}
+                    <input
+                      id="kx-gate-email-input"
+                      type="email"
+                      suppressHydrationWarning
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="Enter your email for priority entry"
+                      aria-label="Email address for early notice"
+                      className="h-11 flex-1 bg-transparent px-3.5 text-sm text-white placeholder:text-white/45 focus:outline-none"
+                    />
+                    <button
+                      id="kx-gate-email-submit"
+                      type="submit"
+                      suppressHydrationWarning
+                      disabled={submitting}
+                      style={{
+                        backgroundColor: isPriveMood ? accentColor : "#F5F2EC",
+                        color: "#070709",
+                      }}
+                      className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 px-6 font-mono text-[10px] font-bold uppercase tracking-[0.2em] transition-opacity hover:opacity-90 disabled:opacity-50"
+                    >
+                      <span>
+                        {submitting
+                          ? "Reserving..."
+                          : isPriveMood
+                            ? "Request Invite"
+                            : "Join Founding List"}
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </button>
+                  </div>
+
+                  {errorMsg ? (
+                    <p
+                      id="kx-gate-status"
+                      aria-live="polite"
+                      className="font-mono text-[10px] uppercase tracking-[0.16em] text-red-300"
+                    >
+                      {errorMsg}
+                    </p>
                   ) : null}
-                </div>
-              ) : null}
-            </form>
+                </form>
+              )}
+            </div>
           ) : null}
 
-          {/* Subtle Campaign Film Trigger */}
+          {/* Cinema Film Preview Card Trigger */}
           {showTrailerButton ? (
             <div
-              className={`mt-6 flex ${
-                comingSoonLayout === "split_editorial"
-                  ? "justify-start"
-                  : "justify-center"
+              className={`mt-6 flex items-center gap-4 ${
+                isMinimalTypo ? "justify-center" : ""
               }`}
             >
               <button
                 type="button"
                 suppressHydrationWarning
                 onClick={() => setTrailerOpen(true)}
-                className="group inline-flex cursor-pointer items-center gap-3 py-1 font-mono text-[10px] uppercase tracking-[0.22em] text-white/75 transition-colors hover:text-white"
+                className="group inline-flex cursor-pointer items-center gap-3.5 border border-white/15 bg-white/[0.04] p-1.5 pr-5 backdrop-blur-md transition-all hover:border-white/50 hover:bg-white/[0.08]"
               >
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/30 transition-colors group-hover:border-white group-hover:bg-white group-hover:text-[#09090B]">
-                  <Play className="ml-0.5 h-3 w-3 fill-current" />
+                <span className="relative flex h-11 w-16 shrink-0 items-center justify-center overflow-hidden bg-[#141418]">
+                  <img
+                    src="/images/v13-drops-shadow-runway.jpg"
+                    alt=""
+                    className="h-full w-full object-cover opacity-75 transition-transform duration-500 group-hover:scale-110"
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/35">
+                    <Play className="ml-0.5 h-3.5 w-3.5 fill-white text-white" />
+                  </span>
                 </span>
-                <span>Watch Campaign Film</span>
+                <span className="text-left">
+                  <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white">
+                    Screen Campaign Film
+                  </span>
+                  <span className="mt-0.5 block font-mono text-[9px] uppercase tracking-[0.16em] text-white/55">
+                    00:32 · House Manifesto &amp; Archive
+                  </span>
+                </span>
               </button>
             </div>
           ) : null}
         </div>
+
+        {/* RIGHT COLUMN (5 cols): Interactive 3-Plate Magazine Lookbook Deck */}
+        {!isMinimalTypo && !isSplitEditorial ? (
+          <div className="hidden lg:col-span-5 lg:flex lg:flex-col lg:items-end">
+            <div className="relative h-[440px] w-[340px] xl:h-[490px] xl:w-[375px]">
+              {editorialPlates.map((plate, idx) => {
+                const offset =
+                  (idx - activePlateIdx + editorialPlates.length) %
+                  editorialPlates.length;
+                const isFront = offset === 0;
+                const isMid = offset === 1;
+                const rotateDeg = isFront ? 0 : isMid ? 4.5 : -4;
+                const translateX = isFront ? 0 : isMid ? 26 : -22;
+                const translateY = isFront ? 0 : isMid ? 12 : 18;
+                const scale = isFront ? 1 : isMid ? 0.93 : 0.88;
+                const zIndex = isFront ? 30 : isMid ? 20 : 10;
+
+                return (
+                  <motion.button
+                    key={plate.index}
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() => setActivePlateIdx(idx)}
+                    aria-label={`Preview lookbook plate ${plate.index}: ${plate.title}`}
+                    animate={{
+                      rotate: rotateDeg,
+                      x: translateX,
+                      y: translateY,
+                      scale,
+                      opacity: isFront ? 1 : isMid ? 0.72 : 0.45,
+                    }}
+                    whileHover={isFront ? { y: -4 } : { scale: scale + 0.02 }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 260,
+                      damping: 24,
+                    }}
+                    style={{ zIndex }}
+                    className="group absolute inset-0 cursor-pointer overflow-hidden border border-white/20 bg-[#111114] text-left shadow-[0_30px_80px_rgba(0,0,0,0.65)]"
+                  >
+                    <img
+                      src={plate.image}
+                      alt={plate.title}
+                      className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/88 via-black/15 to-black/25" />
+
+                    <div className="absolute top-4 right-4 left-4 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.2em] text-white/85">
+                      <span>{plate.tag}</span>
+                      <span className="tabular-nums opacity-75">
+                        {plate.index} / 03
+                      </span>
+                    </div>
+
+                    <div className="absolute right-4 bottom-4 left-4">
+                      <div className="font-editorial text-2xl italic leading-tight text-white">
+                        {plate.title}
+                      </div>
+                      <div className="mt-1 font-mono text-[9px] uppercase tracking-[0.18em] text-[#E5D3B3]">
+                        {plate.spec}
+                      </div>
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+
+            {/* Quiet Interactive Plate Selector Pills */}
+            <div className="mt-6 flex items-center gap-2">
+              {editorialPlates.map((plate, idx) => {
+                const active = idx === activePlateIdx;
+                return (
+                  <button
+                    key={`dot-${plate.index}`}
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() => setActivePlateIdx(idx)}
+                    className={`inline-flex h-7 cursor-pointer items-center gap-1.5 border px-2.5 font-mono text-[9px] uppercase tracking-[0.16em] transition-all ${
+                      active
+                        ? "border-white bg-white text-[#070709] font-bold"
+                        : "border-white/20 bg-black/35 text-white/65 hover:border-white/55 hover:text-white"
+                    }`}
+                  >
+                    <span>{plate.index}</span>
+                    <span className="hidden xl:inline">
+                      {idx === 0 ? "House" : idx === 1 ? "Core" : "Privé"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
       </div>
 
-      {/* Quiet Editorial Bottom Ledger (Two Houses Overview — Zero Visual Clutter) */}
-      <div className="relative z-10 mx-auto w-full max-w-[1440px] shrink-0 border-t border-white/15 pt-4">
-        {isSiteWideGate ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-8">
-            <div className="flex items-baseline justify-between gap-4">
-              <div className="flex items-baseline gap-2.5">
-                <span className="font-mono text-[9.5px] text-white/40">01</span>
-                <span className="font-syne text-xs font-bold uppercase tracking-[0.14em] text-white">
-                  {coreConfig?.name || "KNITX Core"}
-                </span>
-              </div>
-              <span className="truncate font-mono text-[9.5px] uppercase tracking-[0.14em] text-white/55">
-                {gsmRangeLabel} · Everyday Essentials
-              </span>
-            </div>
-
-            <div className="flex items-baseline justify-between gap-4 sm:border-l sm:border-white/15 sm:pl-8">
-              <div className="flex items-baseline gap-2.5">
-                <span className="font-mono text-[9.5px] text-[#C9A96E]/70">02</span>
-                <span className="font-editorial text-base italic tracking-[0.02em] text-[#F5F0E8]">
-                  {priveConfig?.name || "KNITX Privé"}
-                </span>
-              </div>
-              <span className="truncate font-mono text-[9.5px] uppercase tracking-[0.14em] text-white/55">
-                Numbered Archive · By Invitation
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.2em] text-white/45">
-            <span>{displayBrandWordmark}</span>
-            <span>{gsmRangeLabel} · Cut to Order in India</span>
-          </div>
-        )}
+      {/* Bottom Quiet Architectural Ledger */}
+      <div className="relative z-10 mx-auto flex w-full max-w-[1480px] shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4 font-mono text-[9.5px] uppercase tracking-[0.2em] text-white/55">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <span className="text-white/85">
+            01 · {coreConfig?.name || "KNITX Core"} ({gsmRangeLabel})
+          </span>
+          <span className="hidden opacity-30 sm:inline">/</span>
+          <span className="text-[#E5D3B3]">
+            02 · {priveConfig?.name || "KNITX Privé"} (By Invitation)
+          </span>
+        </div>
+        <span>0% Deadstock · Crafted in India</span>
       </div>
 
       {/* Floating Early Access Passcode Modal Overlay */}
