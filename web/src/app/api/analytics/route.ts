@@ -17,6 +17,7 @@ const NO_STORE_HEADERS = {
 };
 
 const DISK_ANALYTICS_PATH = path.join(process.cwd(), ".knitx-analytics.json");
+const DISK_LEADS_PATH = path.join(process.cwd(), ".knitx-leads.json");
 const MAX_EVENTS_IN_STORE = 5000;
 const SANITY_READ_TIMEOUT_MS = 1800;
 
@@ -321,26 +322,74 @@ interface CrossRefData {
   >;
   waitlistByEmail: Map<string, { status: string; name?: string }>;
   priveLeadsByEmail: Map<string, { name?: string; createdAt?: string }>;
+  allLeads: LeadRecord[];
+  totalOrders: number;
+  totalRevenueInr: number;
+  waitlistCount: number;
+}
+
+async function readDiskLeadsBackup(): Promise<LeadRecord[]> {
+  try {
+    const raw = await fs.readFile(DISK_LEADS_PATH, "utf8");
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter(
+        (item): item is LeadRecord =>
+          Boolean(item) &&
+          typeof item === "object" &&
+          typeof (item as LeadRecord).email === "string"
+      );
+    }
+  } catch {
+    // Optional local backup file
+  }
+  return [];
 }
 
 async function readCrossRefData(): Promise<CrossRefData> {
   const ordersByEmail: CrossRefData["ordersByEmail"] = new Map();
   const waitlistByEmail: CrossRefData["waitlistByEmail"] = new Map();
   const priveLeadsByEmail: CrossRefData["priveLeadsByEmail"] = new Map();
+  const leadMap = new Map<string, LeadRecord>();
+  let totalOrders = 0;
+  let totalRevenueInr = 0;
+  let waitlistCount = 0;
 
-  // Include in-memory leads from /api/leads so local testing without Sanity write token still surfaces applications
-  if (Array.isArray(globalForAnalytics.__knitxMemoryLeads)) {
-    for (const lead of globalForAnalytics.__knitxMemoryLeads) {
-      if (
-        lead?.email &&
-        (lead.source === "prive_application" || lead.pageKey === "prive")
-      ) {
-        priveLeadsByEmail.set(lead.email.trim().toLowerCase(), {
+  const addLead = (lead: LeadRecord) => {
+    const email = lead?.email?.trim().toLowerCase();
+    if (!email) return;
+    const source = (lead.source || "site_gate").trim();
+    const dedupeKey = `${email}::${source}`;
+    if (!leadMap.has(dedupeKey)) {
+      leadMap.set(dedupeKey, {
+        _id: lead._id || `lead-${dedupeKey}`,
+        email,
+        ...(lead.name ? { name: lead.name } : {}),
+        source,
+        ...(lead.pageKey ? { pageKey: lead.pageKey } : {}),
+        ...(lead.rewardCode ? { rewardCode: lead.rewardCode } : {}),
+        createdAt: lead.createdAt || new Date().toISOString(),
+      });
+    }
+    if (source === "prive_application" || lead.pageKey === "prive") {
+      if (!priveLeadsByEmail.has(email)) {
+        priveLeadsByEmail.set(email, {
           name: lead.name,
           createdAt: lead.createdAt,
         });
       }
     }
+  };
+
+  // Seed with local memory + disk leads so Coming Soon signups show up immediately
+  if (Array.isArray(globalForAnalytics.__knitxMemoryLeads)) {
+    for (const lead of globalForAnalytics.__knitxMemoryLeads) {
+      addLead(lead);
+    }
+  }
+  const diskLeads = await readDiskLeadsBackup();
+  for (const lead of diskLeads) {
+    addLead(lead);
   }
 
   const controller = new AbortController();
@@ -358,7 +407,7 @@ async function readCrossRefData(): Promise<CrossRefData> {
           items?: Array<{ productId?: string; serialCode?: string }>;
         }>;
         waitlist?: Array<{ email?: string; status?: string; name?: string }>;
-        leads?: Array<{ email?: string; name?: string; createdAt?: string }>;
+        leads?: LeadRecord[];
       }>(
         `{
           "orders": *[_type == "order"] | order(_createdAt desc)[0...500]{
@@ -371,9 +420,13 @@ async function readCrossRefData(): Promise<CrossRefData> {
             status,
             name
           },
-          "leads": *[_type == "leadCapture" && (source == "prive_application" || pageKey == "prive")][0...500]{
+          "leads": *[_type == "leadCapture"] | order(createdAt desc)[0...500]{
+            _id,
             email,
             name,
+            source,
+            pageKey,
+            rewardCode,
             createdAt
           }
         }`,
@@ -392,7 +445,14 @@ async function readCrossRefData(): Promise<CrossRefData> {
     const res = await Promise.race([fetchPromise, timeoutPromise]);
     if (res) {
       if (Array.isArray(res.orders)) {
+        totalOrders = res.orders.length;
         for (const o of res.orders) {
+          const orderAmt =
+            typeof o.totalAmountInr === "number" &&
+            Number.isFinite(o.totalAmountInr)
+              ? Math.max(0, o.totalAmountInr)
+              : 0;
+          totalRevenueInr += orderAmt;
           const email = o.customerEmail?.trim().toLowerCase();
           if (!email) continue;
           const prev = ordersByEmail.get(email) ?? {
@@ -402,11 +462,7 @@ async function readCrossRefData(): Promise<CrossRefData> {
             dropOrderCount: 0,
           };
           prev.orderCount += 1;
-          prev.totalSpentInr +=
-            typeof o.totalAmountInr === "number" &&
-            Number.isFinite(o.totalAmountInr)
-              ? Math.max(0, o.totalAmountInr)
-              : 0;
+          prev.totalSpentInr += orderAmt;
           const items = Array.isArray(o.items) ? o.items : [];
           let hasCore = false;
           let hasDrop = false;
@@ -425,6 +481,7 @@ async function readCrossRefData(): Promise<CrossRefData> {
         }
       }
       if (Array.isArray(res.waitlist)) {
+        waitlistCount = res.waitlist.length;
         for (const w of res.waitlist) {
           const email = w.email?.trim().toLowerCase();
           if (email) {
@@ -437,13 +494,7 @@ async function readCrossRefData(): Promise<CrossRefData> {
       }
       if (Array.isArray(res.leads)) {
         for (const l of res.leads) {
-          const email = l.email?.trim().toLowerCase();
-          if (email && !priveLeadsByEmail.has(email)) {
-            priveLeadsByEmail.set(email, {
-              name: l.name,
-              createdAt: l.createdAt,
-            });
-          }
+          addLead(l);
         }
       }
     }
@@ -453,7 +504,19 @@ async function readCrossRefData(): Promise<CrossRefData> {
     if (timer) clearTimeout(timer);
   }
 
-  return { ordersByEmail, waitlistByEmail, priveLeadsByEmail };
+  const allLeads = Array.from(leadMap.values()).sort((a, b) =>
+    (b.createdAt || "").localeCompare(a.createdAt || "")
+  );
+
+  return {
+    ordersByEmail,
+    waitlistByEmail,
+    priveLeadsByEmail,
+    allLeads,
+    totalOrders,
+    totalRevenueInr,
+    waitlistCount,
+  };
 }
 
 export async function GET(request: Request) {
@@ -665,25 +728,30 @@ export async function GET(request: Request) {
     };
   });
 
-  // Also include Privé community applicants from leadCapture who have not signed in under that email yet
-  for (const [leadEmail, leadInfo] of crossRef.priveLeadsByEmail.entries()) {
-    if (customers.some((c) => c.email === leadEmail)) continue;
+  // Also include ALL captured email leads (Coming Soon, Privé apply, page gates) not yet tracked under that email
+  for (const lead of crossRef.allLeads) {
+    const leadEmail = lead.email.trim().toLowerCase();
+    if (!leadEmail || customers.some((c) => c.email === leadEmail)) continue;
     const orderStats = crossRef.ordersByEmail.get(leadEmail);
     const waitlistMatch = crossRef.waitlistByEmail.get(leadEmail);
+    const isPriveLead =
+      lead.source === "prive_application" || lead.pageKey === "prive";
     const priveStatus: CommunityCustomerSnapshot["priveStatus"] =
       waitlistMatch &&
       (waitlistMatch.status === "invited" || waitlistMatch.status === "entered")
         ? "member"
-        : "applied";
+        : isPriveLead || waitlistMatch
+          ? "applied"
+          : "none";
     customers.push({
       key: leadEmail,
       visitorId: `lead_${leadEmail}`,
       email: leadEmail,
-      ...(leadInfo.name ? { name: leadInfo.name } : {}),
+      ...(lead.name ? { name: lead.name } : {}),
       loginCount: 0,
       totalViews: 0,
       totalDurationSec: 0,
-      lastActiveAt: leadInfo.createdAt || new Date().toISOString(),
+      lastActiveAt: lead.createdAt || new Date().toISOString(),
       orderCount: orderStats?.orderCount ?? 0,
       totalSpentInr: orderStats?.totalSpentInr ?? 0,
       coreOrderCount: orderStats?.coreOrderCount ?? 0,
@@ -700,6 +768,72 @@ export async function GET(request: Request) {
   const avgTimeOnSiteSec =
     uniqueVisitors > 0 ? Math.round(totalDurationSecAll / uniqueVisitors) : 0;
 
+  // Lead source breakdown
+  const leadBreakdown = {
+    comingSoon: 0,
+    priveApplications: 0,
+    pageGates: 0,
+    other: 0,
+  };
+  for (const lead of crossRef.allLeads) {
+    const src = (lead.source || "site_gate").toLowerCase();
+    if (src === "site_gate") leadBreakdown.comingSoon += 1;
+    else if (src === "prive_application" || lead.pageKey === "prive") {
+      leadBreakdown.priveApplications += 1;
+    } else if (src.startsWith("page_")) leadBreakdown.pageGates += 1;
+    else leadBreakdown.other += 1;
+  }
+
+  // Last 7 days trend (views, unique visitors, email signups)
+  const dayKeys: string[] = [];
+  const dailyMap = new Map<
+    string,
+    { date: string; label: string; views: number; visitors: Set<string>; leads: number }
+  >();
+  for (let i = 6; i >= 0; i -= 1) {
+    const d = new Date();
+    d.setUTCHours(0, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      timeZone: "UTC",
+    });
+    dayKeys.push(key);
+    dailyMap.set(key, { date: key, label, views: 0, visitors: new Set(), leads: 0 });
+  }
+  for (const ev of events) {
+    const dk = (ev.timestamp || "").slice(0, 10);
+    const bucket = dailyMap.get(dk);
+    if (!bucket) continue;
+    bucket.visitors.add(ev.visitorId);
+    if (ev.type === "page_view") bucket.views += 1;
+  }
+  for (const lead of crossRef.allLeads) {
+    const dk = (lead.createdAt || "").slice(0, 10);
+    const bucket = dailyMap.get(dk);
+    if (bucket) bucket.leads += 1;
+  }
+  const dailySeries = dayKeys.map((dk) => {
+    const b = dailyMap.get(dk)!;
+    return {
+      date: b.date,
+      label: b.label,
+      views: b.views,
+      visitors: b.visitors.size,
+      leads: b.leads,
+    };
+  });
+
+  const uniqueLeadEmails = new Set(crossRef.allLeads.map((l) => l.email)).size;
+  const leadConversionPct =
+    uniqueVisitors > 0
+      ? Math.min(100, Math.round((uniqueLeadEmails / uniqueVisitors) * 1000) / 10)
+      : uniqueLeadEmails > 0
+        ? 100
+        : 0;
+
   return NextResponse.json(
     {
       ok: true,
@@ -709,7 +843,17 @@ export async function GET(request: Request) {
         signedInCustomers: signedInCustomerKeys.size,
         totalLogins,
         avgTimeOnSiteSec,
+        totalLeads: crossRef.allLeads.length,
+        comingSoonSignups: leadBreakdown.comingSoon,
+        priveApplications: leadBreakdown.priveApplications,
+        waitlistCount: crossRef.waitlistCount,
+        totalOrders: crossRef.totalOrders,
+        totalRevenueInr: crossRef.totalRevenueInr,
+        leadConversionPct,
       },
+      leadBreakdown,
+      dailySeries,
+      leads: crossRef.allLeads,
       pages,
       customers,
       suggestions,

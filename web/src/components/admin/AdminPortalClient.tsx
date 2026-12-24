@@ -3825,6 +3825,7 @@ export default function AdminPortalClient() {
                   draft={draft}
                   patchDraft={patchDraft}
                   initialGarments={coreGarments}
+                  adminCode={adminCode}
                   onSyncCoreGarment={async (mode, payload) => {
                     const action =
                       mode === "create"

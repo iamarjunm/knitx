@@ -50,6 +50,8 @@ export const coreGarment = defineType({
           {title: 'Sweatshirt', value: 'Sweatshirt'},
           {title: 'Jogger', value: 'Jogger'},
           {title: 'Tee', value: 'Tee'},
+          {title: 'Cap', value: 'Cap'},
+          {title: 'Sock', value: 'Sock'},
           {title: 'Zip', value: 'Zip'},
           {title: 'Crewneck', value: 'Crewneck'},
           {title: 'Trouser', value: 'Trouser'},
@@ -71,6 +73,35 @@ export const coreGarment = defineType({
       type: 'boolean',
       group: 'identity',
       initialValue: true,
+    }),
+    defineField({
+      name: 'season',
+      title: 'Season',
+      type: 'string',
+      group: 'identity',
+      initialValue: 'winter',
+      options: {
+        list: [
+          {title: 'Summer', value: 'summer'},
+          {title: 'Winter', value: 'winter'},
+          {title: 'Forever', value: 'forever'},
+        ],
+      },
+    }),
+    defineField({
+      name: 'orderMode',
+      title: 'Order Mode',
+      type: 'string',
+      group: 'identity',
+      initialValue: 'inherit',
+      options: {
+        list: [
+          {title: 'Inherit Store Setting', value: 'inherit'},
+          {title: 'Pre-Order', value: 'preorder'},
+          {title: 'In Stock', value: 'in_stock'},
+          {title: 'Sold Out', value: 'sold_out'},
+        ],
+      },
     }),
     defineField({
       name: 'order',

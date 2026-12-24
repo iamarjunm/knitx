@@ -1,3 +1,5 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import { NextResponse } from "next/server";
 import {
   sortLeadsDeterministic,
@@ -8,6 +10,9 @@ import { hasSanityWriteToken, writeClient } from "@/sanity/lib/writeClient";
 
 export const dynamic = "force-dynamic";
 
+const DISK_LEADS_PATH = path.join(process.cwd(), ".knitx-leads.json");
+const MAX_LEADS_ON_DISK = 2000;
+
 const globalForLeads = globalThis as typeof globalThis & {
   __knitxMemoryLeads?: LeadRecord[];
 };
@@ -17,6 +22,42 @@ function getMemoryLeads(): LeadRecord[] {
     globalForLeads.__knitxMemoryLeads = [];
   }
   return globalForLeads.__knitxMemoryLeads;
+}
+
+async function readDiskLeads(): Promise<LeadRecord[]> {
+  try {
+    const raw = await fs.readFile(DISK_LEADS_PATH, "utf8");
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter(
+        (item): item is LeadRecord =>
+          Boolean(item) &&
+          typeof item === "object" &&
+          typeof (item as LeadRecord).email === "string"
+      );
+    }
+  } catch {
+    // Disk backup may not exist yet or may be unavailable on serverless
+  }
+  return [];
+}
+
+async function writeDiskLeads(leads: LeadRecord[]): Promise<void> {
+  const tempPath = `${DISK_LEADS_PATH}.tmp-${process.pid}-${Date.now()}`;
+  try {
+    await fs.writeFile(
+      tempPath,
+      JSON.stringify(leads.slice(0, MAX_LEADS_ON_DISK), null, 2),
+      "utf8"
+    );
+    await fs.rename(tempPath, DISK_LEADS_PATH);
+  } catch {
+    try {
+      await fs.unlink(tempPath);
+    } catch {
+      // Ignore cleanup errors on read-only serverless FS
+    }
+  }
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -31,19 +72,23 @@ function isAuthorizedAdmin(request: Request): boolean {
   return provided.length > 0 && provided === expected;
 }
 
-function mergeAndSortLeads(
-  studioDocs: LeadRecord[],
-  memLeads: LeadRecord[]
-): LeadRecord[] {
+function mergeAndSortLeads(...lists: LeadRecord[][]): LeadRecord[] {
   const seen = new Set<string>();
   const combined: LeadRecord[] = [];
 
-  for (const doc of [...studioDocs, ...memLeads]) {
-    if (!doc?.email) continue;
-    const key = `${doc.email.toLowerCase()}::${doc.source || "site_gate"}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    combined.push(doc);
+  for (const list of lists) {
+    for (const doc of list) {
+      if (!doc?.email) continue;
+      const key = `${doc.email.trim().toLowerCase()}::${doc.source || "site_gate"}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push({
+        ...doc,
+        email: doc.email.trim().toLowerCase(),
+        source: doc.source || "site_gate",
+        createdAt: doc.createdAt || new Date().toISOString(),
+      });
+    }
   }
 
   return sortLeadsDeterministic(combined);
@@ -57,13 +102,15 @@ export async function GET(request: Request) {
     );
   }
 
+  const [diskLeads] = await Promise.all([readDiskLeads()]);
   const memoryLeads = getMemoryLeads();
 
   if (!hasSanityWriteToken) {
+    const merged = mergeAndSortLeads(memoryLeads, diskLeads);
     return NextResponse.json({
       ok: true,
-      leads: sortLeadsDeterministic(memoryLeads),
-      source: "memory" as const,
+      leads: merged,
+      source: diskLeads.length > 0 ? ("disk" as const) : ("memory" as const),
     });
   }
 
@@ -74,21 +121,29 @@ export async function GET(request: Request) {
       {},
       { cache: "no-store" }
     );
-    if (Array.isArray(docs) && docs.length > 0) {
-      return NextResponse.json({
-        ok: true,
-        leads: mergeAndSortLeads(docs, memoryLeads),
-        source: "studio" as const,
-      });
-    }
+    const merged = mergeAndSortLeads(
+      Array.isArray(docs) ? docs : [],
+      memoryLeads,
+      diskLeads
+    );
+    return NextResponse.json({
+      ok: true,
+      leads: merged,
+      source:
+        Array.isArray(docs) && docs.length > 0
+          ? ("studio" as const)
+          : diskLeads.length > 0
+            ? ("disk" as const)
+            : ("memory" as const),
+    });
   } catch {
-    // Fall back to in-memory leads if leadCapture schema is not yet deployed
+    // Fall back to merged disk + memory leads if leadCapture query fails
   }
 
   return NextResponse.json({
     ok: true,
-    leads: sortLeadsDeterministic(memoryLeads),
-    source: "memory" as const,
+    leads: mergeAndSortLeads(memoryLeads, diskLeads),
+    source: diskLeads.length > 0 ? ("disk" as const) : ("memory" as const),
   });
 }
 
@@ -129,14 +184,18 @@ export async function POST(request: Request) {
         : undefined;
 
     const memoryLeads = getMemoryLeads();
-    const existingMem = memoryLeads.find(
-      (lead) => lead.email === email && lead.source === source
+    const diskLeads = await readDiskLeads();
+    const existingLocal = [...memoryLeads, ...diskLeads].find(
+      (lead) =>
+        lead.email.trim().toLowerCase() === email &&
+        (lead.source || "site_gate") === source
     );
-    if (existingMem) {
+    if (existingLocal) {
       return NextResponse.json({
         ok: true,
-        lead: existingMem,
+        lead: existingLocal,
         alreadyRegistered: true,
+        persistedToStudio: false,
       });
     }
 
@@ -152,6 +211,7 @@ export async function POST(request: Request) {
             ok: true,
             lead: existingDoc,
             alreadyRegistered: true,
+            persistedToStudio: true,
           });
         }
       } catch {
@@ -170,10 +230,14 @@ export async function POST(request: Request) {
     };
 
     memoryLeads.unshift(lead);
+    const mergedDisk = mergeAndSortLeads(memoryLeads, diskLeads);
+    globalForLeads.__knitxMemoryLeads = mergedDisk;
+    await writeDiskLeads(mergedDisk);
 
+    let persistedToStudio = false;
     if (hasSanityWriteToken) {
       try {
-        await writeClient.create({
+        const created = await writeClient.create({
           _type: "leadCapture",
           email: lead.email,
           ...(lead.name ? { name: lead.name } : {}),
@@ -182,8 +246,9 @@ export async function POST(request: Request) {
           ...(lead.rewardCode ? { rewardCode: lead.rewardCode } : {}),
           createdAt: lead.createdAt,
         });
+        persistedToStudio = Boolean(created?._id);
       } catch {
-        // Keep in-memory registration intact if Sanity rejects undeployed type
+        persistedToStudio = false;
       }
     }
 
@@ -191,6 +256,7 @@ export async function POST(request: Request) {
       ok: true,
       lead,
       alreadyRegistered: false,
+      persistedToStudio,
     });
   } catch {
     return NextResponse.json(

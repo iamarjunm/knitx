@@ -9,6 +9,7 @@ import {creatorSubmission} from './creatorSubmission'
 import {order} from './order'
 import {siteSettings} from './siteSettings'
 import {leadCapture} from './leadCapture'
+import {analyticsEvent} from './analyticsEvent'
 
 export const schemaTypes: SchemaTypeDefinition[] = [
   siteSettings,
@@ -20,4 +21,5 @@ export const schemaTypes: SchemaTypeDefinition[] = [
   creatorSubmission,
   order,
   leadCapture,
+  analyticsEvent,
 ]

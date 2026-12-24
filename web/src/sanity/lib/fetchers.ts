@@ -315,6 +315,8 @@ interface RawCoreGarmentDoc {
   productionDays?: number;
   defaultSwatchId?: string;
   inStock?: boolean;
+  season?: "summer" | "winter" | "forever";
+  orderMode?: "inherit" | "preorder" | "in_stock" | "sold_out";
   swatches?: RawCoreSwatchDoc[];
 }
 
@@ -380,6 +382,17 @@ export async function getCoreGarments(): Promise<CoreGarment[]> {
             raw.defaultSwatchId || swatches[0]?.id || "washed-obsidian",
           swatches,
           inStock: typeof raw.inStock === "boolean" ? raw.inStock : true,
+          ...(raw.season === "summer" ||
+          raw.season === "winter" ||
+          raw.season === "forever"
+            ? { season: raw.season }
+            : {}),
+          ...(raw.orderMode === "inherit" ||
+          raw.orderMode === "preorder" ||
+          raw.orderMode === "in_stock" ||
+          raw.orderMode === "sold_out"
+            ? { orderMode: raw.orderMode }
+            : {}),
         };
       });
     }

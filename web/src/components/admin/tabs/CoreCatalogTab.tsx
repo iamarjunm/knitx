@@ -1,19 +1,24 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
   Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   Layers,
+  Loader2,
   Palette,
   Plus,
   RefreshCw,
+  Search,
   Shirt,
   Sparkles,
   Trash2,
+  Upload,
+  X,
 } from "lucide-react";
 import {
   CORE_COLLECTION_GARMENTS,
@@ -34,6 +39,7 @@ interface CoreCatalogTabProps {
     value: StorefrontConfig[K]
   ) => void;
   initialGarments?: CoreGarment[];
+  adminCode?: string;
   onSyncCoreGarment?: (
     mode: "create" | "update" | "delete",
     payload: Record<string, unknown>
@@ -76,11 +82,32 @@ const CORE_IMAGE_PRESETS = [
 ] as const;
 
 const BUNDLE_CHIPS = [0, 300, 500, 750, 1000] as const;
+const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL", "ONE SIZE"] as const;
+
+interface CreateCoreFormState {
+  title: string;
+  serialCode: string;
+  category: string;
+  season: "summer" | "winter" | "forever";
+  orderMode: "inherit" | "preorder" | "in_stock" | "sold_out";
+  priceInr: number;
+  gsmWeight: string;
+  fabric: string;
+  fit: string;
+  productionDays: number;
+  description: string;
+  craftsmanshipText: string;
+  sizes: string[];
+  imageUrl: string;
+  selectedColorIds: string[];
+  inStock: boolean;
+}
 
 export default function CoreCatalogTab({
   draft,
   patchDraft,
   initialGarments,
+  adminCode,
   onSyncCoreGarment,
 }: CoreCatalogTabProps) {
   const coreStore = draft.coreStore;
@@ -109,6 +136,45 @@ export default function CoreCatalogTab({
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [syncingGarmentId, setSyncingGarmentId] = useState<string | null>(null);
   const [newCategoryInput, setNewCategoryInput] = useState("");
+  const [productQuery, setProductQuery] = useState("");
+  const [productCategoryFilter, setProductCategoryFilter] = useState("ALL");
+  const [productSeasonFilter, setProductSeasonFilter] = useState<
+    "all" | "summer" | "winter" | "forever"
+  >("all");
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [creatingProduct, setCreatingProduct] = useState(false);
+  const [uploadingTarget, setUploadingTarget] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [createForm, setCreateForm] = useState<CreateCoreFormState>({
+    title: "",
+    serialCode: "KX-CORE-01",
+    category: "Hoodie",
+    season: "winter",
+    orderMode: "inherit",
+    priceInr: 1899,
+    gsmWeight: "240–460 GSM",
+    fabric: "100% Combed Heavyweight Cotton",
+    fit: "Structured Boxy Fit · Drop Shoulder",
+    productionDays: 5,
+    description: "",
+    craftsmanshipText:
+      "Enzyme garment-dyed finish\nPre-shrunk studio construction\nReinforced twin-needle seams",
+    sizes: ["S", "M", "L", "XL"],
+    imageUrl: "/images/v13-core-hoodie-obsidian.jpg",
+    selectedColorIds: [],
+    inStock: true,
+  });
+
+  useEffect(() => {
+    if (!createModalOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setCreateModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [createModalOpen]);
 
   const coreCategories = useMemo(
     () =>
@@ -117,6 +183,43 @@ export default function CoreCatalogTab({
         : ["Tee", "Cap", "Sock", "Hoodie", "Sweatshirt", "Jogger"],
     [coreStore.categories]
   );
+
+  const availableCategoryOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: string[] = [];
+    for (const c of [...coreCategories, ...CORE_CATEGORIES]) {
+      const key = c.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push(c.trim());
+    }
+    return merged;
+  }, [coreCategories]);
+
+  const filteredGarments = useMemo(() => {
+    const q = productQuery.trim().toLowerCase();
+    return garments.filter((g) => {
+      if (
+        productCategoryFilter !== "ALL" &&
+        g.category.toLowerCase() !== productCategoryFilter.toLowerCase()
+      ) {
+        return false;
+      }
+      if (
+        productSeasonFilter !== "all" &&
+        (g.season || "winter") !== productSeasonFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        g.title.toLowerCase().includes(q) ||
+        g.serialCode.toLowerCase().includes(q) ||
+        g.category.toLowerCase().includes(q) ||
+        g.gsmWeight.toLowerCase().includes(q)
+      );
+    });
+  }, [garments, productQuery, productCategoryFilter, productSeasonFilter]);
 
   const updateCoreStore = (patch: Partial<CoreStoreConfig>) => {
     patchDraft("coreStore", {
@@ -249,65 +352,197 @@ export default function CoreCatalogTab({
     updateCoreStore({ garments: nextGarments });
   };
 
-  const handleAddGarment = async () => {
+  const uploadImageToSanity = async (
+    file: File,
+    targetKey: string
+  ): Promise<string | null> => {
+    setUploadError(null);
+    setUploadingTarget(targetKey);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        headers: {
+          "x-knitx-admin-code": adminCode || "",
+        },
+        body: fd,
+      });
+      const json = (await res.json().catch(() => null)) as
+        | { ok?: boolean; url?: string; error?: string }
+        | null;
+      if (!res.ok || !json?.ok || !json.url) {
+        setUploadError(
+          json?.error ||
+            "Image upload failed. Verify SANITY_API_WRITE_TOKEN and file format."
+        );
+        return null;
+      }
+      return json.url;
+    } catch {
+      setUploadError("Network error while uploading image to Sanity CDN.");
+      return null;
+    } finally {
+      setUploadingTarget(null);
+    }
+  };
+
+  const openCreateModal = () => {
     const nextIndex = garments.length + 1;
-    const activeColors = palette.filter((c) => c.active);
-    const baseColors = activeColors.length > 0 ? activeColors : palette;
-    const fallbackUrl = "/images/v13-core-hoodie-obsidian.jpg";
+    const activeColorIds = palette.filter((c) => c.active).map((c) => c.id);
+    const defaultColors =
+      activeColorIds.length > 0
+        ? activeColorIds
+        : palette.slice(0, 1).map((c) => c.id);
+    setUploadError(null);
+    setCreateForm({
+      title: "",
+      serialCode: `KX-CORE-${String(nextIndex).padStart(2, "0")}`,
+      category: availableCategoryOptions[0] || "Hoodie",
+      season: "winter",
+      orderMode: "inherit",
+      priceInr: 1899,
+      gsmWeight: coreStore.gsmRangeLabel || "240–460 GSM",
+      fabric: "100% Combed Heavyweight Cotton",
+      fit: "Structured Boxy Fit · Drop Shoulder",
+      productionDays: 5,
+      description:
+        "Heavyweight garment-dyed KNITX Core silhouette milled in India.",
+      craftsmanshipText:
+        "Combed heavyweight cotton\nEnzyme garment-dyed finish\nPre-shrunk studio construction",
+      sizes: ["S", "M", "L", "XL"],
+      imageUrl: "/images/v13-core-hoodie-obsidian.jpg",
+      selectedColorIds: defaultColors,
+      inStock: true,
+    });
+    setCreateModalOpen(true);
+  };
+
+  const handleConfirmCreateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedTitle = createForm.title.trim();
+    if (!cleanedTitle) {
+      setUploadError("Enter a product title before creating.");
+      return;
+    }
+    const chosenPalette = palette.filter((c) =>
+      createForm.selectedColorIds.includes(c.id)
+    );
+    const baseColors =
+      chosenPalette.length > 0 ? chosenPalette : palette.slice(0, 1);
+    const finalImageUrl =
+      createForm.imageUrl.trim() || "/images/v13-core-hoodie-obsidian.jpg";
+
     const swatches: CoreSwatch[] = baseColors.map((c, idx) => ({
       id: c.id,
       name: c.name,
       hex: c.hex,
       ...(c.borderHex ? { borderHex: c.borderHex } : {}),
-      imageUrl: fallbackUrl,
+      imageUrl: finalImageUrl,
       hasDedicatedPhoto: idx === 0,
     }));
 
-    const newId = `core-kx-${String(Date.now()).slice(-5)}`;
+    const newId = `core-kx-${String(Date.now()).slice(-6)}`;
+    const craftsmanshipLines = createForm.craftsmanshipText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
     const newGarment: CoreGarment = {
       _id: newId,
-      serialCode: `KX-CORE-${String(nextIndex).padStart(2, "0")}`,
-      title: `CORE 440GSM NEW SILHOUETTE ${nextIndex}`,
-      category: "Hoodie",
-      priceInr: 3400,
-      gsmWeight: "440 GSM",
-      fabric: "100% Combed Heavyweight French Terry",
-      fit: "Structured Boxy Fit · Drop Shoulder",
+      serialCode:
+        createForm.serialCode.trim().toUpperCase() ||
+        `KX-CORE-${String(garments.length + 1).padStart(2, "0")}`,
+      title: cleanedTitle.toUpperCase(),
+      category: createForm.category || "Hoodie",
+      priceInr: Math.max(0, Number(createForm.priceInr) || 0),
+      gsmWeight: createForm.gsmWeight.trim() || coreStore.gsmRangeLabel || "240–460 GSM",
+      fabric: createForm.fabric.trim() || "100% Combed Cotton",
+      fit: createForm.fit.trim() || "Relaxed Fit",
       description:
-        "Heavyweight garment-dyed KNITX Core silhouette milled in India.",
-      craftsmanship: [
-        "440 GSM combed French terry",
-        "Enzyme garment-dyed finish",
-        "Pre-shrunk studio construction",
-      ],
-      sizes: ["S", "M", "L", "XL"],
-      productionDays: 5,
+        createForm.description.trim() ||
+        "KNITX Core essential silhouette crafted in India.",
+      craftsmanship:
+        craftsmanshipLines.length > 0
+          ? craftsmanshipLines
+          : ["Pre-shrunk studio construction"],
+      sizes:
+        createForm.sizes.length > 0 ? createForm.sizes : ["S", "M", "L", "XL"],
+      productionDays: Math.max(1, Number(createForm.productionDays) || 5),
       defaultSwatchId: swatches[0]?.id || "washed-obsidian",
       swatches,
-      inStock: true,
-      season: "winter",
-      orderMode: "inherit",
+      inStock: createForm.inStock,
+      season: createForm.season,
+      orderMode: createForm.orderMode,
     };
 
-    commitGarments([...garments, newGarment]);
+    const nextList = [...garments, newGarment];
+    commitGarments(nextList);
     setExpandedGarmentId(newId);
+    setCreatingProduct(true);
+    setUploadError(null);
 
     if (onSyncCoreGarment) {
       setSyncingGarmentId(newId);
       const res = await onSyncCoreGarment("create", {
         ...newGarment,
-        order: nextIndex - 1,
+        order: garments.length,
       });
       setSyncingGarmentId(null);
       if (res.ok && res.garment) {
         commitGarments(
-          [...garments, newGarment].map((g) =>
-            g._id === newId ? res.garment! : g
-          )
+          nextList.map((g) => (g._id === newId ? res.garment! : g))
+        );
+        setExpandedGarmentId(res.garment._id);
+        setSyncNotice(
+          res.persistedToStudio
+            ? `Created ${res.garment.title} and synced to Sanity CMS.`
+            : `Created ${res.garment.title} in storefront config.`
+        );
+      } else {
+        setSyncNotice(
+          `Created ${newGarment.title} locally. Click Sync CMS to retry Sanity write.`
+        );
+      }
+    } else {
+      setSyncNotice(`Added ${newGarment.title} to Core catalog draft.`);
+    }
+
+    setCreatingProduct(false);
+    setCreateModalOpen(false);
+  };
+
+  const handleDuplicateGarment = async (garment: CoreGarment) => {
+    const nextIndex = garments.length + 1;
+    const newId = `core-kx-${String(Date.now()).slice(-6)}`;
+    const cloned: CoreGarment = {
+      ...garment,
+      _id: newId,
+      serialCode: `KX-CORE-${String(nextIndex).padStart(2, "0")}`,
+      title: `${garment.title} (COPY)`,
+      swatches: garment.swatches.map((s) => ({ ...s })),
+      sizes: [...garment.sizes],
+      craftsmanship: [...garment.craftsmanship],
+    };
+    const nextList = [...garments, cloned];
+    commitGarments(nextList);
+    setExpandedGarmentId(newId);
+
+    if (onSyncCoreGarment) {
+      setSyncingGarmentId(newId);
+      const res = await onSyncCoreGarment("create", {
+        ...cloned,
+        order: garments.length,
+      });
+      setSyncingGarmentId(null);
+      if (res.ok && res.garment) {
+        commitGarments(
+          nextList.map((g) => (g._id === newId ? res.garment! : g))
         );
         setExpandedGarmentId(res.garment._id);
       }
     }
+    setSyncNotice(`Duplicated ${garment.title} as ${cloned.serialCode}.`);
   };
 
   const handleUpdateGarment = (
@@ -1055,18 +1290,101 @@ export default function CoreCatalogTab({
           </div>
 
           <button
+            id="kx-admin-add-core-product"
             type="button"
             suppressHydrationWarning
-            onClick={() => void handleAddGarment()}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[2px] bg-[#000000] px-3.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#FFFFFF]"
+            onClick={openCreateModal}
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-4 text-xs font-medium text-white hover:opacity-90"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>ADD CORE PRODUCT</span>
+            <span>Add Core Product</span>
           </button>
         </div>
 
+        {/* Search + Category + Season Filter Bar */}
+        <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] p-3">
+          <div className="relative min-w-[200px] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6B73]" />
+            <input
+              type="text"
+              suppressHydrationWarning
+              value={productQuery}
+              onChange={(e) => setProductQuery(e.target.value)}
+              placeholder="Search title, serial code, category, GSM..."
+              aria-label="Search Core products"
+              className="h-9 w-full rounded-lg border border-[#E8E8EC] bg-white pl-9 pr-3 text-xs text-[#111114] focus:border-[#111114] focus:outline-none"
+            />
+          </div>
+          <select
+            suppressHydrationWarning
+            aria-label="Filter Core products by category"
+            value={productCategoryFilter}
+            onChange={(e) => setProductCategoryFilter(e.target.value)}
+            className="h-9 rounded-lg border border-[#E8E8EC] bg-white px-3 text-xs font-medium text-[#111114]"
+          >
+            <option value="ALL">All Categories ({garments.length})</option>
+            {availableCategoryOptions.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+          <select
+            suppressHydrationWarning
+            aria-label="Filter Core products by season"
+            value={productSeasonFilter}
+            onChange={(e) =>
+              setProductSeasonFilter(
+                e.target.value as "all" | "summer" | "winter" | "forever"
+              )
+            }
+            className="h-9 rounded-lg border border-[#E8E8EC] bg-white px-3 text-xs font-medium text-[#111114]"
+          >
+            <option value="all">All Seasons</option>
+            <option value="summer">Summer</option>
+            <option value="winter">Winter</option>
+            <option value="forever">Forever</option>
+          </select>
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6B6B73]">
+            {filteredGarments.length} / {garments.length}
+          </span>
+        </div>
+
+        {uploadError && !createModalOpen ? (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+            <span>{uploadError}</span>
+            <button
+              type="button"
+              suppressHydrationWarning
+              onClick={() => setUploadError(null)}
+              className="cursor-pointer font-semibold underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+
         <div className="space-y-3">
-          {garments.map((garment) => {
+          {filteredGarments.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-[#D4D4D8] bg-[#FAFAFB] px-4 py-10 text-center">
+              <p className="text-xs font-medium text-[#111114]">
+                No Core products match your current filters.
+              </p>
+              <button
+                type="button"
+                suppressHydrationWarning
+                onClick={() => {
+                  setProductQuery("");
+                  setProductCategoryFilter("ALL");
+                  setProductSeasonFilter("all");
+                }}
+                className="mt-2 cursor-pointer text-xs font-semibold text-[#111114] underline"
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : null}
+          {filteredGarments.map((garment) => {
             const isExpanded = expandedGarmentId === garment._id;
             const defaultSwatch =
               garment.swatches.find((s) => s.id === garment.defaultSwatchId) ||
@@ -1127,13 +1445,39 @@ export default function CoreCatalogTab({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() =>
+                        handleUpdateGarment(garment._id, {
+                          inStock: !garment.inStock,
+                        })
+                      }
+                      className={`h-8 cursor-pointer rounded-md border px-2.5 font-mono text-[10px] font-semibold uppercase transition ${
+                        garment.inStock
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                          : "border-[#E5E5E7] bg-white text-[#666666] hover:border-[#000000]"
+                      }`}
+                    >
+                      {garment.inStock ? "IN STOCK" : "OUT OF STOCK"}
+                    </button>
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      onClick={() => void handleDuplicateGarment(garment)}
+                      title="Duplicate product"
+                      aria-label={`Duplicate ${garment.title}`}
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-[#E5E5E7] bg-white text-[#666666] hover:border-[#000000] hover:text-[#000000]"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
                     {onSyncCoreGarment ? (
                       <button
                         type="button"
                         suppressHydrationWarning
                         disabled={syncingGarmentId === garment._id}
                         onClick={() => void handleSyncSingleGarmentToSanity(garment)}
-                        className="h-8 cursor-pointer rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-mono text-[10px] font-semibold uppercase text-[#000000] hover:border-[#000000] disabled:opacity-40"
+                        className="h-8 cursor-pointer rounded-md border border-[#E5E5E7] bg-white px-3 font-mono text-[10px] font-semibold uppercase text-[#000000] hover:border-[#000000] disabled:opacity-40"
                       >
                         {syncingGarmentId === garment._id
                           ? "SYNCING..."
@@ -1220,7 +1564,7 @@ export default function CoreCatalogTab({
                           }
                           className="h-9 w-full rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-mono text-[11px] uppercase"
                         >
-                          {CORE_CATEGORIES.map((cat) => (
+                          {availableCategoryOptions.map((cat) => (
                             <option key={cat} value={cat}>
                               {cat}
                             </option>
@@ -1530,8 +1874,49 @@ export default function CoreCatalogTab({
                                 </select>
                               </div>
 
-                              {/* Toggle Dedicated / Set Default / Delete */}
+                              {/* Toggle Dedicated / Upload / Set Default / Delete */}
                               <div className="flex flex-wrap items-center justify-end gap-1.5 lg:col-span-4">
+                                <label
+                                  className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-[2px] border border-[#000000]/25 bg-white px-2.5 font-mono text-[9px] font-semibold uppercase text-[#000000] hover:border-[#000000] ${
+                                    uploadingTarget === `${garment._id}:${swatch.id}`
+                                      ? "pointer-events-none opacity-60"
+                                      : ""
+                                  }`}
+                                >
+                                  <input
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+                                    className="hidden"
+                                    onChange={async (e) => {
+                                      const file = e.target.files?.[0];
+                                      e.target.value = "";
+                                      if (!file) return;
+                                      const url = await uploadImageToSanity(
+                                        file,
+                                        `${garment._id}:${swatch.id}`
+                                      );
+                                      if (url) {
+                                        handleUpdateGarmentSwatch(
+                                          garment._id,
+                                          swatch.id,
+                                          {
+                                            imageUrl: url,
+                                            hasDedicatedPhoto: true,
+                                          }
+                                        );
+                                        setSyncNotice(
+                                          `Uploaded ${swatch.name} photo to Sanity CDN.`
+                                        );
+                                      }
+                                    }}
+                                  />
+                                  {uploadingTarget === `${garment._id}:${swatch.id}` ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <Upload className="h-3 w-3" />
+                                  )}
+                                  <span>UPLOAD</span>
+                                </label>
                                 <button
                                   type="button"
                                   suppressHydrationWarning
@@ -1772,6 +2157,553 @@ export default function CoreCatalogTab({
           ))}
         </div>
       </section>
+
+      {/* Add Core Product Slide-Over Modal */}
+      {createModalOpen ? (
+        <div
+          id="kx-core-create-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Add Core Product"
+          className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCreateModalOpen(false);
+          }}
+        >
+          <form
+            onSubmit={handleConfirmCreateProduct}
+            className="flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-[#E8E8EC] px-6 py-4">
+              <div>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#6B6B73]">
+                  KNITX CORE CATALOG · SANITY CMS
+                </span>
+                <h3 className="font-syne text-lg font-extrabold uppercase tracking-tight text-[#0A0A0A]">
+                  Add New Core Product
+                </h3>
+              </div>
+              <button
+                type="button"
+                suppressHydrationWarning
+                onClick={() => setCreateModalOpen(false)}
+                aria-label="Close modal"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[#E8E8EC] bg-white text-[#6B6B73] hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+              {uploadError ? (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                  {uploadError}
+                </div>
+              ) : null}
+
+              {/* Identity */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                    Product Title *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    suppressHydrationWarning
+                    value={createForm.title}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        title: e.target.value,
+                      }))
+                    }
+                    placeholder="e.g. Heavyweight Boxy Tee"
+                    className="h-10 w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 text-sm font-medium focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                    Serial Code
+                  </label>
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={createForm.serialCode}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        serialCode: e.target.value,
+                      }))
+                    }
+                    className="h-10 w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 font-mono text-xs uppercase focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Classification & Pricing */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                    Category
+                  </label>
+                  <select
+                    suppressHydrationWarning
+                    value={createForm.category}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        category: e.target.value,
+                      }))
+                    }
+                    className="h-10 w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 text-xs font-medium"
+                  >
+                    {availableCategoryOptions.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                    Season
+                  </label>
+                  <select
+                    suppressHydrationWarning
+                    value={createForm.season}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        season: e.target.value as CreateCoreFormState["season"],
+                      }))
+                    }
+                    className="h-10 w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 text-xs font-medium"
+                  >
+                    <option value="summer">Summer</option>
+                    <option value="winter">Winter</option>
+                    <option value="forever">Forever</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                    Order Mode
+                  </label>
+                  <select
+                    suppressHydrationWarning
+                    value={createForm.orderMode}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        orderMode: e.target
+                          .value as CreateCoreFormState["orderMode"],
+                      }))
+                    }
+                    className="h-10 w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 text-xs font-medium"
+                  >
+                    <option value="inherit">Inherit Global</option>
+                    <option value="preorder">Pre-Order</option>
+                    <option value="in_stock">In-Stock</option>
+                    <option value="sold_out">Sold Out</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                    Price (INR)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    suppressHydrationWarning
+                    value={createForm.priceInr}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        priceInr: Math.max(0, Number(e.target.value) || 0),
+                      }))
+                    }
+                    className="h-10 w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 font-mono text-xs font-semibold tabular-nums"
+                  />
+                </div>
+              </div>
+
+              {/* Craft Specs */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                    Fabric Weight (GSM)
+                  </label>
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={createForm.gsmWeight}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        gsmWeight: e.target.value,
+                      }))
+                    }
+                    placeholder="e.g. 240 GSM"
+                    className="h-10 w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                    Lead Time (Days)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    suppressHydrationWarning
+                    value={createForm.productionDays}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        productionDays: Math.max(1, Number(e.target.value) || 1),
+                      }))
+                    }
+                    className="h-10 w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 font-mono text-xs tabular-nums"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        inStock: !prev.inStock,
+                      }))
+                    }
+                    className={`h-10 w-full cursor-pointer rounded-lg border font-mono text-[11px] font-semibold uppercase ${
+                      createForm.inStock
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        : "border-[#E8E8EC] bg-[#FAFAFB] text-[#6B6B73]"
+                    }`}
+                  >
+                    {createForm.inStock ? "Available / In Stock" : "Out of Stock"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                    Fabric Composition
+                  </label>
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={createForm.fabric}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        fabric: e.target.value,
+                      }))
+                    }
+                    className="h-10 w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                    Fit Architecture
+                  </label>
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={createForm.fit}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        fit: e.target.value,
+                      }))
+                    }
+                    className="h-10 w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Sizes */}
+              <div>
+                <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                  Available Sizes
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {SIZE_OPTIONS.map((size) => {
+                    const active = createForm.sizes.includes(size);
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        suppressHydrationWarning
+                        onClick={() =>
+                          setCreateForm((prev) => ({
+                            ...prev,
+                            sizes: prev.sizes.includes(size)
+                              ? prev.sizes.length > 1
+                                ? prev.sizes.filter((s) => s !== size)
+                                : prev.sizes
+                              : [...prev.sizes, size],
+                          }))
+                        }
+                        className={`h-8 cursor-pointer rounded-md border px-3 font-mono text-[11px] font-semibold ${
+                          active
+                            ? "border-[#0A0A0A] bg-[#0A0A0A] text-white"
+                            : "border-[#E8E8EC] bg-white text-[#6B6B73] hover:border-[#0A0A0A]"
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Primary Photo Upload to Sanity CDN */}
+              <div className="space-y-3 rounded-xl border border-[#E8E8EC] bg-[#FAFAFB] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#111114]">
+                      Primary Product Photo
+                    </span>
+                    <span className="text-[11px] text-[#6B6B73]">
+                      Upload straight to Sanity CDN or pick a studio preset / URL.
+                    </span>
+                  </div>
+                  <label
+                    className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3.5 text-xs font-medium text-white hover:opacity-90 ${
+                      uploadingTarget === "create-main"
+                        ? "pointer-events-none opacity-60"
+                        : ""
+                    }`}
+                  >
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        const url = await uploadImageToSanity(
+                          file,
+                          "create-main"
+                        );
+                        if (url) {
+                          setCreateForm((prev) => ({
+                            ...prev,
+                            imageUrl: url,
+                          }));
+                        }
+                      }}
+                    />
+                    {uploadingTarget === "create-main" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {uploadingTarget === "create-main"
+                        ? "Uploading..."
+                        : "Upload Photo to Sanity"}
+                    </span>
+                  </label>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <img
+                    src={
+                      createForm.imageUrl ||
+                      "/images/v13-core-hoodie-obsidian.jpg"
+                    }
+                    alt="Product preview"
+                    className="h-20 w-16 shrink-0 rounded-md border border-[#E8E8EC] bg-white object-cover"
+                  />
+                  <div className="flex-1 space-y-2">
+                    <input
+                      type="text"
+                      suppressHydrationWarning
+                      value={createForm.imageUrl}
+                      onChange={(e) =>
+                        setCreateForm((prev) => ({
+                          ...prev,
+                          imageUrl: e.target.value,
+                        }))
+                      }
+                      placeholder="https://cdn.sanity.io/... or /images/..."
+                      className="h-9 w-full rounded-lg border border-[#E8E8EC] bg-white px-3 font-mono text-[11px]"
+                    />
+                    <select
+                      suppressHydrationWarning
+                      value={
+                        CORE_IMAGE_PRESETS.some(
+                          (p) => p.url === createForm.imageUrl
+                        )
+                          ? createForm.imageUrl
+                          : ""
+                      }
+                      onChange={(e) => {
+                        if (!e.target.value) return;
+                        setCreateForm((prev) => ({
+                          ...prev,
+                          imageUrl: e.target.value,
+                        }));
+                      }}
+                      className="h-9 w-full rounded-lg border border-[#E8E8EC] bg-white px-3 text-xs"
+                    >
+                      <option value="">Or choose a Studio Preset...</option>
+                      {CORE_IMAGE_PRESETS.map((preset) => (
+                        <option key={preset.url} value={preset.url}>
+                          {preset.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Colorway Selection */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                    Colorways ({createForm.selectedColorIds.length} selected)
+                  </label>
+                  <button
+                    type="button"
+                    suppressHydrationWarning
+                    onClick={() =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        selectedColorIds:
+                          prev.selectedColorIds.length === palette.length
+                            ? palette.slice(0, 1).map((c) => c.id)
+                            : palette.map((c) => c.id),
+                      }))
+                    }
+                    className="cursor-pointer font-mono text-[10px] font-semibold uppercase text-[#111114] underline"
+                  >
+                    {createForm.selectedColorIds.length === palette.length
+                      ? "Keep 1st Only"
+                      : "Select All"}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {palette.map((color) => {
+                    const checked = createForm.selectedColorIds.includes(
+                      color.id
+                    );
+                    return (
+                      <button
+                        key={color.id}
+                        type="button"
+                        suppressHydrationWarning
+                        onClick={() =>
+                          setCreateForm((prev) => ({
+                            ...prev,
+                            selectedColorIds: checked
+                              ? prev.selectedColorIds.length > 1
+                                ? prev.selectedColorIds.filter(
+                                    (id) => id !== color.id
+                                  )
+                                : prev.selectedColorIds
+                              : [...prev.selectedColorIds, color.id],
+                          }))
+                        }
+                        className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition ${
+                          checked
+                            ? "border-[#0A0A0A] bg-[#0A0A0A] text-white"
+                            : "border-[#E8E8EC] bg-white text-[#111114] hover:border-[#0A0A0A]"
+                        }`}
+                      >
+                        <span
+                          className="h-3.5 w-3.5 shrink-0 rounded-full border"
+                          style={{
+                            backgroundColor: color.hex,
+                            borderColor:
+                              color.borderHex || "rgba(255,255,255,0.4)",
+                          }}
+                        />
+                        <span className="truncate font-medium">
+                          {color.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Description & Craftsmanship */}
+              <div className="grid grid-cols-1 gap-4">
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                    Description
+                  </label>
+                  <textarea
+                    suppressHydrationWarning
+                    rows={2}
+                    value={createForm.description}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        description: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] p-3 text-xs focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B73]">
+                    Craftsmanship Bullets (One Per Line)
+                  </label>
+                  <textarea
+                    suppressHydrationWarning
+                    rows={3}
+                    value={createForm.craftsmanshipText}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        craftsmanshipText: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] p-3 text-xs focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E8E8EC] bg-[#FAFAFB] px-6 py-4">
+              <button
+                type="button"
+                suppressHydrationWarning
+                onClick={() => setCreateModalOpen(false)}
+                className="h-10 cursor-pointer rounded-lg border border-[#E8E8EC] bg-white px-4 text-xs font-medium text-[#111114] hover:border-[#0A0A0A]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                suppressHydrationWarning
+                disabled={creatingProduct || uploadingTarget === "create-main"}
+                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-[#0A0A0A] px-5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              >
+                {creatingProduct ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {creatingProduct
+                    ? "Creating..."
+                    : "Create Product & Sync to Sanity"}
+                </span>
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </div>
   );
 }

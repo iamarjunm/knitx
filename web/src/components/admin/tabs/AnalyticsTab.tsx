@@ -3,21 +3,27 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
+  BarChart3,
   Check,
   Clock,
   Copy,
   Download,
+  Inbox,
   Mail,
   RefreshCw,
+  Search,
   Sparkles,
+  TrendingUp,
   Users,
   X,
 } from "lucide-react";
 import {
+  buildLeadsCsv,
   buildSuggestionsCsv,
   type CommunityActionType,
   type CommunityCustomerSnapshot,
   type CommunitySuggestion,
+  type LeadRecord,
 } from "@/lib/core-catalog";
 
 interface AnalyticsTabProps {
@@ -30,6 +36,28 @@ interface AnalyticsTotals {
   signedInCustomers: number;
   totalLogins: number;
   avgTimeOnSiteSec: number;
+  totalLeads: number;
+  comingSoonSignups: number;
+  priveApplications: number;
+  waitlistCount: number;
+  totalOrders: number;
+  totalRevenueInr: number;
+  leadConversionPct: number;
+}
+
+interface LeadBreakdown {
+  comingSoon: number;
+  priveApplications: number;
+  pageGates: number;
+  other: number;
+}
+
+interface DailySeriesPoint {
+  date: string;
+  label: string;
+  views: number;
+  visitors: number;
+  leads: number;
 }
 
 interface AnalyticsPageRow {
@@ -42,7 +70,10 @@ interface AnalyticsPageRow {
 
 interface AnalyticsApiResponse {
   ok?: boolean;
-  totals?: AnalyticsTotals;
+  totals?: Partial<AnalyticsTotals>;
+  leadBreakdown?: LeadBreakdown;
+  dailySeries?: DailySeriesPoint[];
+  leads?: LeadRecord[];
   pages?: AnalyticsPageRow[];
   customers?: CommunityCustomerSnapshot[];
   suggestions?: CommunitySuggestion[];
@@ -51,6 +82,22 @@ interface AnalyticsApiResponse {
 }
 
 type SuggestionFilter = "all" | CommunityActionType;
+type LeadFilter = "all" | "site_gate" | "prive_application" | "page_gates";
+
+const EMPTY_TOTALS: AnalyticsTotals = {
+  totalViews: 0,
+  uniqueVisitors: 0,
+  signedInCustomers: 0,
+  totalLogins: 0,
+  avgTimeOnSiteSec: 0,
+  totalLeads: 0,
+  comingSoonSignups: 0,
+  priveApplications: 0,
+  waitlistCount: 0,
+  totalOrders: 0,
+  totalRevenueInr: 0,
+  leadConversionPct: 0,
+};
 
 function formatDuration(sec: number): string {
   const s = Math.max(0, Math.round(sec || 0));
@@ -81,30 +128,44 @@ function downloadCsvFile(filename: string, csvText: string) {
   URL.revokeObjectURL(url);
 }
 
+function formatSourceLabel(source: string): string {
+  const s = (source || "").toLowerCase();
+  if (s === "site_gate") return "Coming Soon";
+  if (s === "prive_application") return "Privé Apply";
+  if (s.startsWith("page_")) return `${s.replace("page_", "")} Gate`;
+  return source || "Capture";
+}
+
 const FILTER_PILLS: Array<{ id: SuggestionFilter; label: string }> = [
   { id: "all", label: "ALL" },
   { id: "admit_prive", label: "ADMIT TO PRIVÉ" },
-  { id: "review_inactive_member", label: "REVIEW INACTIVE MEMBERS" },
-  { id: "reengage_browser", label: "RE-ENGAGE BROWSERS" },
+  { id: "review_inactive_member", label: "REVIEW INACTIVE" },
+  { id: "reengage_browser", label: "RE-ENGAGE" },
   { id: "invite_core_buyer", label: "CORE SUPPORTERS" },
 ];
 
 export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [totals, setTotals] = useState<AnalyticsTotals>({
-    totalViews: 0,
-    uniqueVisitors: 0,
-    signedInCustomers: 0,
-    totalLogins: 0,
-    avgTimeOnSiteSec: 0,
+  const [totals, setTotals] = useState<AnalyticsTotals>(EMPTY_TOTALS);
+  const [leadBreakdown, setLeadBreakdown] = useState<LeadBreakdown>({
+    comingSoon: 0,
+    priveApplications: 0,
+    pageGates: 0,
+    other: 0,
   });
+  const [dailySeries, setDailySeries] = useState<DailySeriesPoint[]>([]);
+  const [leads, setLeads] = useState<LeadRecord[]>([]);
   const [pages, setPages] = useState<AnalyticsPageRow[]>([]);
   const [customers, setCustomers] = useState<CommunityCustomerSnapshot[]>([]);
   const [suggestions, setSuggestions] = useState<CommunitySuggestion[]>([]);
   const [filter, setFilter] = useState<SuggestionFilter>("all");
+  const [leadFilter, setLeadFilter] = useState<LeadFilter>("all");
+  const [leadQuery, setLeadQuery] = useState("");
+  const [customerQuery, setCustomerQuery] = useState("");
   const [dismissedIds, setDismissedIds] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedAllEmails, setCopiedAllEmails] = useState(false);
 
   const loadAnalytics = useCallback(async () => {
     if (!adminCode) return;
@@ -122,15 +183,17 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
       if (!res.ok || !data.ok) {
         setError(data.error || "Unable to load first-party analytics.");
       } else {
-        setTotals(
-          data.totals || {
-            totalViews: 0,
-            uniqueVisitors: 0,
-            signedInCustomers: 0,
-            totalLogins: 0,
-            avgTimeOnSiteSec: 0,
+        setTotals({ ...EMPTY_TOTALS, ...(data.totals || {}) });
+        setLeadBreakdown(
+          data.leadBreakdown || {
+            comingSoon: 0,
+            priveApplications: 0,
+            pageGates: 0,
+            other: 0,
           }
         );
+        setDailySeries(Array.isArray(data.dailySeries) ? data.dailySeries : []);
+        setLeads(Array.isArray(data.leads) ? data.leads : []);
         setPages(Array.isArray(data.pages) ? data.pages : []);
         setCustomers(Array.isArray(data.customers) ? data.customers : []);
         setSuggestions(Array.isArray(data.suggestions) ? data.suggestions : []);
@@ -146,6 +209,41 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
     void loadAnalytics();
   }, [loadAnalytics]);
 
+  const filteredLeads = useMemo(() => {
+    const q = leadQuery.trim().toLowerCase();
+    return leads.filter((lead) => {
+      const src = (lead.source || "site_gate").toLowerCase();
+      if (leadFilter === "site_gate" && src !== "site_gate") return false;
+      if (
+        leadFilter === "prive_application" &&
+        src !== "prive_application" &&
+        lead.pageKey !== "prive"
+      ) {
+        return false;
+      }
+      if (leadFilter === "page_gates" && !src.startsWith("page_")) return false;
+      if (!q) return true;
+      return (
+        lead.email.toLowerCase().includes(q) ||
+        (lead.name || "").toLowerCase().includes(q) ||
+        (lead.rewardCode || "").toLowerCase().includes(q) ||
+        src.includes(q)
+      );
+    });
+  }, [leads, leadFilter, leadQuery]);
+
+  const filteredCustomers = useMemo(() => {
+    const q = customerQuery.trim().toLowerCase();
+    if (!q) return customers;
+    return customers.filter(
+      (c) =>
+        (c.email || "").toLowerCase().includes(q) ||
+        (c.name || "").toLowerCase().includes(q) ||
+        c.visitorId.toLowerCase().includes(q) ||
+        c.priveStatus.toLowerCase().includes(q)
+    );
+  }, [customers, customerQuery]);
+
   const visibleSuggestions = useMemo(() => {
     return suggestions.filter((s) => {
       if (dismissedIds[s.id]) return false;
@@ -153,6 +251,41 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
       return s.actionType === filter;
     });
   }, [suggestions, dismissedIds, filter]);
+
+  const maxDailyValue = useMemo(() => {
+    return Math.max(
+      1,
+      ...dailySeries.map((d) => Math.max(d.views, d.leads))
+    );
+  }, [dailySeries]);
+
+  const maxPageViews = useMemo(() => {
+    return Math.max(1, ...pages.map((p) => p.views));
+  }, [pages]);
+
+  const totalLeadsSum = Math.max(1, totals.totalLeads);
+  const funnelMax = Math.max(
+    1,
+    totals.uniqueVisitors,
+    totals.totalLeads,
+    totals.waitlistCount,
+    totals.totalOrders
+  );
+
+  const handleCopyAllEmails = async () => {
+    if (typeof navigator === "undefined" || !navigator.clipboard) return;
+    const uniqueEmails = Array.from(
+      new Set(filteredLeads.map((l) => l.email.trim().toLowerCase()).filter(Boolean))
+    );
+    if (uniqueEmails.length === 0) return;
+    try {
+      await navigator.clipboard.writeText(uniqueEmails.join(", "));
+      setCopiedAllEmails(true);
+      window.setTimeout(() => setCopiedAllEmails(false), 2000);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
 
   const handleCopyDraft = async (sug: CommunitySuggestion) => {
     if (typeof navigator === "undefined" || !navigator.clipboard) return;
@@ -169,6 +302,11 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
   const handleExportSuggestionsCsv = () => {
     const csv = buildSuggestionsCsv(visibleSuggestions);
     downloadCsvFile("knitx-community-suggestions.csv", csv);
+  };
+
+  const handleExportLeadsCsv = () => {
+    const csv = buildLeadsCsv(filteredLeads);
+    downloadCsvFile("knitx-coming-soon-emails.csv", csv);
   };
 
   const handleExportAnalyticsCsv = () => {
@@ -218,13 +356,13 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
       {/* Header + Refresh */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="flex items-center gap-2.5">
-          <Activity className="h-4 w-4 text-[#000000]" />
+          <Activity className="h-4 w-4 text-[#111114]" />
           <div>
-            <h2 className="font-syne text-[15px] font-extrabold uppercase tracking-tight">
-              FIRST-PARTY STOREFRONT ANALYTICS (₹0/MO)
+            <h2 className="text-sm font-semibold text-[#111114]">
+              Audience, Coming Soon Leads &amp; Storefront Analytics (₹0/mo)
             </h2>
-            <p className="text-[12px] text-[#666666]">
-              Real page views, time-on-page, signed-in customer logins, and Privé membership suggestions — zero external SaaS trackers.
+            <p className="text-xs text-[#6B6B73]">
+              Live page views, session time, Coming Soon email list, conversion funnel, and Privé membership suggestions.
             </p>
           </div>
         </div>
@@ -235,10 +373,10 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
             suppressHydrationWarning
             onClick={() => void loadAnalytics()}
             disabled={loading}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-3 font-mono text-[10px] font-bold uppercase tracking-[0.14em] hover:border-[#000000] disabled:opacity-50"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 text-xs font-medium text-[#111114] hover:border-[#111114] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>{loading ? "REFRESHING..." : "REFRESH"}</span>
+            <span>{loading ? "Refreshing..." : "Refresh"}</span>
           </button>
 
           <button
@@ -246,10 +384,10 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
             suppressHydrationWarning
             onClick={handleExportAnalyticsCsv}
             disabled={customers.length === 0}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[2px] bg-[#000000] px-3.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white hover:opacity-85 disabled:opacity-40"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#111114] px-3.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>EXPORT ANALYTICS CSV</span>
+            <span>Export Analytics CSV</span>
           </button>
         </div>
       </div>
@@ -260,43 +398,393 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
         </div>
       ) : null}
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {[
-          { label: "TOTAL PAGE VIEWS", value: totals.totalViews },
-          { label: "UNIQUE VISITORS", value: totals.uniqueVisitors },
-          { label: "SIGNED-IN CUSTOMERS", value: totals.signedInCustomers },
-          { label: "TOTAL LOGINS", value: totals.totalLogins },
-          {
-            label: "AVG TIME ON SITE",
-            value: formatDuration(totals.avgTimeOnSiteSec),
-          },
-        ].map((kpi) => (
-          <div
-            key={kpi.label}
-            className="rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
-          >
-            <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[#666666]">
-              {kpi.label}
-            </span>
-            <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-[#000000]">
-              {kpi.value}
-            </div>
+      {/* 8-Card Executive KPI Grid */}
+      <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+        <div className="rounded-xl border border-[#111114] bg-[#111114] p-4 text-white shadow-[0_1px_2px_rgba(0,0,0,0.06)]">
+          <div className="flex items-center justify-between text-[11px] font-medium text-white/70">
+            <span>Coming Soon Signups</span>
+            <Inbox className="h-3.5 w-3.5 text-white/70" />
           </div>
-        ))}
+          <div className="mt-2 font-mono text-3xl font-semibold tabular-nums">
+            {totals.totalLeads}
+          </div>
+          <div className="mt-1 text-[11px] text-white/60">
+            {totals.comingSoonSignups} site gate · {totals.priveApplications} Privé
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#E8E8EC] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="flex items-center justify-between text-[11px] font-medium text-[#6B6B73]">
+            <span>Email Conversion Rate</span>
+            <TrendingUp className="h-3.5 w-3.5 text-[#8E8E96]" />
+          </div>
+          <div className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#111114]">
+            {totals.leadConversionPct}%
+          </div>
+          <div className="mt-1 text-[11px] text-[#6B6B73]">
+            Visitors → email captured
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#E8E8EC] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <span className="text-[11px] font-medium text-[#6B6B73]">
+            Total Page Views
+          </span>
+          <div className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#111114]">
+            {totals.totalViews}
+          </div>
+          <div className="mt-1 text-[11px] text-[#6B6B73]">
+            {totals.uniqueVisitors} unique visitors
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#E8E8EC] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <span className="text-[11px] font-medium text-[#6B6B73]">
+            Avg Time on Site
+          </span>
+          <div className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#111114]">
+            {formatDuration(totals.avgTimeOnSiteSec)}
+          </div>
+          <div className="mt-1 text-[11px] text-[#6B6B73]">
+            {totals.signedInCustomers} signed in · {totals.totalLogins} logins
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#E8E8EC] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <span className="text-[11px] font-medium text-[#6B6B73]">
+            Waitlist Members
+          </span>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#111114]">
+            {totals.waitlistCount}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#E8E8EC] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <span className="text-[11px] font-medium text-[#6B6B73]">
+            Privé Applications
+          </span>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#111114]">
+            {totals.priveApplications}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#E8E8EC] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <span className="text-[11px] font-medium text-[#6B6B73]">
+            Confirmed Orders
+          </span>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#111114]">
+            {totals.totalOrders}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#E8E8EC] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <span className="text-[11px] font-medium text-[#6B6B73]">
+            Confirmed Revenue
+          </span>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#111114]">
+            ₹{Math.round(totals.totalRevenueInr).toLocaleString("en-IN")}
+          </div>
+        </div>
       </div>
 
-      {/* SMART EMAIL & PRIVÉ MEMBERSHIP SUGGESTIONS */}
-      <section className="space-y-4 rounded-xl border border-[#E8E8EC] border-t-2 border-t-[#0A0A0A] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E7] pb-4">
-          <div className="flex items-center gap-2.5">
-            <Sparkles className="h-4 w-4 text-[#000000]" />
-            <div>
-              <h3 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
-                SMART EMAIL &amp; PRIVÉ MEMBERSHIP SUGGESTIONS
+      {/* 7-Day Activity Trend + Funnel & Lead Sources */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <section className="rounded-xl border border-[#E8E8EC] bg-white p-5 lg:col-span-7 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="flex items-center justify-between border-b border-[#ECECF0] pb-3">
+            <div className="flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-[#111114]" />
+              <h3 className="text-sm font-semibold text-[#111114]">
+                Last 7 Days: Traffic &amp; Email Signups
               </h3>
-              <p className="text-[12px] text-[#666666]">
-                Manual review — never auto-removed. Review real engagement &amp; order history with ready-to-send email drafts.
+            </div>
+            <div className="flex items-center gap-3 text-[10px] font-medium text-[#6B6B73]">
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-sm bg-[#111114]" /> Views
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-sm bg-emerald-600" /> Emails
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-5 grid h-44 grid-cols-7 items-end gap-2.5 sm:gap-4">
+            {dailySeries.map((day) => {
+              const viewsH = Math.max(4, Math.round((day.views / maxDailyValue) * 100));
+              const leadsH = day.leads > 0 ? Math.max(8, Math.round((day.leads / maxDailyValue) * 100)) : 2;
+              return (
+                <div key={day.date} className="flex h-full flex-col items-center justify-end gap-2">
+                  <div className="flex h-full w-full items-end justify-center gap-1">
+                    <div
+                      title={`${day.label}: ${day.views} views`}
+                      style={{ height: `${viewsH}%` }}
+                      className="w-3 rounded-t bg-[#111114] transition-all sm:w-4"
+                    />
+                    <div
+                      title={`${day.label}: ${day.leads} email signups`}
+                      style={{ height: `${leadsH}%` }}
+                      className={`w-3 rounded-t transition-all sm:w-4 ${
+                        day.leads > 0 ? "bg-emerald-600" : "bg-[#ECECF0]"
+                      }`}
+                    />
+                  </div>
+                  <div className="text-center">
+                    <div className="font-mono text-[9.5px] font-medium text-[#111114]">
+                      {day.label}
+                    </div>
+                    <div className="font-mono text-[8.5px] text-[#8E8E96] tabular-nums">
+                      {day.views}v · {day.leads}e
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="flex flex-col justify-between gap-5 rounded-xl border border-[#E8E8EC] bg-white p-5 lg:col-span-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div>
+            <h3 className="border-b border-[#ECECF0] pb-3 text-sm font-semibold text-[#111114]">
+              Conversion Funnel
+            </h3>
+            <div className="mt-4 space-y-3">
+              {[
+                { label: "Unique Visitors", count: totals.uniqueVisitors, color: "bg-[#111114]" },
+                { label: "Emails Captured", count: totals.totalLeads, color: "bg-emerald-600" },
+                { label: "Waitlist / Privé", count: totals.waitlistCount + totals.priveApplications, color: "bg-amber-500" },
+                { label: "Confirmed Orders", count: totals.totalOrders, color: "bg-indigo-600" },
+              ].map((step) => {
+                const pct = Math.max(step.count > 0 ? 6 : 0, Math.round((step.count / funnelMax) * 100));
+                return (
+                  <div key={step.label}>
+                    <div className="mb-1 flex items-center justify-between text-xs">
+                      <span className="font-medium text-[#3F3F46]">{step.label}</span>
+                      <span className="font-mono font-semibold tabular-nums text-[#111114]">
+                        {step.count}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#F4F4F6]">
+                      <div
+                        style={{ width: `${pct}%` }}
+                        className={`h-full rounded-full transition-all ${step.color}`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="border-t border-[#ECECF0] pt-4">
+            <div className="mb-2.5 text-xs font-semibold text-[#111114]">
+              Lead Source Breakdown
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              {[
+                { label: "Coming Soon Gate", value: leadBreakdown.comingSoon },
+                { label: "Privé Applications", value: leadBreakdown.priveApplications },
+                { label: "Page Gates", value: leadBreakdown.pageGates },
+                { label: "Other Sources", value: leadBreakdown.other },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="flex items-center justify-between rounded-lg border border-[#ECECF0] bg-[#FAFAFB] px-3 py-2"
+                >
+                  <span className="truncate text-[11px] text-[#55555C]">{item.label}</span>
+                  <span className="ml-2 font-mono text-xs font-semibold tabular-nums text-[#111114]">
+                    {item.value}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#F4F4F6] flex">
+              <div
+                style={{ width: `${(leadBreakdown.comingSoon / totalLeadsSum) * 100}%` }}
+                className="h-full bg-[#111114]"
+              />
+              <div
+                style={{ width: `${(leadBreakdown.priveApplications / totalLeadsSum) * 100}%` }}
+                className="h-full bg-amber-500"
+              />
+              <div
+                style={{ width: `${(leadBreakdown.pageGates / totalLeadsSum) * 100}%` }}
+                className="h-full bg-emerald-600"
+              />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* DEDICATED LIVE COMING SOON & CAPTURED EMAIL LIST */}
+      <section
+        id="kx-admin-captured-emails"
+        className="space-y-4 rounded-xl border border-[#E8E8EC] bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#ECECF0] pb-4">
+          <div className="flex items-start gap-2.5">
+            <Mail className="mt-0.5 h-4 w-4 text-[#111114]" />
+            <div>
+              <h3 className="text-sm font-semibold text-[#111114]">
+                Coming Soon &amp; Captured Email List ({filteredLeads.length})
+              </h3>
+              <p className="text-xs text-[#6B6B73]">
+                Every email submitted on Coming Soon, Privé Apply, or page gates — persisted to Sanity <code className="rounded bg-[#F4F4F6] px-1 py-0.5 font-mono text-[10px]">leadCapture</code>.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              suppressHydrationWarning
+              onClick={() => void handleCopyAllEmails()}
+              disabled={filteredLeads.length === 0}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 text-xs font-medium text-[#111114] hover:border-[#111114] disabled:opacity-40"
+            >
+              {copiedAllEmails ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-700" />
+                  <span>Copied All</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5 text-[#6B6B73]" />
+                  <span>Copy All Emails</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              suppressHydrationWarning
+              onClick={handleExportLeadsCsv}
+              disabled={filteredLeads.length === 0}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#111114] px-3.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-40"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export Leads CSV</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Search + Source Filter Bar */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "all", label: `All (${leads.length})` },
+                { id: "site_gate", label: `Coming Soon (${leadBreakdown.comingSoon})` },
+                { id: "prive_application", label: `Privé Apply (${leadBreakdown.priveApplications})` },
+                { id: "page_gates", label: `Page Gates (${leadBreakdown.pageGates})` },
+              ] as const
+            ).map((pill) => {
+              const active = leadFilter === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() => setLeadFilter(pill.id)}
+                  className={`h-8 cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors ${
+                    active
+                      ? "border-[#111114] bg-[#111114] text-white"
+                      : "border-[#E8E8EC] bg-[#FAFAFB] text-[#55555C] hover:border-[#111114]/40"
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8E96]" />
+            <input
+              type="text"
+              suppressHydrationWarning
+              value={leadQuery}
+              onChange={(e) => setLeadQuery(e.target.value)}
+              placeholder="Search email, name, code..."
+              className="h-8 w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] pr-3 pl-8 text-xs text-[#111114] focus:border-[#111114] focus:bg-white focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {filteredLeads.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-[#D4D4D8] bg-[#FAFAFB] px-5 py-10 text-center">
+            <p className="text-xs font-medium text-[#55555C]">
+              No emails captured matching this filter yet.
+            </p>
+            <p className="mt-1 text-[11px] text-[#8E8E96]">
+              When visitors submit their email on the Coming Soon page or Privé gate, they appear here automatically.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[660px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#ECECF0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#6B6B73]">
+                  <th className="py-2 pr-3">Email</th>
+                  <th className="py-2 px-3">Name / Handle</th>
+                  <th className="py-2 px-3">Source</th>
+                  <th className="py-2 px-3">Page</th>
+                  <th className="py-2 px-3">Code</th>
+                  <th className="py-2 pl-3 text-right">Captured</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#ECECF0]">
+                {filteredLeads.map((lead) => (
+                  <tr key={lead._id} className="hover:bg-[#FAFAFB]">
+                    <td className="py-2.5 pr-3 font-medium text-[#111114]">
+                      {lead.email}
+                    </td>
+                    <td className="py-2.5 px-3 text-[#55555C]">
+                      {lead.name || "—"}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <span
+                        className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          lead.source === "prive_application"
+                            ? "bg-amber-50 text-amber-800 border border-amber-200"
+                            : "bg-[#F4F4F6] text-[#111114]"
+                        }`}
+                      >
+                        {formatSourceLabel(lead.source)}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-[10.5px] uppercase text-[#6B6B73]">
+                      {lead.pageKey || "—"}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-[10.5px] text-[#111114]">
+                      {lead.rewardCode || "—"}
+                    </td>
+                    <td className="py-2.5 pl-3 text-right font-mono text-[10.5px] text-[#6B6B73]">
+                      {lead.createdAt
+                        ? new Date(lead.createdAt).toLocaleString("en-IN", {
+                            day: "2-digit",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* SMART EMAIL & PRIVÉ MEMBERSHIP SUGGESTIONS */}
+      <section className="space-y-4 rounded-xl border border-[#E8E8EC] bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECECF0] pb-4">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="h-4 w-4 text-[#111114]" />
+            <div>
+              <h3 className="text-sm font-semibold text-[#111114]">
+                Smart Email &amp; Privé Membership Suggestions
+              </h3>
+              <p className="text-xs text-[#6B6B73]">
+                Manual review — never auto-removed. Ready-to-send email drafts based on real activity and orders.
               </p>
             </div>
           </div>
@@ -306,15 +794,14 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
             suppressHydrationWarning
             onClick={handleExportSuggestionsCsv}
             disabled={visibleSuggestions.length === 0}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#0A0A0A] bg-[#0A0A0A] px-3.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white hover:opacity-85 disabled:opacity-40"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 text-xs font-medium text-[#111114] hover:border-[#111114] disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>EXPORT MAILING LIST CSV</span>
+            <span>Export Suggestions CSV</span>
           </button>
         </div>
 
-        {/* Segment Filter Pills */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {FILTER_PILLS.map((pill) => {
             const active = filter === pill.id;
             return (
@@ -323,10 +810,10 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
                 type="button"
                 suppressHydrationWarning
                 onClick={() => setFilter(pill.id)}
-                className={`h-8 cursor-pointer rounded-[2px] border px-3 font-mono text-[10px] font-bold uppercase tracking-[0.12em] transition-colors ${
+                className={`h-8 cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors ${
                   active
-                    ? "border-[#000000] bg-[#000000] text-white"
-                    : "border-[#E5E5E7] bg-[#F8F8F9] text-[#555555] hover:border-[#000000]"
+                    ? "border-[#111114] bg-[#111114] text-white"
+                    : "border-[#E8E8EC] bg-[#FAFAFB] text-[#55555C] hover:border-[#111114]/40"
                 }`}
               >
                 {pill.label}
@@ -336,12 +823,9 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
         </div>
 
         {visibleSuggestions.length === 0 ? (
-          <div className="rounded-[2px] border border-dashed border-[#D4D4D8] bg-[#F8F8F9] px-5 py-8 text-center">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#666666]">
-              NO SUGGESTIONS MATCH THIS FILTER YET
-            </p>
-            <p className="mt-1 text-xs text-[#666666]">
-              Suggestions appear automatically as visitors browse pages, submit Privé applications, sign in, or complete orders.
+          <div className="rounded-lg border border-dashed border-[#D4D4D8] bg-[#FAFAFB] px-5 py-8 text-center">
+            <p className="text-xs font-medium text-[#55555C]">
+              No suggestions match this filter yet.
             </p>
           </div>
         ) : (
@@ -355,51 +839,50 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
               return (
                 <article
                   key={sug.id}
-                  className="flex flex-col justify-between rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] p-4"
+                  className="flex flex-col justify-between rounded-xl border border-[#ECECF0] bg-[#FAFAFB] p-4"
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span
-                        className={`rounded-[2px] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.14em] ${
+                        className={`rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase ${
                           sug.priority === "high"
-                            ? "bg-[#000000] text-white"
+                            ? "bg-[#111114] text-white"
                             : "border border-[#D4D4D8] bg-white text-[#444444]"
                         }`}
                       >
                         {sug.actionType.replace(/_/g, " ")}
                       </span>
-                      <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-                        Manual review — never auto-removed
+                      <span className="text-[10px] text-[#6B6B73]">
+                        Manual review
                       </span>
                     </div>
-
-                    <h4 className="mt-2.5 font-syne text-sm font-extrabold uppercase text-[#000000]">
+                    <h4 className="mt-2 text-sm font-semibold text-[#111114]">
                       {sug.headline}
                     </h4>
-                    <p className="mt-1 font-mono text-[10px] text-[#444444]">
+                    <p className="mt-0.5 font-mono text-[10px] text-[#55555C]">
                       {sug.email || sug.customerKey} · {sug.metricsSummary}
                     </p>
-                    <p className="mt-2 text-xs leading-relaxed text-[#555555]">
+                    <p className="mt-2 text-xs leading-relaxed text-[#6B6B73]">
                       {sug.reason}
                     </p>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E5E5E7] pt-3">
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#ECECF0] pt-3">
                     <button
                       type="button"
                       suppressHydrationWarning
                       onClick={() => void handleCopyDraft(sug)}
-                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] bg-[#000000] px-3 font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-white hover:opacity-85"
+                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#111114] px-3 text-[11px] font-medium text-white hover:opacity-90"
                     >
                       {copiedId === sug.id ? (
                         <>
                           <Check className="h-3 w-3" />
-                          <span>DRAFT COPIED</span>
+                          <span>Copied</span>
                         </>
                       ) : (
                         <>
                           <Copy className="h-3 w-3" />
-                          <span>COPY EMAIL DRAFT</span>
+                          <span>Copy Draft</span>
                         </>
                       )}
                     </button>
@@ -407,10 +890,10 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
                     {mailtoHref ? (
                       <a
                         href={mailtoHref}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#E5E5E7] bg-white px-3 font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-[#000000] hover:border-[#000000]"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E8E8EC] bg-white px-3 text-[11px] font-medium text-[#111114] hover:border-[#111114]"
                       >
                         <Mail className="h-3 w-3" />
-                        <span>OPEN IN MAIL</span>
+                        <span>Open in Mail</span>
                       </a>
                     ) : null}
 
@@ -420,10 +903,10 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
                       onClick={() =>
                         setDismissedIds((prev) => ({ ...prev, [sug.id]: true }))
                       }
-                      className="ml-auto inline-flex h-8 cursor-pointer items-center gap-1 rounded-[2px] border border-[#E5E5E7] bg-white px-2.5 font-mono text-[9px] font-semibold uppercase text-[#666666] hover:border-[#000000] hover:text-[#000000]"
+                      className="ml-auto inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#E8E8EC] bg-white px-2.5 text-[11px] text-[#6B6B73] hover:border-[#111114] hover:text-[#111114]"
                     >
                       <X className="h-3 w-3" />
-                      <span>DISMISS</span>
+                      <span>Dismiss</span>
                     </button>
                   </div>
                 </article>
@@ -434,35 +917,44 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
       </section>
 
       {/* Views & Time by Page */}
-      <section className="space-y-3 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-        <div className="flex items-center gap-2 border-b border-[#E5E5E7] pb-3">
-          <Clock className="h-4 w-4 text-[#000000]" />
-          <h3 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
-            VIEWS &amp; TIME BY PAGE
+      <section className="space-y-3 rounded-xl border border-[#E8E8EC] bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="flex items-center gap-2 border-b border-[#ECECF0] pb-3">
+          <Clock className="h-4 w-4 text-[#111114]" />
+          <h3 className="text-sm font-semibold text-[#111114]">
+            Views &amp; Time by Page
           </h3>
         </div>
 
         {pages.length === 0 ? (
-          <p className="py-6 text-center font-mono text-xs uppercase tracking-[0.12em] text-[#666666]">
+          <p className="py-6 text-center text-xs text-[#6B6B73]">
             No storefront page views recorded yet.
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[560px] border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#E5E5E7] font-mono text-[10px] uppercase tracking-[0.14em] text-[#666666]">
-                  <th className="py-2 pr-3">ROUTE</th>
-                  <th className="py-2 px-3">VIEWS</th>
-                  <th className="py-2 px-3">UNIQUE VISITORS</th>
-                  <th className="py-2 px-3">TOTAL TIME</th>
-                  <th className="py-2 pl-3">AVG TIME</th>
+                <tr className="border-b border-[#ECECF0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#6B6B73]">
+                  <th className="py-2 pr-3">Route</th>
+                  <th className="py-2 px-3">Share</th>
+                  <th className="py-2 px-3">Views</th>
+                  <th className="py-2 px-3">Unique</th>
+                  <th className="py-2 px-3">Total Time</th>
+                  <th className="py-2 pl-3 text-right">Avg Time</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E5E7] font-mono text-[11px]">
+              <tbody className="divide-y divide-[#ECECF0] font-mono text-[11px]">
                 {pages.map((p) => (
                   <tr key={p.path}>
-                    <td className="py-2.5 pr-3 font-bold text-[#000000]">
+                    <td className="py-2.5 pr-3 font-bold text-[#111114]">
                       {p.path}
+                    </td>
+                    <td className="py-2.5 px-3 w-36">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F4F4F6]">
+                        <div
+                          style={{ width: `${Math.max(4, Math.round((p.views / maxPageViews) * 100))}%` }}
+                          className="h-full rounded-full bg-[#111114]"
+                        />
+                      </div>
                     </td>
                     <td className="py-2.5 px-3 tabular-nums">{p.views}</td>
                     <td className="py-2.5 px-3 tabular-nums">
@@ -471,7 +963,7 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
                     <td className="py-2.5 px-3 tabular-nums">
                       {formatDuration(p.totalDurationSec)}
                     </td>
-                    <td className="py-2.5 pl-3 tabular-nums">
+                    <td className="py-2.5 pl-3 text-right tabular-nums">
                       {formatDuration(p.avgDurationSec)}
                     </td>
                   </tr>
@@ -483,42 +975,55 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
       </section>
 
       {/* Customer & Visitor Activity Ledger */}
-      <section className="space-y-3 rounded-xl border border-[#E8E8EC] bg-[#FFFFFF] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-        <div className="flex items-center gap-2 border-b border-[#E5E5E7] pb-3">
-          <Users className="h-4 w-4 text-[#000000]" />
-          <h3 className="font-syne text-[14px] font-extrabold uppercase tracking-tight">
-            CUSTOMER &amp; VISITOR ACTIVITY LEDGER ({customers.length})
-          </h3>
+      <section className="space-y-3 rounded-xl border border-[#E8E8EC] bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECECF0] pb-3">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-[#111114]" />
+            <h3 className="text-sm font-semibold text-[#111114]">
+              Customer &amp; Visitor Activity Ledger ({filteredCustomers.length})
+            </h3>
+          </div>
+          <div className="relative w-full sm:w-60">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8E96]" />
+            <input
+              type="text"
+              suppressHydrationWarning
+              value={customerQuery}
+              onChange={(e) => setCustomerQuery(e.target.value)}
+              placeholder="Filter visitors..."
+              className="h-8 w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] pr-3 pl-8 text-xs text-[#111114] focus:border-[#111114] focus:bg-white focus:outline-none"
+            />
+          </div>
         </div>
 
-        {customers.length === 0 ? (
-          <p className="py-6 text-center font-mono text-xs uppercase tracking-[0.12em] text-[#666666]">
+        {filteredCustomers.length === 0 ? (
+          <p className="py-6 text-center text-xs text-[#6B6B73]">
             Zero visitor activity recorded yet. Real sessions appear as users explore the site or sign in.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[780px] border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#E5E5E7] font-mono text-[10px] uppercase tracking-[0.14em] text-[#666666]">
-                  <th className="py-2 pr-3">CUSTOMER / VISITOR</th>
-                  <th className="py-2 px-3">ORDERS / SPENT</th>
-                  <th className="py-2 px-3">PRIVÉ STATUS</th>
-                  <th className="py-2 px-3">LOGINS</th>
-                  <th className="py-2 px-3">TIME ON SITE</th>
-                  <th className="py-2 px-3">PER-PAGE BREAKDOWN</th>
-                  <th className="py-2 pl-3">LAST ACTIVE</th>
+                <tr className="border-b border-[#ECECF0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#6B6B73]">
+                  <th className="py-2 pr-3">Customer / Visitor</th>
+                  <th className="py-2 px-3">Orders / Spent</th>
+                  <th className="py-2 px-3">Privé Status</th>
+                  <th className="py-2 px-3">Logins</th>
+                  <th className="py-2 px-3">Time on Site</th>
+                  <th className="py-2 px-3">Pages</th>
+                  <th className="py-2 pl-3 text-right">Last Active</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E5E7] text-[11px]">
-                {customers.map((c) => {
+              <tbody className="divide-y divide-[#ECECF0] text-[11px]">
+                {filteredCustomers.map((c) => {
                   const breakdownEntries = Object.entries(c.pageBreakdown || {});
                   return (
-                    <tr key={c.key} className="align-top">
+                    <tr key={c.key} className="align-top hover:bg-[#FAFAFB]">
                       <td className="py-3 pr-3">
-                        <div className="font-semibold text-[#000000]">
+                        <div className="font-semibold text-[#111114]">
                           {c.name || c.email || "Anonymous Visitor"}
                         </div>
-                        <div className="font-mono text-[10px] text-[#666666]">
+                        <div className="font-mono text-[10px] text-[#6B6B73]">
                           {c.email || c.visitorId}
                         </div>
                       </td>
@@ -527,21 +1032,21 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
                       </td>
                       <td className="py-3 px-3">
                         <span
-                          className={`inline-block rounded-[2px] px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                          className={`inline-block rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase ${
                             c.priveStatus === "member"
-                              ? "bg-[#000000] text-white"
+                              ? "bg-[#111114] text-white"
                               : c.priveStatus === "applied"
                                 ? "bg-amber-100 text-amber-900"
-                                : "bg-[#F4F4F5] text-[#666666]"
+                                : "bg-[#F4F4F6] text-[#6B6B73]"
                           }`}
                         >
-                          {c.priveStatus.toUpperCase()}
+                          {c.priveStatus}
                         </span>
                       </td>
                       <td className="py-3 px-3 font-mono">
                         <div>{c.loginCount}</div>
                         {c.lastLoginAt ? (
-                          <div className="text-[9px] text-[#666666]">
+                          <div className="text-[9px] text-[#8E8E96]">
                             {new Date(c.lastLoginAt).toLocaleDateString()}
                           </div>
                         ) : null}
@@ -552,14 +1057,14 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
                       <td className="py-3 px-3">
                         <div className="flex flex-wrap gap-1">
                           {breakdownEntries.length === 0 ? (
-                            <span className="font-mono text-[10px] text-[#666666]">
+                            <span className="font-mono text-[10px] text-[#8E8E96]">
                               —
                             </span>
                           ) : (
                             breakdownEntries.map(([route, info]) => (
                               <span
                                 key={route}
-                                className="rounded-[2px] border border-[#E5E5E7] bg-[#F8F8F9] px-1.5 py-0.5 font-mono text-[9px]"
+                                className="rounded border border-[#ECECF0] bg-[#FAFAFB] px-1.5 py-0.5 font-mono text-[9px]"
                               >
                                 {route}: {info.views}v · {formatDuration(info.durationSec)}
                               </span>
@@ -567,9 +1072,14 @@ export default function AnalyticsTab({ adminCode }: AnalyticsTabProps) {
                           )}
                         </div>
                       </td>
-                      <td className="py-3 pl-3 font-mono text-[10px] text-[#666666]">
+                      <td className="py-3 pl-3 text-right font-mono text-[10px] text-[#6B6B73]">
                         {c.lastActiveAt
-                          ? new Date(c.lastActiveAt).toLocaleString()
+                          ? new Date(c.lastActiveAt).toLocaleString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })
                           : "—"}
                       </td>
                     </tr>

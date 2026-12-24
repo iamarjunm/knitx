@@ -118,6 +118,8 @@ interface CoreGarmentPayload {
   defaultSwatchId?: string;
   swatches?: CoreSwatch[];
   inStock?: boolean;
+  season?: "summer" | "winter" | "forever";
+  orderMode?: "inherit" | "preorder" | "in_stock" | "sold_out";
   order?: number;
 }
 
@@ -823,6 +825,19 @@ async function handleCreateCoreGarment(payload: CoreGarmentPayload) {
     payload.defaultSwatchId?.trim() || swatches[0]?.id || "washed-obsidian";
   const inStock =
     typeof payload.inStock === "boolean" ? payload.inStock : true;
+  const season =
+    payload.season === "summer" ||
+    payload.season === "winter" ||
+    payload.season === "forever"
+      ? payload.season
+      : "winter";
+  const orderMode =
+    payload.orderMode === "inherit" ||
+    payload.orderMode === "preorder" ||
+    payload.orderMode === "in_stock" ||
+    payload.orderMode === "sold_out"
+      ? payload.orderMode
+      : "inherit";
   const order =
     typeof payload.order === "number" && Number.isFinite(payload.order)
       ? Math.max(0, Math.round(payload.order))
@@ -848,6 +863,8 @@ async function handleCreateCoreGarment(payload: CoreGarmentPayload) {
         productionDays,
         defaultSwatchId,
         inStock,
+        season,
+        orderMode,
         order,
         swatches: swatches.map((s) => ({
           _key: s.id,
@@ -876,6 +893,8 @@ async function handleCreateCoreGarment(payload: CoreGarmentPayload) {
     defaultSwatchId,
     swatches,
     inStock,
+    season,
+    orderMode,
   };
 
   return NextResponse.json({
@@ -945,6 +964,21 @@ async function handleUpdateCoreGarment(
   if (typeof payload.inStock === "boolean") {
     patchFields.inStock = payload.inStock;
   }
+  if (
+    payload.season === "summer" ||
+    payload.season === "winter" ||
+    payload.season === "forever"
+  ) {
+    patchFields.season = payload.season;
+  }
+  if (
+    payload.orderMode === "inherit" ||
+    payload.orderMode === "preorder" ||
+    payload.orderMode === "in_stock" ||
+    payload.orderMode === "sold_out"
+  ) {
+    patchFields.orderMode = payload.orderMode;
+  }
   if (typeof payload.order === "number" && Number.isFinite(payload.order)) {
     patchFields.order = Math.max(0, Math.round(payload.order));
   }
@@ -976,6 +1010,75 @@ async function handleUpdateCoreGarment(
               : {}),
           })
           .commit();
+        persistedToStudio = true;
+      } else if (typeof payload.title === "string" && payload.title.trim()) {
+        const slug = slugify(payload.title);
+        const swatches = normalizePayloadSwatches(payload.swatches);
+        await writeClient.createOrReplace({
+          _id: id,
+          _type: "coreGarment",
+          serialCode:
+            (typeof payload.serialCode === "string" && payload.serialCode.trim()) ||
+            `KX-CORE-${id.slice(-4).toUpperCase()}`,
+          title: payload.title.trim(),
+          slug: { _type: "slug", current: slug },
+          category:
+            (typeof payload.category === "string" && payload.category.trim()) ||
+            "Hoodie",
+          priceInr:
+            typeof payload.priceInr === "number" && Number.isFinite(payload.priceInr)
+              ? Math.max(1, Math.round(payload.priceInr))
+              : 3400,
+          gsmWeight:
+            (typeof payload.gsmWeight === "string" && payload.gsmWeight.trim()) ||
+            "440 GSM",
+          fabric:
+            (typeof payload.fabric === "string" && payload.fabric.trim()) ||
+            "100% Combed Ring-Spun French Terry",
+          fit:
+            (typeof payload.fit === "string" && payload.fit.trim()) ||
+            "Structured Boxy Fit",
+          description:
+            (typeof payload.description === "string" && payload.description.trim()) ||
+            "Heavyweight garment-dyed KNITX Core silhouette.",
+          craftsmanship:
+            Array.isArray(payload.craftsmanship) && payload.craftsmanship.length > 0
+              ? payload.craftsmanship
+              : ["Heavyweight combed Indian cotton"],
+          sizes:
+            Array.isArray(payload.sizes) && payload.sizes.length > 0
+              ? payload.sizes
+              : ["S", "M", "L", "XL"],
+          productionDays:
+            typeof payload.productionDays === "number" &&
+            Number.isFinite(payload.productionDays)
+              ? Math.max(1, Math.round(payload.productionDays))
+              : 5,
+          defaultSwatchId:
+            (typeof payload.defaultSwatchId === "string" &&
+              payload.defaultSwatchId.trim()) ||
+            swatches[0]?.id ||
+            "washed-obsidian",
+          inStock: typeof payload.inStock === "boolean" ? payload.inStock : true,
+          season:
+            payload.season === "summer" ||
+            payload.season === "winter" ||
+            payload.season === "forever"
+              ? payload.season
+              : "winter",
+          orderMode:
+            payload.orderMode === "inherit" ||
+            payload.orderMode === "preorder" ||
+            payload.orderMode === "in_stock" ||
+            payload.orderMode === "sold_out"
+              ? payload.orderMode
+              : "inherit",
+          order:
+            typeof payload.order === "number" && Number.isFinite(payload.order)
+              ? Math.max(0, Math.round(payload.order))
+              : 0,
+          swatches: swatches.map((s) => ({ _key: s.id, ...s })),
+        });
         persistedToStudio = true;
       }
     } catch {

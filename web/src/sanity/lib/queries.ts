@@ -101,6 +101,8 @@ export const CORE_GARMENTS_QUERY = defineQuery(`
     productionDays,
     defaultSwatchId,
     inStock,
+    season,
+    orderMode,
     order,
     swatches[] {
       id,
@@ -115,7 +117,7 @@ export const CORE_GARMENTS_QUERY = defineQuery(`
 `);
 
 export const SITE_SETTINGS_CUSTOMIZER_QUERY = defineQuery(`
-  *[_type == "siteSettings"][0] {
+  *[_type == "siteSettings" && !(_id in path("drafts.**"))] | order(_id == "siteSettings" desc, _updatedAt desc)[0] {
     customizerConfig
   }
 `);
