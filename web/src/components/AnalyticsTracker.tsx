@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { getFirebaseAnalytics } from "@/lib/firebase";
 
 const VISITOR_STORAGE_KEY = "knitx_visitor_id";
 
@@ -119,6 +120,8 @@ export default function AnalyticsTracker() {
       enteredAtRef.current = 0;
       return;
     }
+
+    void getFirebaseAnalytics();
 
     const visitorId = visitorIdRef.current || getOrCreateVisitorId();
     visitorIdRef.current = visitorId;

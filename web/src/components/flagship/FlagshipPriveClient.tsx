@@ -85,73 +85,10 @@ function PriveMonolithHero({
   onOpenFilm: () => void;
   onScrollApply: () => void;
 }) {
-  const prefersReduced = useReducedMotion();
   const heroRef = useRef<HTMLElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [heroAura, setHeroAura] = useState({ x: 50, y: 45, active: false });
-
-  const { scrollYProgress } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
-  });
-  const bgScale = useTransform(scrollYProgress, [0, 1], [1.02, 1.14]);
-  const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "8%"]);
-  const monographOpacity = useTransform(scrollYProgress, [0, 0.7], [0.22, 0.03]);
-
-  // 60fps HTML5 Canvas obsidian silk & champagne-gold atmospheric dust drift
-  useEffect(() => {
-    if (prefersReduced) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let rafId = 0;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    const resize = () => {
-      canvas.width = Math.floor(canvas.offsetWidth * dpr);
-      canvas.height = Math.floor(canvas.offsetHeight * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-
-    const particles = Array.from({ length: 34 }, (_, i) => ({
-      x: ((i * 97) % 100) / 100,
-      y: ((i * 53) % 100) / 100,
-      r: 0.7 + (i % 3) * 0.55,
-      vx: ((i % 2 === 0 ? 1 : -1) * (0.00008 + (i % 5) * 0.000025)),
-      vy: -(0.0001 + (i % 4) * 0.000035),
-      alpha: 0.14 + (i % 4) * 0.09,
-    }));
-
-    const draw = () => {
-      const w = canvas.offsetWidth;
-      const h = canvas.offsetHeight;
-      ctx.clearRect(0, 0, w, h);
-
-      for (const p of particles) {
-        p.x += p.vx;
-        p.y += p.vy;
-        if (p.x < 0) p.x = 1;
-        if (p.x > 1) p.x = 0;
-        if (p.y < 0) p.y = 1;
-        if (p.y > 1) p.y = 0;
-
-        ctx.beginPath();
-        ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(201, 169, 110, ${p.alpha})`;
-        ctx.fill();
-      }
-      rafId = window.requestAnimationFrame(draw);
-    };
-    rafId = window.requestAnimationFrame(draw);
-    window.addEventListener("resize", resize);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", resize);
-    };
-  }, [prefersReduced]);
+  void useReducedMotion;
+  void useScroll;
+  void useTransform;
 
   return (
     <section
@@ -159,47 +96,19 @@ function PriveMonolithHero({
       ref={heroRef}
       data-kx-chapter="01"
       data-kx-chapter-label="Privé Monolith"
-      onMouseMove={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        setHeroAura({
-          x: ((e.clientX - rect.left) / rect.width) * 100,
-          y: ((e.clientY - rect.top) / rect.height) * 100,
-          active: true,
-        });
-      }}
-      onMouseLeave={() => setHeroAura((prev) => ({ ...prev, active: false }))}
-      className="relative h-[128svh] w-full bg-[#070709]"
+      className="relative flex min-h-[82svh] w-full flex-col justify-end overflow-hidden bg-[#070709] sm:h-[90svh] sm:min-h-[640px]"
     >
-      <div className="sticky top-0 flex h-[100svh] min-h-[680px] w-full flex-col justify-end overflow-hidden bg-[#070709]">
-        {/* Scroll-Linked Obsidian Backdrop */}
-        <motion.div
-          style={prefersReduced ? undefined : { scale: bgScale, y: bgY }}
-          className="absolute inset-0 will-change-transform"
-        >
+      <div className="relative flex h-full min-h-[inherit] w-full flex-col justify-end overflow-hidden bg-[#070709]">
+        {/* Crisp Obsidian Backdrop */}
+        <div className="absolute inset-0">
           <img
             src={heroBg}
             alt={priveName}
-            className="h-full w-full object-cover object-center opacity-62"
+            className="h-full w-full object-cover object-center opacity-58"
           />
-        </motion.div>
+        </div>
 
-        {/* Atmospheric 60fps Champagne-Gold Dust Canvas */}
-        <canvas
-          ref={canvasRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[3] h-full w-full"
-        />
-
-        {/* Cursor-Tracking Golden Light Cone */}
-        <div
-          aria-hidden="true"
-          style={{
-            opacity: heroAura.active ? 1 : 0.45,
-            background: `radial-gradient(540px circle at ${heroAura.x}% ${heroAura.y}%, rgba(201,169,110,0.28), transparent 68%)`,
-          }}
-          className="pointer-events-none absolute inset-0 z-[4] transition-opacity duration-300"
-        />
-
+        {/* Subtle Directional Gradient Scrim */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[5]"
@@ -208,18 +117,6 @@ function PriveMonolithHero({
               "linear-gradient(180deg, rgba(7,7,9,0.58) 0%, rgba(7,7,9,0.28) 42%, rgba(7,7,9,0.96) 100%)",
           }}
         />
-
-        {/* Hairline Architectural Privé Monograph Watermark */}
-        <motion.div
-          aria-hidden="true"
-          style={prefersReduced ? { opacity: 0.14 } : { opacity: monographOpacity }}
-          className="pointer-events-none absolute inset-x-0 top-[22%] z-[6] hidden select-none flex-col items-center justify-center sm:flex"
-        >
-          <span className="font-mono text-[11px] uppercase tracking-[0.65em] text-[#C9A96E]">
-            P R I V É · 0 1
-          </span>
-          <div className="mt-3 h-px w-44 bg-gradient-to-r from-transparent via-[#C9A96E]/60 to-transparent" />
-        </motion.div>
 
         {/* Foreground Editorial Composition */}
         <div className="relative z-10 mx-auto w-full max-w-[1600px] px-4 pt-24 pb-12 sm:px-8 sm:pb-16">
@@ -580,31 +477,145 @@ export default function FlagshipPriveClient({
     },
   ];
 
+  const priveLayout = config.siteAccess?.pageLayouts?.prive || "obsidian_salon";
+
   return (
     <div
       style={{ backgroundColor: palette.bg, color: palette.ink }}
       className="min-h-screen overflow-x-clip"
     >
-      {/* ACT 1 — PINNED SCROLL-DRIVEN MONOLITH HERO + ATMOSPHERIC CANVAS */}
-      <PriveMonolithHero
-        heroBg={heroBg}
-        priveName={priveConfig?.name || "KNITX Privé"}
-        priveEyebrow={
-          priveConfig?.eyebrow || "KNITX PRIVÉ · EXCLUSIVE DROPS & SALON"
-        }
-        priveTagline={
-          priveConfig?.tagline ||
-          "Numbered handmade drops, 1-of-1 archive pieces, and exclusive community releases."
-        }
-        palette={palette}
-        trailerEnabled={priveConfig?.trailerEnabled !== false}
-        coreEnabled={coreEnabled}
-        mounted={mounted}
-        countdown={countdown}
-        onExploreDrops={scrollToCollection}
-        onOpenFilm={() => setTrailerOpen(true)}
-        onScrollApply={scrollToApply}
-      />
+      {/* ACT 1 — LAYOUT-ADAPTIVE PRIVÉ HERO */}
+      {priveLayout === "atelier_lookbook" ? (
+        <section
+          style={{ borderColor: palette.border, backgroundColor: palette.bg }}
+          className="border-b pt-28 pb-16 sm:pt-32 sm:pb-20"
+        >
+          <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-10 px-4 sm:px-8 lg:grid-cols-12 lg:gap-14">
+            <div className="lg:col-span-6">
+              <div
+                style={{ color: palette.accent }}
+                className="font-mono text-[10px] font-bold uppercase tracking-[0.26em]"
+              >
+                {priveConfig?.eyebrow || "KNITX PRIVÉ · EXCLUSIVE DROPS & SALON"}
+              </div>
+              <h1 className="mt-4 font-editorial text-5xl leading-[0.94] italic sm:text-7xl">
+                {priveConfig?.name || "KNITX Privé"}
+              </h1>
+              <p
+                style={{ color: palette.muted }}
+                className="mt-4 max-w-lg text-sm leading-relaxed sm:text-base"
+              >
+                {priveConfig?.tagline ||
+                  "Numbered handmade drops, 1-of-1 archive pieces, and exclusive community releases."}
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={scrollToCollection}
+                  style={{
+                    backgroundColor: palette.accent,
+                    color: palette.accentForeground,
+                  }}
+                  className="inline-flex h-11 cursor-pointer items-center gap-2 px-6 font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
+                >
+                  <span>Explore Drops</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={scrollToApply}
+                  style={{ borderColor: palette.border, color: palette.ink }}
+                  className="inline-flex h-11 cursor-pointer items-center gap-2 border px-6 font-mono text-[10px] font-semibold uppercase tracking-[0.16em]"
+                >
+                  <span>Apply for Membership</span>
+                </button>
+              </div>
+            </div>
+            <div className="lg:col-span-6">
+              <div
+                style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+                className="relative aspect-[4/5] w-full overflow-hidden border"
+              >
+                <img
+                  src={heroBg}
+                  alt={priveConfig?.name || "KNITX Privé"}
+                  className="h-full w-full object-cover object-center"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : priveLayout === "minimal_gallery" ? (
+        <section
+          style={{ borderColor: palette.border, backgroundColor: palette.bg }}
+          className="border-b px-4 pt-32 pb-20 text-center sm:px-8 sm:pt-36 sm:pb-24"
+        >
+          <div className="mx-auto max-w-3xl">
+            <span
+              style={{ color: palette.accent }}
+              className="font-mono text-[10px] font-bold uppercase tracking-[0.28em]"
+            >
+              {priveConfig?.eyebrow || "KNITX PRIVÉ · MONOGRAPH"}
+            </span>
+            <h1 className="mt-4 font-editorial text-5xl leading-[0.92] italic sm:text-7xl lg:text-8xl">
+              {priveConfig?.name || "KNITX Privé"}
+            </h1>
+            <p
+              style={{ color: palette.muted }}
+              className="mx-auto mt-5 max-w-xl text-sm leading-relaxed sm:text-base"
+            >
+              {priveConfig?.tagline ||
+                "Numbered handmade drops, 1-of-1 archive pieces, and exclusive community releases."}
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                suppressHydrationWarning
+                onClick={scrollToCollection}
+                style={{
+                  backgroundColor: palette.accent,
+                  color: palette.accentForeground,
+                }}
+                className="inline-flex h-11 cursor-pointer items-center gap-2 px-6 font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
+              >
+                <span>View Salon</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                suppressHydrationWarning
+                onClick={scrollToApply}
+                style={{ borderColor: palette.border, color: palette.ink }}
+                className="inline-flex h-11 cursor-pointer items-center gap-2 border px-6 font-mono text-[10px] font-semibold uppercase tracking-[0.16em]"
+              >
+                <span>Apply</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <PriveMonolithHero
+          heroBg={heroBg}
+          priveName={priveConfig?.name || "KNITX Privé"}
+          priveEyebrow={
+            priveConfig?.eyebrow || "KNITX PRIVÉ · EXCLUSIVE DROPS & SALON"
+          }
+          priveTagline={
+            priveConfig?.tagline ||
+            "Numbered handmade drops, 1-of-1 archive pieces, and exclusive community releases."
+          }
+          palette={palette}
+          trailerEnabled={priveConfig?.trailerEnabled !== false}
+          coreEnabled={coreEnabled}
+          mounted={mounted}
+          countdown={countdown}
+          onExploreDrops={scrollToCollection}
+          onOpenFilm={() => setTrailerOpen(true)}
+          onScrollApply={scrollToApply}
+        />
+      )}
 
       {/* ACT 2 — 4-COLUMN EXPANDING ARCHITECTURAL PRIVÉ WORLDS CURTAIN */}
       <section

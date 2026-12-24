@@ -514,6 +514,8 @@ export default function FlagshipCoreClient({
     heroCollections[1] ||
     heroCollections[0];
 
+  const coreLayout = config.siteAccess?.pageLayouts?.core || "editorial_lookbook";
+
   return (
     <div
       style={{
@@ -523,19 +525,66 @@ export default function FlagshipCoreClient({
       className="min-h-screen overflow-x-clip"
     >
       {/* ================================================================= */}
-      {/* SECTION 1 — OPPOSING-PARALLAX EDITORIAL LOOKBOOK HERO             */}
+      {/* SECTION 1 — LAYOUT-ADAPTIVE CORE HEADER                           */}
       {/* ================================================================= */}
+      {coreLayout === "minimal_grid" ? (
+        <section
+          data-kx-chapter="01"
+          data-kx-chapter-label="Core Header"
+          style={{
+            backgroundColor: resolvedPalette.bg,
+            borderColor: resolvedPalette.border,
+          }}
+          className="border-b pt-24 pb-8 sm:pt-28"
+        >
+          <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-4 sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:px-10">
+            <div>
+              <span
+                style={{ color: resolvedPalette.muted }}
+                className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em]"
+              >
+                {coreTitle} · {gsmRangeLabel}
+              </span>
+              <h1 className="mt-1 font-syne text-3xl font-extrabold uppercase tracking-tight sm:text-4xl">
+                Core Essentials
+              </h1>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 font-mono text-[10px] uppercase tracking-[0.16em]">
+              <span style={{ color: resolvedPalette.muted }}>
+                {coreGarments.length} silhouettes · {activePalette.length} tones
+              </span>
+              <button
+                type="button"
+                suppressHydrationWarning
+                onClick={() => setFitGuideOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 underline underline-offset-4 hover:opacity-70"
+              >
+                <Ruler className="h-3 w-3" />
+                <span>Fit Guide</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : (
       <section
         data-kx-chapter="01"
         data-kx-chapter-label="Core Lookbook"
-        className="flex min-h-[80svh] items-center border-b border-black/10 bg-[#F7F5F0] pt-24 pb-14 text-[#0A0A0B] sm:pt-28 sm:pb-20"
+        style={{
+          backgroundColor: resolvedPalette.surface,
+          borderColor: resolvedPalette.border,
+          color: resolvedPalette.ink,
+        }}
+        className="flex min-h-[76svh] items-center border-b pt-24 pb-14 sm:pt-28 sm:pb-20"
       >
         <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14">
             {/* LEFT (5 COLS): Mixed Grotesque + Italic Serif Editorial Lead */}
             <div className="flex flex-col justify-between lg:col-span-5">
               <div>
-                <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] font-semibold tracking-[0.22em] text-[#5C5A54] uppercase">
+                <div
+                  style={{ color: resolvedPalette.muted }}
+                  className="flex flex-wrap items-center gap-3 font-mono text-[10px] font-semibold tracking-[0.22em] uppercase"
+                >
                   <span>
                     {coreTitle} · {gsmRangeLabel}
                   </span>
@@ -544,7 +593,8 @@ export default function FlagshipCoreClient({
                     type="button"
                     suppressHydrationWarning
                     onClick={() => setFitGuideOpen(true)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 text-[#0A0A0B] underline underline-offset-4 transition-opacity hover:opacity-65"
+                    style={{ color: resolvedPalette.ink }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 underline underline-offset-4 transition-opacity hover:opacity-65"
                   >
                     <Ruler className="h-3 w-3" />
                     <span>FIT GUIDE</span>
@@ -556,19 +606,31 @@ export default function FlagshipCoreClient({
                     <span className="block font-syne font-extrabold uppercase">
                       KNITX
                     </span>
-                    <span className="block font-editorial font-normal italic tracking-[-0.01em] text-[#2F2D29]">
+                    <span
+                      style={{ color: resolvedPalette.muted }}
+                      className="block font-editorial font-normal italic tracking-[-0.01em]"
+                    >
                       Core.
                     </span>
                   </h1>
                 </KineticMaskReveal>
 
                 <KineticMaskReveal delay={0.14}>
-                  <p className="mt-5 max-w-md text-sm leading-relaxed text-[#5C5A54] sm:text-[15px]">
+                  <p
+                    style={{ color: resolvedPalette.muted }}
+                    className="mt-5 max-w-md text-sm leading-relaxed sm:text-[15px]"
+                  >
                     {coreSubtitle}
                   </p>
                 </KineticMaskReveal>
 
-                <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-black/10 pt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-[#3F3D38]">
+                <div
+                  style={{
+                    borderColor: resolvedPalette.border,
+                    color: resolvedPalette.muted,
+                  }}
+                  className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-4 font-mono text-[10px] uppercase tracking-[0.16em]"
+                >
                   <span>{coreGarments.length} SILHOUETTES</span>
                   <span className="opacity-30">·</span>
                   <span>{activePalette.length} MINERAL TONES</span>
@@ -726,6 +788,7 @@ export default function FlagshipCoreClient({
           </div>
         </div>
       </section>
+      )}
 
       {/* ================================================================= */}
       {/* OPTIONAL ADMIN-ENABLED OFFER MINI-GAME                            */}
@@ -914,14 +977,22 @@ export default function FlagshipCoreClient({
           {/* Glassmorphic Sticky Season, Category & Mineral Swatch Filter Bar */}
           <div
             id="kx-core-sticky-filters"
-            className="sticky top-[calc(var(--kx-header-offset,60px)+10px)] z-20 mb-10 rounded-xl border border-black/10 bg-[#F7F5F0]/92 px-4 py-3.5 shadow-[0_8px_28px_rgba(10,10,10,0.06)] backdrop-blur-md"
+            style={{
+              backgroundColor: `color-mix(in srgb, ${resolvedPalette.bg} 94%, transparent)`,
+              borderColor: resolvedPalette.border,
+            }}
+            className="sticky top-[calc(var(--kx-header-offset,60px)+10px)] z-20 mb-10 rounded-xl border px-4 py-3.5 shadow-[0_8px_24px_rgba(10,10,10,0.05)] backdrop-blur-md"
           >
             {/* Season Filter Pills with layoutId Sliding Highlight */}
             <div
               id="kx-core-season-bar"
-              className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 pb-3"
+              style={{ borderColor: resolvedPalette.border }}
+              className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"
             >
-              <div className="inline-flex flex-wrap items-center gap-1 rounded-full bg-black/[0.04] p-1">
+              <div
+                style={{ backgroundColor: resolvedPalette.surface }}
+                className="inline-flex flex-wrap items-center gap-1 rounded-full p-1"
+              >
                 {(
                   [
                     { id: "all", label: "ALL SEASONS" },
@@ -937,10 +1008,12 @@ export default function FlagshipCoreClient({
                       type="button"
                       suppressHydrationWarning
                       onClick={() => setActiveSeasonFilter(seasonOption.id)}
-                      className={cn(
-                        "relative h-8 cursor-pointer rounded-full px-3.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] transition-colors",
-                        selected ? "text-white" : "text-[#5C5A54] hover:text-[#0A0A0B]"
-                      )}
+                      style={
+                        selected
+                          ? { color: resolvedPalette.bg }
+                          : { color: resolvedPalette.muted }
+                      }
+                      className="relative h-8 cursor-pointer rounded-full px-3.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] transition-colors hover:opacity-85"
                     >
                       {selected ? (
                         <motion.span
@@ -950,7 +1023,8 @@ export default function FlagshipCoreClient({
                             stiffness: 380,
                             damping: 32,
                           }}
-                          className="absolute inset-0 rounded-full bg-[#0A0A0B]"
+                          style={{ backgroundColor: resolvedPalette.ink }}
+                          className="absolute inset-0 rounded-full"
                         />
                       ) : null}
                       <span className="relative z-10">{seasonOption.label}</span>
@@ -1120,7 +1194,14 @@ export default function FlagshipCoreClient({
           ) : (
             <div
               id="kx-core-catalog-grid"
-              className="grid grid-cols-1 gap-x-4 gap-y-10 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-12 lg:grid-cols-3"
+              className={cn(
+                "grid grid-cols-1 gap-x-4 gap-y-10 sm:gap-x-6 sm:gap-y-12",
+                coreLayout === "minimal_grid"
+                  ? "sm:grid-cols-2 lg:grid-cols-4"
+                  : coreLayout === "split_showcase"
+                    ? "lg:grid-cols-2"
+                    : "sm:grid-cols-2 lg:grid-cols-3"
+              )}
             >
               {filteredGarments.map((garment) => {
                 const activeSwatch = getActiveSwatchForGarment(

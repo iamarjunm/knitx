@@ -255,11 +255,23 @@ export default function FlagshipSubmitClient({
         </div>
       </header>
 
-      {/* 12-Column Split: Brief + Shortlisted Ledger (Left) | Submission Form (Right) */}
+      {/* Layout-Adaptive Studio Submission Section */}
       <section style={{ backgroundColor: privePalette.bg }} className="py-12 sm:py-20">
-        <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-start gap-10 px-5 sm:gap-12 sm:px-10 lg:grid-cols-12 lg:gap-16 lg:px-14">
+        <div
+          className={
+            config.siteAccess?.pageLayouts?.submit === "focused_single"
+              ? "mx-auto max-w-2xl px-5 sm:px-8 space-y-12"
+              : "mx-auto grid max-w-[1440px] grid-cols-1 items-start gap-10 px-5 sm:gap-12 sm:px-10 lg:grid-cols-12 lg:gap-16 lg:px-14"
+          }
+        >
           {/* Left Column (5 Cols): 3-Step Creator Brief + Recent Shortlisted Concepts */}
-          <div className="lg:col-span-5">
+          <div
+            className={
+              config.siteAccess?.pageLayouts?.submit === "focused_single"
+                ? "order-2"
+                : "lg:col-span-5"
+            }
+          >
             <p
               style={{ color: privePalette.accent }}
               className="font-mono text-[10px] tracking-[0.22em] uppercase"

@@ -83,7 +83,7 @@ export default function InteractiveGsmLabSection({
 }: {
   section: HomeSectionItem;
 }) {
-  const { config } = useStorefrontConfig();
+  const { config, resolvedPalette } = useStorefrontConfig();
   const [activeTierId, setActiveTierId] =
     useState<GsmTierSpec["id"]>("heavy_terry");
 
@@ -103,16 +103,31 @@ export default function InteractiveGsmLabSection({
       id="kx-interactive-gsm-lab"
       data-kx-chapter="04B"
       data-kx-chapter-label="Fabric & GSM Lab"
-      className="overflow-x-clip border-t border-black/10 bg-[#F6F4EF] py-20 text-[#0E0E10] sm:py-28"
+      style={{
+        backgroundColor: resolvedPalette.bg,
+        borderColor: resolvedPalette.border,
+        color: resolvedPalette.ink,
+      }}
+      className="overflow-x-clip border-t py-20 sm:py-24"
     >
       <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
         {/* Header + Active Storefront GSM Pill */}
         <div className="mb-12 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div>
-            <div className="inline-flex flex-wrap items-center gap-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[#5C5A54]">
-              <Layers className="h-3.5 w-3.5 text-[#0E0E10]" />
+            <div
+              style={{ color: resolvedPalette.muted }}
+              className="inline-flex flex-wrap items-center gap-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.22em]"
+            >
+              <Layers className="h-3.5 w-3.5" style={{ color: resolvedPalette.ink }} />
               <span>INTERACTIVE FABRIC &amp; GSM WEAVE LAB</span>
-              <span className="rounded-full border border-black/15 bg-white px-2.5 py-0.5 text-[9.5px] text-[#0E0E10]">
+              <span
+                style={{
+                  borderColor: resolvedPalette.border,
+                  backgroundColor: resolvedPalette.surface,
+                  color: resolvedPalette.ink,
+                }}
+                className="rounded-full border px-2.5 py-0.5 text-[9.5px]"
+              >
                 ACTIVE CORE RANGE: {gsmRangeLabel}
               </span>
             </div>
@@ -121,7 +136,10 @@ export default function InteractiveGsmLabSection({
                 <span className="font-syne font-extrabold uppercase">
                   {section.customTitle?.trim() || "FEEL THE"}
                 </span>{" "}
-                <span className="font-editorial font-normal italic text-[#3F3D38]">
+                <span
+                  style={{ color: resolvedPalette.muted }}
+                  className="font-editorial font-normal italic"
+                >
                   Weave Density.
                 </span>
               </h2>

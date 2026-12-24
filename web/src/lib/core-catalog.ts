@@ -1,6 +1,7 @@
 import type { Product } from "./types";
 import {
   DEFAULT_CAMPAIGN_STUDIO_CONFIG,
+  DEFAULT_CHATBOT_CONFIG,
   DEFAULT_CORE_PALETTE,
   DEFAULT_CORE_STORE_CONFIG,
   DEFAULT_ENGAGEMENT_CONFIG,
@@ -14,8 +15,6 @@ import {
   type CoreStoreConfig,
   type CoreSwatch,
   type EngagementConfig,
-  type LaunchSequenceConfig,
-  type PreviewAccessConfig,
   type SiteAccessConfig,
   type StorefrontConfigV2Extension,
   type SubBrandsConfig,
@@ -103,6 +102,7 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   subBrands: DEFAULT_SUB_BRANDS_CONFIG,
   launchSequence: DEFAULT_LAUNCH_SEQUENCE,
   previewAccess: DEFAULT_PREVIEW_ACCESS,
+  chatbot: DEFAULT_CHATBOT_CONFIG,
 };
 
 type CoreSwatchMap = Record<

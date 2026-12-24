@@ -415,6 +415,7 @@ export function StorefrontConfigProvider({
       effectiveConfig,
       config,
       previewPhaseOverride,
+      setPreviewPhaseOverride,
       resolvedPalette,
       resolvedVisuals,
       loading,

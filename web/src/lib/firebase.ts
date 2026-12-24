@@ -1,4 +1,5 @@
 import { getApps, initializeApp, type FirebaseApp } from "firebase/app";
+import type { Analytics } from "firebase/analytics";
 import {
   createUserWithEmailAndPassword,
   getAuth,
@@ -11,6 +12,9 @@ import {
   type Auth,
 } from "firebase/auth";
 
+const measurementId =
+  process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID?.trim() || "";
+
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY?.trim() || "",
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim() || "",
@@ -19,12 +23,15 @@ const firebaseConfig = {
   messagingSenderId:
     process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID?.trim() || "",
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID?.trim() || "",
+  ...(measurementId ? { measurementId } : {}),
 };
 
 export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey);
 
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
+let analyticsInstance: Analytics | null = null;
+let analyticsInitPromise: Promise<Analytics | null> | null = null;
 
 export function getFirebaseApp(): FirebaseApp | null {
   if (!isFirebaseConfigured) {
@@ -60,6 +67,38 @@ export function getGoogleProvider(): GoogleAuthProvider | null {
     googleProviderInstance.setCustomParameters({ prompt: "select_account" });
   }
   return googleProviderInstance;
+}
+
+export async function getFirebaseAnalytics(): Promise<Analytics | null> {
+  if (
+    typeof window === "undefined" ||
+    !isFirebaseConfigured ||
+    !measurementId
+  ) {
+    return null;
+  }
+  if (analyticsInstance) {
+    return analyticsInstance;
+  }
+  if (!analyticsInitPromise) {
+    analyticsInitPromise = (async () => {
+      try {
+        const app = getFirebaseApp();
+        if (!app) return null;
+        const { getAnalytics, isSupported } = await import(
+          "firebase/analytics"
+        );
+        if (!(await isSupported())) {
+          return null;
+        }
+        analyticsInstance = getAnalytics(app);
+        return analyticsInstance;
+      } catch {
+        return null;
+      }
+    })();
+  }
+  return analyticsInitPromise;
 }
 
 export {

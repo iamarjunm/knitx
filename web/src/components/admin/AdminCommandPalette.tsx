@@ -19,6 +19,7 @@ import type { LaunchPhaseId } from "@/lib/core-catalog";
 
 export type AdminSectionId =
   | "overview"
+  | "layouts"
   | "pages"
   | "design"
   | "catalog"
@@ -79,6 +80,24 @@ export default function AdminCommandPalette({
         keywords: "home dashboard status metrics",
         icon: Globe,
         onSelect: () => onNavigate("overview"),
+      },
+      {
+        id: "nav-layouts",
+        group: "Workspaces",
+        label: "Layouts & Pages",
+        hint: "Clean default reset & layout picker for all 9 pages",
+        keywords: "layout default home core prive drops archive atelier vote submit coming soon",
+        icon: Palette,
+        onSelect: () => onNavigate("layouts"),
+      },
+      {
+        id: "nav-chatbot",
+        group: "Design Studio",
+        label: "Announcement & Chatbot",
+        hint: "Configure KNITX Concierge assistant & top announcement bar",
+        keywords: "chatbot concierge assistant ai gemini announcement",
+        icon: Users,
+        onSelect: () => onNavigate("design", "chatbot"),
       },
       {
         id: "nav-launch",

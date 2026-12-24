@@ -493,6 +493,117 @@ export default function FlagshipVoteClient({
                 SHOW ALL CONCEPTS
               </button>
             </div>
+          ) : config.siteAccess?.pageLayouts?.vote === "editorial_list" ? (
+            <div
+              style={{ borderColor: privePalette.border }}
+              className="divide-y border-t border-b"
+            >
+              {visibleCandidates.map((candidate, idx) => {
+                const rank = rankById.get(candidate._id) ?? idx + 1;
+                const isVoted = mounted && votedIds.includes(candidate._id);
+                const isSubmitting = submittingId === candidate._id;
+                const sharePercent =
+                  totalBallots > 0
+                    ? Math.round((candidate.votesCount / totalBallots) * 100)
+                    : 0;
+                const barWidth = Math.max(
+                  4,
+                  Math.round((candidate.votesCount / leadingVotes) * 100)
+                );
+                return (
+                  <article
+                    key={candidate._id}
+                    style={{ borderColor: privePalette.border }}
+                    className="grid grid-cols-1 items-center gap-5 py-5 sm:grid-cols-12"
+                  >
+                    <div className="flex items-center gap-4 sm:col-span-6">
+                      <span
+                        style={{ color: rank === 1 ? privePalette.accent : privePalette.muted }}
+                        className="w-8 shrink-0 font-editorial text-2xl italic tabular-nums"
+                      >
+                        {String(rank).padStart(2, "0")}
+                      </span>
+                      <div
+                        style={{ borderColor: privePalette.border, backgroundColor: privePalette.surface }}
+                        className="relative h-16 w-12 shrink-0 overflow-hidden border"
+                      >
+                        <Image
+                          src={getFlagshipCleanImage(candidate.imageUrl, idx)}
+                          alt={cleanFlagshipText(candidate.title)}
+                          fill
+                          sizes="48px"
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <span
+                          style={{ color: privePalette.muted }}
+                          className="font-mono text-[10px] uppercase tracking-[0.14em]"
+                        >
+                          {candidate.code} · {formatHandle(candidate.creatorHandle)}
+                        </span>
+                        <h3 className="truncate font-editorial text-xl italic sm:text-2xl">
+                          {cleanFlagshipText(candidate.title)}
+                        </h3>
+                      </div>
+                    </div>
+                    <div className="sm:col-span-3">
+                      <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em]">
+                        <span className="tabular-nums font-semibold">
+                          {candidate.votesCount} votes
+                        </span>
+                        <span style={{ color: privePalette.muted }} className="tabular-nums">
+                          {sharePercent}%
+                        </span>
+                      </div>
+                      <div
+                        style={{ backgroundColor: privePalette.surface }}
+                        className="mt-2 h-1.5 w-full overflow-hidden"
+                      >
+                        <div
+                          style={{
+                            width: `${barWidth}%`,
+                            backgroundColor: rank === 1 ? privePalette.accent : privePalette.ink,
+                          }}
+                          className="h-full transition-all"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex sm:col-span-3 sm:justify-end">
+                      <button
+                        type="button"
+                        suppressHydrationWarning
+                        disabled={isVoted || isSubmitting}
+                        onClick={() => void handleVote(candidate._id)}
+                        style={
+                          isVoted
+                            ? {
+                                borderColor: privePalette.border,
+                                backgroundColor: privePalette.surface,
+                                color: privePalette.muted,
+                              }
+                            : {
+                                borderColor: privePalette.accent,
+                                backgroundColor: privePalette.accent,
+                                color: privePalette.accentForeground,
+                              }
+                        }
+                        className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 border px-5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] disabled:cursor-default"
+                      >
+                        {isVoted ? (
+                          <>
+                            <Check className="h-3.5 w-3.5" />
+                            <span>Voted</span>
+                          </>
+                        ) : (
+                          <span>{isSubmitting ? "Casting..." : "Cast Vote"}</span>
+                        )}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-x-8 gap-y-14 md:grid-cols-2 lg:grid-cols-3">
               {visibleCandidates.map((candidate, idx) => {

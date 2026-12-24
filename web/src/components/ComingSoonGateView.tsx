@@ -630,10 +630,15 @@ export default function ComingSoonGateView({
     ? priveConfig?.name || "KNITX PRIVÉ"
     : config.brandName || "KNITX";
 
+  const comingSoonLayout =
+    config.siteAccess?.pageLayouts?.comingSoon || "cinematic_full";
+  const showBackdropPhoto = comingSoonLayout !== "minimal_typo";
+
   return (
     <section
       id="kx-coming-soon-gate"
       data-page-key={pageKey}
+      data-layout={comingSoonLayout}
       onPointerMove={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0) {
@@ -650,34 +655,56 @@ export default function ComingSoonGateView({
       style={{
         backgroundColor: isPriveMood
           ? priveConfig?.palette?.bg || "#070709"
-          : "#0A0A0A",
+          : comingSoonLayout === "minimal_typo"
+            ? "#0A0A0B"
+            : "#0A0A0A",
         color: inkColor,
       }}
-      className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip px-4 py-5 transition-colors sm:px-8 lg:h-[100svh] lg:max-h-[100svh] lg:overflow-hidden lg:py-5 xl:py-7"
+      className={`relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip px-4 py-5 transition-colors sm:px-8 lg:h-[100svh] lg:max-h-[100svh] lg:overflow-hidden lg:py-5 xl:py-7 ${
+        comingSoonLayout === "split_editorial" ? "lg:pr-[48%]" : ""
+      }`}
     >
-      {/* Full-Bleed Atmospheric Photography + Scrim */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <img
-          src={bgImage}
-          alt=""
-          className="h-full w-full scale-[1.03] object-cover object-center opacity-50 transition-transform duration-[16000ms]"
-        />
+      {/* Full-Bleed or Split Atmospheric Photography + Scrim */}
+      {showBackdropPhoto ? (
         <div
-          className="absolute inset-0"
-          style={{
-            background: isPriveMood
-              ? "linear-gradient(180deg, rgba(7,7,9,0.82) 0%, rgba(7,7,9,0.52) 45%, rgba(7,7,9,0.94) 100%)"
-              : "linear-gradient(180deg, rgba(10,10,10,0.80) 0%, rgba(10,10,10,0.55) 45%, rgba(10,10,10,0.92) 100%)",
-          }}
-        />
-        <div
-          className="absolute inset-0 transition-opacity duration-500"
-          style={{
-            opacity: spotlight.visible ? 1 : 0.45,
-            background: `radial-gradient(520px circle at ${spotlight.x}% ${spotlight.y}%, rgba(201, 169, 110, 0.14), transparent 65%)`,
-          }}
-        />
-      </div>
+          aria-hidden="true"
+          className={`pointer-events-none fixed inset-y-0 left-0 z-0 overflow-hidden ${
+            comingSoonLayout === "split_editorial"
+              ? "right-0 lg:left-[54%]"
+              : "right-0"
+          }`}
+        >
+          <img
+            src={bgImage}
+            alt=""
+            className={`h-full w-full scale-[1.03] object-cover object-center transition-transform duration-[16000ms] ${
+              comingSoonLayout === "split_editorial"
+                ? "opacity-45 lg:opacity-95"
+                : "opacity-50"
+            }`}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                comingSoonLayout === "split_editorial"
+                  ? "linear-gradient(180deg, rgba(10,10,10,0.45) 0%, rgba(10,10,10,0.25) 50%, rgba(10,10,10,0.65) 100%)"
+                  : isPriveMood
+                    ? "linear-gradient(180deg, rgba(7,7,9,0.82) 0%, rgba(7,7,9,0.52) 45%, rgba(7,7,9,0.94) 100%)"
+                    : "linear-gradient(180deg, rgba(10,10,10,0.80) 0%, rgba(10,10,10,0.55) 45%, rgba(10,10,10,0.92) 100%)",
+            }}
+          />
+          {comingSoonLayout === "cinematic_full" ? (
+            <div
+              className="absolute inset-0 transition-opacity duration-500"
+              style={{
+                opacity: spotlight.visible ? 1 : 0.45,
+                background: `radial-gradient(520px circle at ${spotlight.x}% ${spotlight.y}%, rgba(201, 169, 110, 0.14), transparent 65%)`,
+              }}
+            />
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Top Bar: Quiet Monogram Left + Floating Passcode Trigger Right */}
       <div className="relative z-10 mx-auto flex w-full max-w-[1440px] shrink-0 flex-wrap items-center justify-between gap-3">

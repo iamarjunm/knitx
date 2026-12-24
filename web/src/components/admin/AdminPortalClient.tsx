@@ -16,8 +16,10 @@ import {
   Film,
   Layers,
   LayoutDashboard,
+  LayoutTemplate,
   Lock,
   LogOut,
+  MessageSquare,
   Package,
   Palette,
   Plus,
@@ -44,6 +46,8 @@ import AdminCommandPalette, {
   type AdminSectionId,
 } from "@/components/admin/AdminCommandPalette";
 import ThemesTab from "@/components/admin/tabs/ThemesTab";
+import PageLayoutsTab from "@/components/admin/tabs/PageLayoutsTab";
+import ChatbotSettingsCard from "@/components/admin/tabs/ChatbotSettingsCard";
 import PagesComingSoonTab, {
   type PagesGatesSubTab,
 } from "@/components/admin/tabs/PagesComingSoonTab";
@@ -56,6 +60,7 @@ import {
   DEFAULT_PREVIEW_ACCESS,
   DEFAULT_STOREFRONT_CONFIG,
   DEFAULT_SUB_BRANDS_CONFIG,
+  applyCleanDefaultExperience,
   applyLaunchPhasePreset,
   resolveThemeVisuals,
   type CoreAccessMode,
@@ -82,7 +87,7 @@ const SESSION_CODE_KEY = "knitx_admin_code";
 const DEFAULT_PREVIEW_PASSCODE = "KNITX-ADMIN";
 
 type AdminTab = AdminSectionId;
-type DesignSubTab = "homepage" | "brand" | "film";
+type DesignSubTab = "brand" | "chatbot" | "film";
 type CatalogSubTab = "core" | "drops";
 type AudienceSubTab = "analytics" | "waitlist" | "ballot";
 
@@ -348,7 +353,7 @@ export default function AdminPortalClient() {
 
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const [gatesSubTab, setGatesSubTab] = useState<PagesGatesSubTab>("launch");
-  const [designSubTab, setDesignSubTab] = useState<DesignSubTab>("homepage");
+  const [designSubTab, setDesignSubTab] = useState<DesignSubTab>("brand");
   const [catalogSubTab, setCatalogSubTab] = useState<CatalogSubTab>("core");
   const [audienceSubTab, setAudienceSubTab] = useState<AudienceSubTab>("analytics");
   const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
@@ -472,8 +477,10 @@ export default function AdminPortalClient() {
           setGatesSubTab(subTab);
         }
       } else if (section === "design" && subTab) {
-        if (subTab === "homepage" || subTab === "brand" || subTab === "film") {
+        if (subTab === "brand" || subTab === "chatbot" || subTab === "film") {
           setDesignSubTab(subTab);
+        } else if (subTab === "homepage") {
+          setActiveTab("layouts");
         }
       } else if (section === "catalog" && subTab) {
         if (subTab === "core" || subTab === "drops") {
@@ -806,6 +813,27 @@ export default function AdminPortalClient() {
       pushToast("error", result.error || "Unable to reset configuration.");
     }
   };
+
+  const handleApplyCleanDefault = useCallback(() => {
+    const next = applyCleanDefaultExperience(draft);
+    setDraft(next);
+    setDraftDirty(false);
+    void updateConfig(next, adminCode).then((result) => {
+      if (result.ok) {
+        setLastSavedInfo({
+          via: result.persistedToStudio ? "sanity_disk" : "disk",
+          studioError: result.studioError,
+          timestamp: Date.now(),
+        });
+        pushToast(
+          "success",
+          "Applied Clean Default Layout & Signature Gallery colors across all pages."
+        );
+      } else {
+        pushToast("error", result.error || "Unable to apply clean default.");
+      }
+    });
+  }, [adminCode, draft, pushToast, updateConfig]);
 
   const handleActivateLaunchPhase = useCallback(
     (phaseId: LaunchPhaseId) => {
@@ -1363,14 +1391,31 @@ export default function AdminPortalClient() {
 
   const navGroups: Array<{ groupLabel: string; items: NavItemDef[] }> = [
     {
-      groupLabel: "Workspace",
+      groupLabel: "Storefront",
       items: [
         {
           id: "overview",
           label: "Overview",
-          subtitle: "Launch posture, live house pulse & quick actions",
+          subtitle: "Quick actions, launch status & live house pulse",
           icon: LayoutDashboard,
         },
+        {
+          id: "layouts",
+          label: "Layouts & Pages",
+          subtitle: "Clean default reset & layout picker for all 9 pages",
+          icon: LayoutTemplate,
+        },
+        {
+          id: "design",
+          label: "Theme & Chatbot",
+          subtitle: "Consistent colors, announcement bar, chatbot & film",
+          icon: Palette,
+        },
+      ],
+    },
+    {
+      groupLabel: "Operations",
+      items: [
         {
           id: "pages",
           label: "Launch & Gates",
@@ -1379,17 +1424,6 @@ export default function AdminPortalClient() {
           badge: draft.siteAccess.siteWideComingSoon ? "LOCKED" : undefined,
           badgeTone: "danger",
         },
-        {
-          id: "design",
-          label: "Design Studio",
-          subtitle: "Homepage blocks, brand copy, theme DNA & campaign film",
-          icon: Palette,
-        },
-      ],
-    },
-    {
-      groupLabel: "Commerce",
-      items: [
         {
           id: "catalog",
           label: "Catalog",
@@ -1407,7 +1441,7 @@ export default function AdminPortalClient() {
       ],
     },
     {
-      groupLabel: "Audience",
+      groupLabel: "Growth",
       items: [
         {
           id: "audience",
@@ -1932,7 +1966,22 @@ export default function AdminPortalClient() {
           )}
 
           {/* ================================================================ */}
-          {/* DESIGN STUDIO WORKSPACE                                          */}
+          {/* LAYOUTS & PAGES WORKSPACE                                        */}
+          {/* ================================================================ */}
+          {activeTab === "layouts" && (
+            <PageLayoutsTab
+              draft={draft}
+              patchDraft={patchDraft}
+              onApplyCleanDefault={handleApplyCleanDefault}
+              onSaveNow={() => void handlePublishConfig()}
+              saving={configSaving}
+              draftDirty={draftDirty}
+              lastSavedInfo={lastSavedInfo}
+            />
+          )}
+
+          {/* ================================================================ */}
+          {/* THEME & CHATBOT WORKSPACE                                        */}
           {/* ================================================================ */}
           {activeTab === "design" && (
             <div className="space-y-6">
@@ -1941,8 +1990,8 @@ export default function AdminPortalClient() {
                   value={designSubTab}
                   onChange={setDesignSubTab}
                   tabs={[
-                    { id: "homepage", label: "Homepage & Cards" },
-                    { id: "brand", label: "Brand & Themes" },
+                    { id: "brand", label: "Themes & Colors" },
+                    { id: "chatbot", label: "Announcement & Chatbot" },
                     { id: "film", label: "Campaign Film" },
                   ]}
                 />
@@ -1970,16 +2019,47 @@ export default function AdminPortalClient() {
                 </div>
               </div>
 
-              {designSubTab === "homepage" && (
-                <PagesComingSoonTab
-                  draft={draft}
-                  patchDraft={patchDraft}
-                  mode="studio"
-                  onSaveNow={() => void handlePublishConfig()}
-                  saving={configSaving}
-                  draftDirty={draftDirty}
-                  lastSavedInfo={lastSavedInfo}
-                />
+              {designSubTab === "chatbot" && (
+                <div className="space-y-5">
+                  <div className="rounded-xl border border-[#E8E8EC] bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#ECECF0] pb-4">
+                      <div>
+                        <h3 className="text-sm font-semibold text-[#111114]">
+                          Top Announcement Bar
+                        </h3>
+                        <p className="mt-0.5 text-xs text-[#6B6B73]">
+                          Show or hide the slim 32px notice strip above the navbar and customize its text.
+                        </p>
+                      </div>
+                      <AdminSwitch
+                        checked={draft.announcementEnabled}
+                        onCheckedChange={(next) =>
+                          patchDraft("announcementEnabled", next)
+                        }
+                        label={draft.announcementEnabled ? "Visible" : "Hidden"}
+                      />
+                    </div>
+                    <div className="mt-4">
+                      <label
+                        htmlFor="kx-quick-announcement-text"
+                        className="mb-1.5 block text-[11px] font-medium text-[#55555C]"
+                      >
+                        Announcement Copy
+                      </label>
+                      <input
+                        id="kx-quick-announcement-text"
+                        type="text"
+                        suppressHydrationWarning
+                        value={draft.announcementText}
+                        onChange={(e) =>
+                          patchDraft("announcementText", e.target.value)
+                        }
+                        className="h-10 w-full rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] px-3 text-xs text-[#111114] focus:border-[#111114] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <ChatbotSettingsCard draft={draft} patchDraft={patchDraft} />
+                </div>
               )}
 
               {designSubTab === "film" && (
@@ -2156,6 +2236,82 @@ export default function AdminPortalClient() {
                   </div>
                 </div>
               </AdminCard>
+
+              {/* Quick Actions Strip */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={handleApplyCleanDefault}
+                  className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#E8E8EC] bg-white p-4 text-left transition-colors hover:border-[#111114]"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#111114] text-white">
+                    <RotateCcw className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[#111114]">
+                      Clean Default Layout
+                    </div>
+                    <div className="text-[11px] text-[#6B6B73] truncate">
+                      Consistent colors + 5-act Home
+                    </div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() => setActiveTab("layouts")}
+                  className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#E8E8EC] bg-white p-4 text-left transition-colors hover:border-[#111114]"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F4F4F6] text-[#111114]">
+                    <LayoutTemplate className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[#111114]">
+                      Change Page Layouts
+                    </div>
+                    <div className="text-[11px] text-[#6B6B73] truncate">
+                      Switch all 9 storefront pages
+                    </div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() => navigateToSection("design", "chatbot")}
+                  className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#E8E8EC] bg-white p-4 text-left transition-colors hover:border-[#111114]"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F4F4F6] text-[#111114]">
+                    <MessageSquare className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[#111114]">
+                      Concierge Chatbot
+                    </div>
+                    <div className="text-[11px] text-[#6B6B73] truncate">
+                      {draft.chatbot?.enabled !== false ? "Active on storefront" : "Currently hidden"}
+                    </div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={handleToggleSiteGateFromBar}
+                  className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#E8E8EC] bg-white p-4 text-left transition-colors hover:border-[#111114]"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F4F4F6] text-[#111114]">
+                    <Lock className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[#111114]">
+                      {draft.siteAccess.siteWideComingSoon ? "Unlock Website" : "Lock Coming Soon"}
+                    </div>
+                    <div className="text-[11px] text-[#6B6B73] truncate">
+                      Instant whole-site gate toggle
+                    </div>
+                  </div>
+                </button>
+              </div>
 
               {/* 4 Executive KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

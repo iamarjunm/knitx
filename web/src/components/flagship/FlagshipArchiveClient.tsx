@@ -231,6 +231,61 @@ export default function FlagshipArchiveClient({
             </span>
           </div>
 
+          {config.siteAccess?.pageLayouts?.archive === "vault_index" ? (
+            <div className="overflow-x-auto py-4">
+              <table className="w-full border-collapse text-left font-mono text-[11px]">
+                <thead>
+                  <tr
+                    style={{
+                      borderColor: privePalette.border,
+                      color: privePalette.muted,
+                    }}
+                    className="border-b text-[10px] uppercase tracking-[0.16em]"
+                  >
+                    <th className="py-3 pr-4">No.</th>
+                    <th className="py-3 pr-4">Edition</th>
+                    <th className="py-3 pr-4">Title</th>
+                    <th className="py-3 pr-4">Status</th>
+                    <th className="py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody style={{ borderColor: privePalette.border }} className="divide-y">
+                  {timeline.map((item, idx) => (
+                    <tr
+                      key={item.id}
+                      style={{ borderColor: privePalette.border }}
+                      className="transition-colors hover:bg-white/[0.03]"
+                    >
+                      <td className="py-4 pr-4 tabular-nums opacity-60">
+                        {String(idx + 1).padStart(2, "0")}
+                      </td>
+                      <td className="py-4 pr-4 font-semibold uppercase tracking-[0.12em]">
+                        {item.editionLabel}
+                      </td>
+                      <td className="py-4 pr-4 font-editorial text-xl italic">
+                        {cleanLabel(item.title)}
+                      </td>
+                      <td
+                        style={{ color: privePalette.accent }}
+                        className="py-4 pr-4 uppercase tracking-[0.14em]"
+                      >
+                        {item.timingLabel}
+                      </td>
+                      <td className="py-4 text-right">
+                        <Link
+                          href={item.href}
+                          className="inline-flex items-center gap-1 uppercase tracking-[0.14em] underline underline-offset-4 hover:opacity-75"
+                        >
+                          <span>{item.cta}</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
           <div>
             {timeline.map((item, idx) => {
               const isActive = item.status === "active";
@@ -348,6 +403,7 @@ export default function FlagshipArchiveClient({
               );
             })}
           </div>
+          )}
         </div>
       </section>
 

@@ -15,7 +15,6 @@ import { useVault } from "@/context/VaultContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import { EmbeddedTrailerModal } from "@/components/ComingSoonGateView";
 import DropProductCard from "@/components/flagship/DropProductCard";
-import FlagshipIntroCurtain from "@/components/flagship/FlagshipIntroCurtain";
 import {
   KineticMaskReveal,
   KineticTiltCard,
@@ -108,17 +107,6 @@ function PinnedMonumentalHero({
 }) {
   const prefersReduced = useReducedMotion();
   const heroRef = useRef<HTMLElement | null>(null);
-  const { scrollYProgress } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
-  });
-
-  const bgScale = useTransform(scrollYProgress, [0, 1], [1.0, 1.12]);
-  const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "8%"]);
-  const scrimOpacity = useTransform(scrollYProgress, [0, 1], [0.42, 0.78]);
-  const splitLeftX = useTransform(scrollYProgress, [0, 1], ["0%", "-6%"]);
-  const splitRightX = useTransform(scrollYProgress, [0, 1], ["0%", "6%"]);
-  const wordmarkOpacity = useTransform(scrollYProgress, [0, 0.7], [0.18, 0.02]);
 
   const rawTitle = (section.customTitle?.trim() || heroTitle).trim();
   const titleWords = rawTitle.split(/\s+/);
@@ -126,73 +114,45 @@ function PinnedMonumentalHero({
   const leadPhrase = titleWords.slice(0, splitIdx).join(" ");
   const italicPhrase = titleWords.slice(splitIdx).join(" ");
 
-  const wm = (brandName || "KNITX").toUpperCase();
-  const wmMid = Math.ceil(wm.length / 2);
-  const wmLeft = wm.slice(0, wmMid);
-  const wmRight = wm.slice(wmMid);
+  void brandName;
 
   return (
     <section
       id="kx-act-hero"
       data-kx-chapter="01"
-      data-kx-chapter-label="Monumental Hero"
+      data-kx-chapter-label="Flagship Hero"
       ref={heroRef}
-      className="relative h-[132svh] w-full bg-[#0A0A0B] text-white"
+      className="relative flex min-h-[82svh] w-full flex-col justify-end overflow-hidden bg-[#0A0A0B] text-white sm:h-[90svh] sm:min-h-[640px]"
     >
-      <div className="sticky top-0 h-[100svh] min-h-[680px] w-full overflow-hidden">
-        {/* Scroll-Driven Sunlit Architectural Backdrop */}
-        <motion.div
-          style={prefersReduced ? undefined : { scale: bgScale, y: bgY }}
-          className="absolute inset-0 will-change-transform"
-        >
-          <img
-            src={FLAGSHIP_MEDIA.heroCampaign}
-            alt={rawTitle}
-            className="h-full w-full object-cover object-[68%_20%] sm:object-center"
-          />
-        </motion.div>
-
-        {/* Adaptive Editorial Scrim */}
-        <motion.div
-          aria-hidden="true"
-          style={prefersReduced ? { opacity: 0.5 } : { opacity: scrimOpacity }}
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070709] via-[#0A0A0B]/35 to-[#070709]/45"
+      {/* Clean Full-Bleed Architectural Backdrop */}
+      <div className="absolute inset-0">
+        <img
+          src={FLAGSHIP_MEDIA.heroCampaign}
+          alt={rawTitle}
+          className="h-full w-full object-cover object-[68%_20%] sm:object-center"
         />
+      </div>
 
-        {/* Monumental Scroll-Parting Split Wordmark */}
-        <motion.div
-          aria-hidden="true"
-          style={prefersReduced ? { opacity: 0.1 } : { opacity: wordmarkOpacity }}
-          className="pointer-events-none absolute inset-x-0 top-[24%] z-[5] hidden select-none items-center justify-center gap-6 overflow-hidden sm:flex"
-        >
-          <motion.span
-            style={prefersReduced ? undefined : { x: splitLeftX }}
-            className="font-syne text-[14vw] font-extrabold leading-none tracking-[-0.05em] text-white will-change-transform"
-          >
-            {wmLeft}
-          </motion.span>
-          <motion.span
-            style={prefersReduced ? undefined : { x: splitRightX }}
-            className="font-syne text-[14vw] font-extrabold leading-none tracking-[-0.05em] text-white will-change-transform"
-          >
-            {wmRight}
-          </motion.span>
-        </motion.div>
+      {/* Balanced Editorial Scrim */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0B]/85 via-[#0A0A0B]/28 to-[#0A0A0B]/35"
+      />
 
-        {/* Foreground Architectural Composition */}
-        <div className="relative z-10 mx-auto flex h-full max-w-[1600px] flex-col justify-end px-4 pt-24 pb-10 sm:px-8 sm:pb-14">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-3xl">
-              <KineticMaskReveal delay={0.05}>
-                <div className="inline-flex items-center gap-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-white/90">
-                  <span
-                    aria-hidden="true"
-                    style={{ backgroundColor: accentColor }}
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                  />
-                  <span>{heroEyebrow}</span>
-                  <span className="hidden text-white/40 sm:inline">·</span>
-                  <span className="hidden text-white/75 sm:inline">
+      {/* Foreground Architectural Composition */}
+      <div className="relative z-10 mx-auto flex h-full w-full max-w-[1600px] flex-col justify-end px-4 pt-28 pb-10 sm:px-8 sm:pb-14">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-3xl">
+            <KineticMaskReveal delay={0.04}>
+              <div className="inline-flex items-center gap-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-white/90">
+                <span
+                  aria-hidden="true"
+                  style={{ backgroundColor: accentColor }}
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                />
+                <span>{heroEyebrow}</span>
+                <span className="hidden text-white/40 sm:inline">·</span>
+                <span className="hidden text-white/75 sm:inline">
                     {gsmRangeLabel}
                   </span>
                 </div>
@@ -295,7 +255,6 @@ function PinnedMonumentalHero({
               </div>
             ) : null}
           </div>
-        </div>
       </div>
     </section>
   );
@@ -1275,71 +1234,106 @@ export default function FlagshipHomeClient({
       id="waitlist"
       data-kx-chapter="06"
       data-kx-chapter-label="Founding Pass"
-      className="relative overflow-x-clip border-t border-white/10 bg-[#0A0A0B] py-20 text-[#F5F0E8] sm:py-28"
+      style={{
+        backgroundColor: resolvedPalette.surface,
+        borderColor: resolvedPalette.border,
+        color: resolvedPalette.ink,
+      }}
+      className="relative overflow-x-clip border-t py-20 sm:py-24"
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-32 right-0 h-96 w-96 rounded-full bg-[#C9A96E]/10 blur-3xl"
-      />
-
-      <div className="relative z-10 mx-auto max-w-[1600px] px-4 sm:px-8">
+      <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-center">
           {/* Left: Registry Copy + Form */}
           <div className="lg:col-span-6">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-[#C9A96E]">
-              06 · {editionLabel} · FOUNDING REGISTRY
+            <span
+              style={{ color: resolvedPalette.muted }}
+              className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.24em]"
+            >
+              <span
+                aria-hidden="true"
+                style={{ backgroundColor: accentColor }}
+                className="h-1.5 w-1.5 shrink-0 rounded-full"
+              />
+              <span>{editionLabel} · FOUNDING REGISTRY</span>
             </span>
             <KineticMaskReveal delay={0.05}>
-              <h2 className="mt-3 text-4xl leading-[0.94] tracking-[-0.03em] text-[#F5F0E8] sm:text-6xl">
+              <h2 className="mt-3 text-4xl leading-[0.94] tracking-[-0.03em] sm:text-5xl">
                 <span className="font-syne font-extrabold uppercase">
                   {section.customTitle?.trim() || "JOIN THE"}
                 </span>{" "}
-                <span className="font-editorial font-normal italic text-[#E7D6B6]">
+                <span
+                  style={{ color: resolvedPalette.muted }}
+                  className="font-editorial font-normal italic"
+                >
                   Founding List.
                 </span>
               </h2>
             </KineticMaskReveal>
-            <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#A0988C] sm:text-[15px]">
+            <p
+              style={{ color: resolvedPalette.muted }}
+              className="mt-4 max-w-lg text-sm leading-relaxed sm:text-[15px]"
+            >
               {section.customSubtitle?.trim() ||
-                "Leave your name and email to engrave your member pass for priority access to limited-run editions and studio dye lots."}
+                "Leave your name and email to reserve priority access to new Core dye lots and limited KNITX Privé editions."}
             </p>
 
             <div className="mt-8">
               {showPass ? (
-                <div className="rounded-xl border border-[#C9A96E]/35 bg-white/[0.03] p-6 backdrop-blur-sm">
+                <div
+                  style={{
+                    backgroundColor: resolvedPalette.bg,
+                    borderColor: resolvedPalette.border,
+                  }}
+                  className="border p-6"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#C9A96E]">
+                    <span
+                      style={{ color: resolvedPalette.muted }}
+                      className="font-mono text-[10px] uppercase tracking-[0.22em]"
+                    >
                       #{String(showPass.position).padStart(4, "0")} FOUNDING MEMBER
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 border border-emerald-600/30 bg-emerald-50 px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-emerald-800">
                       <Check className="h-3 w-3" />
                       <span>ADMITTED</span>
                     </span>
                   </div>
-                  <div className="mt-3 font-mono text-2xl font-bold tracking-[0.16em] text-[#F5F0E8]">
+                  <div className="mt-3 font-mono text-2xl font-bold tracking-[0.16em]">
                     {showPass.accessCode}
                   </div>
                   <div className="mt-6 flex flex-wrap gap-3">
-                    <MagneticButton
-                      href="/drops"
-                      variant="champagne"
-                      cursorLabel="DROPS"
-                    >
-                      <span>Enter Drops</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </MagneticButton>
-                    <MagneticButton
+                    <Link
                       href="/core"
-                      variant="outline-light"
-                      cursorLabel="CORE"
+                      style={{
+                        backgroundColor: resolvedPalette.ink,
+                        color: resolvedPalette.bg,
+                      }}
+                      className="inline-flex min-h-[44px] items-center gap-2 px-6 font-mono text-[10px] font-bold uppercase tracking-[0.18em] transition-opacity hover:opacity-85"
                     >
                       <span>Explore Core</span>
                       <ArrowRight className="h-3.5 w-3.5" />
-                    </MagneticButton>
+                    </Link>
+                    <Link
+                      href="/drops"
+                      style={{
+                        borderColor: resolvedPalette.border,
+                        color: resolvedPalette.ink,
+                      }}
+                      className="inline-flex min-h-[44px] items-center gap-2 border px-6 font-mono text-[10px] font-bold uppercase tracking-[0.18em] transition-opacity hover:opacity-75"
+                    >
+                      <span>Enter Drops</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
                   </div>
                 </div>
               ) : (
-                <div className="rounded-xl border border-white/15 bg-white/[0.03] p-6 backdrop-blur-sm sm:p-7">
+                <div
+                  style={{
+                    backgroundColor: resolvedPalette.bg,
+                    borderColor: resolvedPalette.border,
+                  }}
+                  className="border p-6 sm:p-7"
+                >
                   <form onSubmit={handleWaitlistSubmit} className="space-y-3.5">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <input
@@ -1350,7 +1344,12 @@ export default function FlagshipHomeClient({
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Your Full Name"
                         aria-label="Full Name"
-                        className="min-h-[48px] rounded-lg border border-white/15 bg-white/[0.04] px-4 text-sm text-[#F5F0E8] placeholder:text-[#7E776C] focus:border-[#C9A96E] focus:outline-none"
+                        style={{
+                          backgroundColor: resolvedPalette.surface,
+                          borderColor: resolvedPalette.border,
+                          color: resolvedPalette.ink,
+                        }}
+                        className="min-h-[48px] border px-4 text-sm focus:border-current focus:outline-none"
                       />
                       <input
                         id="kx-waitlist-email-input"
@@ -1360,42 +1359,53 @@ export default function FlagshipHomeClient({
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@domain.com"
                         aria-label="Email Address"
-                        className="min-h-[48px] rounded-lg border border-white/15 bg-white/[0.04] px-4 text-sm text-[#F5F0E8] placeholder:text-[#7E776C] focus:border-[#C9A96E] focus:outline-none"
+                        style={{
+                          backgroundColor: resolvedPalette.surface,
+                          borderColor: resolvedPalette.border,
+                          color: resolvedPalette.ink,
+                        }}
+                        className="min-h-[48px] border px-4 text-sm focus:border-current focus:outline-none"
                       />
                     </div>
-                    <MagneticButton
+                    <button
                       type="submit"
                       disabled={waitlistSubmitting}
-                      variant="champagne"
-                      size="lg"
-                      cursorLabel="JOIN"
-                      className="w-full rounded-lg"
+                      suppressHydrationWarning
+                      style={{
+                        backgroundColor: resolvedPalette.ink,
+                        color: resolvedPalette.bg,
+                      }}
+                      className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 px-6 font-mono text-[10px] font-bold uppercase tracking-[0.18em] transition-opacity hover:opacity-90 disabled:opacity-50"
                     >
                       <span>
                         {waitlistSubmitting
-                          ? "Engraving Pass..."
+                          ? "Reserving Pass..."
                           : showUser
                             ? "Issue Priority Pass"
                             : "Request Priority Access"}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5" />
-                    </MagneticButton>
+                    </button>
                     {waitlistError ? (
-                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-red-400">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-red-600">
                         {waitlistError}
                       </p>
                     ) : null}
                   </form>
 
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 font-mono text-[10px] uppercase tracking-[0.14em]">
-                    <span className="text-[#8E877B]">
+                  <div
+                    style={{ borderColor: resolvedPalette.border }}
+                    className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4 font-mono text-[10px] uppercase tracking-[0.14em]"
+                  >
+                    <span style={{ color: resolvedPalette.muted }}>
                       Already granted access?
                     </span>
                     <button
                       suppressHydrationWarning
                       type="button"
                       onClick={() => setAuthModalOpen(true)}
-                      className="cursor-pointer font-bold text-[#C9A96E] underline underline-offset-4 hover:opacity-80"
+                      style={{ color: resolvedPalette.ink }}
+                      className="cursor-pointer font-bold underline underline-offset-4 hover:opacity-75"
                     >
                       SIGN IN TO YOUR ACCOUNT
                     </button>
@@ -1405,7 +1415,7 @@ export default function FlagshipHomeClient({
             </div>
           </div>
 
-          {/* Right: Live-Engraved 3D Metallic Founding Member Pass */}
+          {/* Right: Live-Engraved 3D Founding Member Pass */}
           <div className="lg:col-span-6">
             <LivingFoundingPass3D
               holderName={fullName || showPass?.name || showUser?.displayName || ""}
@@ -1414,8 +1424,11 @@ export default function FlagshipHomeClient({
               gsmRangeLabel={gsmRangeLabel}
               brandName={config.brandName || "KNITX"}
             />
-            <p className="mt-4 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-[#7E776C]">
-              TYPE YOUR NAME TO PREVIEW LIVE ENGRAVING · MOVE CURSOR TO TILT
+            <p
+              style={{ color: resolvedPalette.muted }}
+              className="mt-4 text-center font-mono text-[10px] uppercase tracking-[0.2em]"
+            >
+              Type your name to preview live engraving
             </p>
           </div>
         </div>
@@ -2113,26 +2126,40 @@ export default function FlagshipHomeClient({
         id="kx-act-core-gallery"
         data-kx-chapter="03"
         data-kx-chapter-label="Core Lookbook"
-        className="overflow-x-clip border-t border-black/10 bg-[#F7F5F0] py-20 text-[#0A0A0B] sm:py-28"
+        style={{
+          backgroundColor: resolvedPalette.bg,
+          borderColor: resolvedPalette.border,
+          color: resolvedPalette.ink,
+        }}
+        className="overflow-x-clip border-t py-20 sm:py-24"
       >
         <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
-          <div className="mb-12 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <div className="mb-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-[#666666]">
-                03 · CORE WARDROBE · {gsmRangeLabel}
+              <span
+                style={{ color: resolvedPalette.muted }}
+                className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em]"
+              >
+                CORE WARDROBE · {gsmRangeLabel}
               </span>
               <KineticMaskReveal delay={0.05}>
-                <h2 className="mt-2.5 text-3xl leading-[0.95] tracking-[-0.02em] sm:text-5xl lg:text-[54px]">
+                <h2 className="mt-2.5 text-3xl leading-[0.95] tracking-[-0.02em] sm:text-5xl">
                   <span className="font-syne font-extrabold uppercase">
                     {section.customTitle?.trim() || "CORE WARDROBE"}
                   </span>{" "}
-                  <span className="font-editorial font-normal italic text-[#4B473F]">
+                  <span
+                    style={{ color: resolvedPalette.muted }}
+                    className="font-editorial font-normal italic"
+                  >
                     Lookbook
                   </span>
                 </h2>
               </KineticMaskReveal>
               {section.customSubtitle?.trim() ? (
-                <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-[#5C5A54]">
+                <p
+                  style={{ color: resolvedPalette.muted }}
+                  className="mt-2.5 max-w-xl text-sm leading-relaxed"
+                >
                   {section.customSubtitle.trim()}
                 </p>
               ) : null}
@@ -2182,7 +2209,10 @@ export default function FlagshipHomeClient({
                     sheenOpacity={0.14}
                     dataCursor="VIEW"
                   >
-                    <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#ECEAE4]">
+                    <div
+                      style={{ backgroundColor: resolvedPalette.surface }}
+                      className="relative aspect-[3/4] w-full overflow-hidden"
+                    >
                       <Link href={href} className="block h-full w-full">
                         <AnimatePresence mode="wait">
                           <motion.img
@@ -2225,10 +2255,18 @@ export default function FlagshipHomeClient({
                                   e.stopPropagation();
                                   handleQuickAdd(garment, swatch, sz);
                                 }}
+                                style={
+                                  justAdded
+                                    ? {
+                                        backgroundColor: resolvedPalette.accent,
+                                        color: resolvedPalette.accentForeground,
+                                      }
+                                    : undefined
+                                }
                                 className={cn(
                                   "flex h-8 cursor-pointer items-center justify-center font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors",
                                   justAdded
-                                    ? "bg-[#C9A96E] text-[#0A0A0B]"
+                                    ? ""
                                     : "bg-white/95 text-[#0A0A0B] hover:bg-[#0A0A0B] hover:text-white"
                                 )}
                               >
@@ -2268,14 +2306,17 @@ export default function FlagshipHomeClient({
                               className={cn(
                                 "h-3.5 w-3.5 cursor-pointer rounded-full border transition-transform hover:scale-110",
                                 isSelected
-                                  ? "ring-1 ring-[#0A0A0A] ring-offset-2 ring-offset-[#F7F5F0]"
+                                  ? "ring-1 ring-current ring-offset-2"
                                   : "opacity-80 hover:opacity-100"
                               )}
                             />
                           );
                         })}
                       </div>
-                      <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#666666]">
+                      <span
+                        style={{ color: resolvedPalette.muted }}
+                        className="font-mono text-[9px] uppercase tracking-[0.14em]"
+                      >
                         {garment.gsmWeight}
                       </span>
                     </div>
@@ -2284,10 +2325,10 @@ export default function FlagshipHomeClient({
                       href={href}
                       className="flex items-baseline justify-between gap-3 pt-0.5"
                     >
-                      <h3 className="truncate font-sans text-[13px] font-semibold uppercase tracking-[0.01em] text-[#0A0A0B] group-hover:underline group-hover:underline-offset-4">
+                      <h3 className="truncate font-sans text-[13px] font-semibold uppercase tracking-[0.01em] group-hover:underline group-hover:underline-offset-4">
                         {garment.title}
                       </h3>
-                      <span className="shrink-0 font-mono text-[12px] font-medium tabular-nums text-[#0A0A0B]">
+                      <span className="shrink-0 font-mono text-[12px] font-medium tabular-nums">
                         {formatInr(garment.priceInr)}
                       </span>
                     </Link>
@@ -2617,8 +2658,6 @@ export default function FlagshipHomeClient({
         orderedHomeSections.length > 0 && !firstVisibleIsHero ? "pt-[60px]" : ""
       )}
     >
-      <FlagshipIntroCurtain editionLabel={editionLabel} />
-
       {orderedHomeSections.length === 0 ? (
         <section className="mx-auto flex min-h-[70vh] max-w-2xl flex-col items-center justify-center px-6 py-24 text-center">
           <span

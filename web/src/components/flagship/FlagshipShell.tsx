@@ -13,10 +13,8 @@ import AnalyticsTracker from "@/components/AnalyticsTracker";
 import ComingSoonGateView from "@/components/ComingSoonGateView";
 import FounderPreviewBar from "@/components/FounderPreviewBar";
 import KnitxOpeningCurtain from "@/components/flagship/KnitxOpeningCurtain";
-import {
-  CustomAtelierCursor,
-  ScrollProgressRail,
-} from "@/components/flagship/KineticMotionPrimitives";
+import KnitxConciergeChat from "@/components/flagship/KnitxConciergeChat";
+import { ScrollProgressRail } from "@/components/flagship/KineticMotionPrimitives";
 import {
   HOUSE_NAV_KEYS,
   PRIVE_PAGE_KEYS,
@@ -486,7 +484,6 @@ export default function FlagshipShell({
           <ScrollProgressRail
             accentColor={isPriveChrome ? "#C9A96E" : accentColor}
           />
-          <CustomAtelierCursor />
           <AmbientThemeOverlay
             effect={resolvedVisuals.ambientEffect || "none"}
             intensity={resolvedVisuals.ambientIntensity || "subtle"}
@@ -1340,6 +1337,11 @@ export default function FlagshipShell({
       {previewAuthorized ? (
         <FounderPreviewBar onExitPreview={handleExitPreview} />
       ) : null}
+      <KnitxConciergeChat
+        isPriveChrome={isPriveChrome}
+        palette={shellPalette}
+        pathname={normalizedPath}
+      />
     </div>
         )
       ) : null}

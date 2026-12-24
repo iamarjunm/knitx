@@ -289,18 +289,24 @@ export default function AtelierDissectionSection({
       data-kx-chapter="04"
       data-kx-chapter-label="Craft Study"
       style={{
-        backgroundColor: "#EFECE6",
+        backgroundColor: resolvedPalette.surface,
         borderColor: resolvedPalette.border,
-        color: "#0A0A0B",
+        color: resolvedPalette.ink,
       }}
       className="overflow-x-clip border-t py-16 sm:py-24"
     >
       <div className="mx-auto max-w-[1600px] px-4 sm:px-8">
         {/* Scroll-Linked Editorial Pull Quote */}
-        <div className="mb-10 overflow-hidden border-b border-black/10 pb-8">
+        <div
+          style={{ borderColor: resolvedPalette.border }}
+          className="mb-10 overflow-hidden border-b pb-8"
+        >
           <motion.p
-            style={prefersReduced ? undefined : { x: quoteX }}
-            className="font-editorial text-2xl italic leading-snug text-[#272521] will-change-transform sm:text-4xl lg:text-[42px]"
+            style={{
+              ...(prefersReduced ? undefined : { x: quoteX }),
+              color: resolvedPalette.ink,
+            }}
+            className="font-editorial text-2xl italic leading-snug will-change-transform sm:text-4xl lg:text-[42px]"
           >
             &ldquo;Weight you feel before you read the label.&rdquo;
           </motion.p>
@@ -376,7 +382,10 @@ export default function AtelierDissectionSection({
           className="kx-card grid grid-cols-1 overflow-hidden border lg:grid-cols-12"
         >
           {/* Left (7 cols): Quiet Sunlit Editorial Stage + Numbered Textile Pins */}
-          <div className="relative min-h-[420px] overflow-hidden bg-[#F4F3F0] sm:min-h-[540px] lg:col-span-7">
+          <div
+            style={{ backgroundColor: resolvedPalette.surface }}
+            className="relative min-h-[420px] overflow-hidden sm:min-h-[540px] lg:col-span-7"
+          >
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeSilhouette.id}

@@ -844,28 +844,106 @@ export default function FlagshipDropsClient({
         </div>
       </div>
 
-      {/* Edge-to-Edge Shoppable Grid (3 or 4 columns per Admin Config) */}
+      {/* Edge-to-Edge Shoppable Grid (layout-aware) */}
       <section className="mx-auto max-w-[1600px] px-4 py-8 sm:px-8 sm:py-14">
-        <div
-          className={cn(
-            "grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-12",
-            gridColsClass
-          )}
-        >
-          {filteredProducts.map(({ product, index }) => (
-            <DropProductCard
-              key={product._id}
-              product={product}
-              index={index}
-              design={cardDesign}
-              showClear={true}
-              resolvedPalette={privePalette}
-              accentColor={accentColor}
-              surfaceTone={priveEnabled ? "prive" : "light"}
-              hoverBarLabel="VIEW PRODUCT · SELECT SIZE"
-            />
-          ))}
-        </div>
+        {config.siteAccess?.pageLayouts?.drops === "lookbook_split" ? (
+          <div className="space-y-8">
+            {filteredProducts.map(({ product, index }) => {
+              const title = cleanFlagshipText(product.title);
+              const imgSrc = getFlagshipProductImage(product, index, true);
+              const reversed = index % 2 === 1;
+              return (
+                <article
+                  key={product._id}
+                  style={{
+                    backgroundColor: privePalette.surface,
+                    borderColor: privePalette.border,
+                  }}
+                  className="grid grid-cols-1 overflow-hidden border lg:grid-cols-12"
+                >
+                  <Link
+                    href={`/product/${product.slug || product._id}`}
+                    className={cn(
+                      "relative block aspect-[4/3] overflow-hidden lg:col-span-6 lg:aspect-auto lg:min-h-[380px]",
+                      reversed ? "lg:order-2" : ""
+                    )}
+                  >
+                    <img
+                      src={imgSrc}
+                      alt={title}
+                      className="h-full w-full object-cover object-center transition-transform duration-700 hover:scale-[1.03]"
+                    />
+                  </Link>
+                  <div className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-6">
+                    <div>
+                      <span
+                        style={{ color: privePalette.accent }}
+                        className="font-mono text-[10px] font-bold uppercase tracking-[0.2em]"
+                      >
+                        {product.serialCode} · {product.tier.replace("-", " ")}
+                      </span>
+                      <h2 className="mt-2 font-editorial text-3xl italic sm:text-4xl">
+                        {title}
+                      </h2>
+                      <p
+                        style={{ color: privePalette.muted }}
+                        className="mt-3 text-sm leading-relaxed"
+                      >
+                        {cleanFlagshipText(product.description)}
+                      </p>
+                      <div
+                        style={{ borderColor: privePalette.border }}
+                        className="mt-5 flex flex-wrap gap-5 border-t pt-4 font-mono text-[10px] uppercase tracking-[0.14em]"
+                      >
+                        <span>{product.fabric}</span>
+                        <span>{product.remainingUnits} / {product.totalUnits} left</span>
+                      </div>
+                    </div>
+                    <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+                      <span className="font-mono text-xl font-bold tabular-nums">
+                        {formatInr(product.priceInr)}
+                      </span>
+                      <Link
+                        href={`/product/${product.slug || product._id}`}
+                        style={{
+                          backgroundColor: privePalette.accent,
+                          color: privePalette.accentForeground,
+                        }}
+                        className="inline-flex h-11 items-center gap-2 px-6 font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
+                      >
+                        <span>View Piece</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            className={cn(
+              "grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-12",
+              config.siteAccess?.pageLayouts?.drops === "compact_catalog"
+                ? "lg:grid-cols-4"
+                : gridColsClass
+            )}
+          >
+            {filteredProducts.map(({ product, index }) => (
+              <DropProductCard
+                key={product._id}
+                product={product}
+                index={index}
+                design={cardDesign}
+                showClear={true}
+                resolvedPalette={privePalette}
+                accentColor={accentColor}
+                surfaceTone={priveEnabled ? "prive" : "light"}
+                hoverBarLabel="VIEW PRODUCT · SELECT SIZE"
+              />
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

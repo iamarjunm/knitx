@@ -365,6 +365,67 @@ export type ProductCardDesign =
   | "split_monolith"
   | "floating_lookbook";
 
+export type CorePageLayout =
+  | "editorial_lookbook"
+  | "minimal_grid"
+  | "split_showcase";
+
+export type PrivePageLayout =
+  | "obsidian_salon"
+  | "atelier_lookbook"
+  | "minimal_gallery";
+
+export type DropsPageLayout =
+  | "flagship_runway"
+  | "compact_catalog"
+  | "lookbook_split";
+
+export type ArchivePageLayout =
+  | "museum_grid"
+  | "editorial_timeline"
+  | "vault_index";
+
+export type AtelierPageLayout =
+  | "brand_manifesto"
+  | "minimal_studio"
+  | "fabric_dossier";
+
+export type VotePageLayout = "ballot_grid" | "editorial_list";
+
+export type SubmitPageLayout = "split_studio" | "focused_single";
+
+export type ComingSoonPageLayout =
+  | "cinematic_full"
+  | "minimal_typo"
+  | "split_editorial";
+
+export interface PageLayoutsConfig {
+  core: CorePageLayout;
+  prive: PrivePageLayout;
+  drops: DropsPageLayout;
+  archive: ArchivePageLayout;
+  atelier: AtelierPageLayout;
+  vote: VotePageLayout;
+  submit: SubmitPageLayout;
+  comingSoon: ComingSoonPageLayout;
+}
+
+export interface PageLayoutOption<T extends string = string> {
+  id: T;
+  name: string;
+  tagline: string;
+  recommended?: boolean;
+  wireframeBlocks: string[];
+}
+
+export interface ChatbotConfig {
+  enabled: boolean;
+  assistantName: string;
+  welcomeMessage: string;
+  supportEmail: string;
+  quickPrompts: string[];
+}
+
 export interface SiteAccessConfig {
   siteWideComingSoon: boolean;
   siteGate: ComingSoonGate;
@@ -379,6 +440,7 @@ export interface SiteAccessConfig {
   homeSections: HomeSectionItem[];
   productCardDesign: ProductCardDesign;
   activeHomeLayoutPreset?: HomeLayoutPresetId;
+  pageLayouts: PageLayoutsConfig;
 }
 
 export interface CoreColor {
@@ -536,6 +598,7 @@ export interface StorefrontConfigV2Extension {
   subBrands: SubBrandsConfig;
   launchSequence: LaunchSequenceConfig;
   previewAccess: PreviewAccessConfig;
+  chatbot: ChatbotConfig;
 }
 
 export const MANAGED_PAGE_KEYS: readonly ManagedPageKey[] = [
@@ -747,7 +810,7 @@ export const THEME_PRESETS: Record<
     gradientTo: "#F4F4F5",
     typographyMood: "cyber",
     displayTracking: "tight",
-    surfaceTexture: "draft_grid",
+    surfaceTexture: "clean",
     cardStyle: "sharp_gallery",
     borderRadius: "none",
     buttonStyle: "solid",
@@ -759,7 +822,7 @@ export const THEME_PRESETS: Record<
     displayScale: "editorial",
     cardAspect: "portrait_4_5",
     borderWidth: "hairline",
-    heroScrimOpacity: 48,
+    heroScrimOpacity: 44,
     textureOpacity: 35,
     particleSpeed: 1.0,
     particleOpacity: 0.75,
@@ -1407,31 +1470,31 @@ export const DEFAULT_HOME_SECTIONS: HomeSectionItem[] = [
     order: 2,
   },
   {
-    id: "home-horizontal-lookbook-reel",
-    type: "horizontal_lookbook_reel",
-    label: "Horizontal Lookbook Filmstrip",
-    enabled: true,
-    order: 3,
-  },
-  {
-    id: "home-atelier-dissection",
-    type: "atelier_dissection",
-    label: "Garment Craft Study",
-    enabled: true,
-    order: 4,
-  },
-  {
     id: "home-atelier",
     type: "atelier",
     label: "Sunlit Atelier",
     enabled: true,
-    order: 5,
+    order: 3,
   },
   {
     id: "home-waitlist",
     type: "waitlist",
     label: "Community Waitlist",
     enabled: true,
+    order: 4,
+  },
+  {
+    id: "home-horizontal-lookbook-reel",
+    type: "horizontal_lookbook_reel",
+    label: "Horizontal Lookbook Filmstrip",
+    enabled: false,
+    order: 5,
+  },
+  {
+    id: "home-atelier-dissection",
+    type: "atelier_dissection",
+    label: "Garment Craft Study",
+    enabled: false,
     order: 6,
   },
   {
@@ -1578,15 +1641,13 @@ export const HOME_LAYOUT_PRESETS: ReadonlyArray<HomeLayoutPreset> = [
     shortLabel: "Default 1",
     name: "Editorial Flagship",
     tagline:
-      "Balanced 7-act house narrative from sunlit hero & filmstrip to craft study and founding pass.",
+      "Clean 5-act flagship layout with consistent gallery palette, Core spotlight, House craft, and waitlist.",
     bestFor:
-      "Brand launch, full Core & Privé storytelling, and waitlist capture",
+      "Brand launch, uncluttered storytelling, and direct Core + waitlist flow",
     activeSectionIds: [
       "home-hero",
       "home-split-campaign-feature",
       "home-core-spotlight-grid",
-      "home-horizontal-lookbook-reel",
-      "home-atelier-dissection",
       "home-atelier",
       "home-waitlist",
     ],
@@ -1594,8 +1655,6 @@ export const HOME_LAYOUT_PRESETS: ReadonlyArray<HomeLayoutPreset> = [
       "Hero",
       "Two Houses",
       "Core Grid",
-      "Filmstrip",
-      "Craft Study",
       "Atelier",
       "Waitlist",
     ],
@@ -1807,6 +1866,199 @@ export const DEFAULT_LAUNCH_SEQUENCE: LaunchSequenceConfig = {
   ],
 };
 
+export const DEFAULT_PAGE_LAYOUTS: PageLayoutsConfig = {
+  core: "editorial_lookbook",
+  prive: "obsidian_salon",
+  drops: "flagship_runway",
+  archive: "museum_grid",
+  atelier: "brand_manifesto",
+  vote: "ballot_grid",
+  submit: "split_studio",
+  comingSoon: "cinematic_full",
+};
+
+export const PAGE_LAYOUT_CATALOG: {
+  core: ReadonlyArray<PageLayoutOption<CorePageLayout>>;
+  prive: ReadonlyArray<PageLayoutOption<PrivePageLayout>>;
+  drops: ReadonlyArray<PageLayoutOption<DropsPageLayout>>;
+  archive: ReadonlyArray<PageLayoutOption<ArchivePageLayout>>;
+  atelier: ReadonlyArray<PageLayoutOption<AtelierPageLayout>>;
+  vote: ReadonlyArray<PageLayoutOption<VotePageLayout>>;
+  submit: ReadonlyArray<PageLayoutOption<SubmitPageLayout>>;
+  comingSoon: ReadonlyArray<PageLayoutOption<ComingSoonPageLayout>>;
+} = {
+  core: [
+    {
+      id: "editorial_lookbook",
+      name: "Editorial Lookbook",
+      tagline: "Clean header, collection strip, sticky filters, and 3/4-column gallery grid.",
+      recommended: true,
+      wireframeBlocks: ["Header", "Collections", "Filters", "Grid", "Set Builder"],
+    },
+    {
+      id: "minimal_grid",
+      name: "Minimal Shop Grid",
+      tagline: "Skips banners to put filter pills and shoppable products immediately above the fold.",
+      wireframeBlocks: ["Compact Title", "Filters", "4-Col Grid"],
+    },
+    {
+      id: "split_showcase",
+      name: "Magazine Split Showcase",
+      tagline: "50/50 editorial header followed by wide horizontal cards with specs and quick-add.",
+      wireframeBlocks: ["Split Hero", "Filters", "Horizontal Cards", "Set Builder"],
+    },
+  ],
+  prive: [
+    {
+      id: "obsidian_salon",
+      name: "Obsidian Salon",
+      tagline: "Full-bleed dark editorial hero, 4-world gallery, artisan veil, and membership pass.",
+      recommended: true,
+      wireframeBlocks: ["Full Hero", "Worlds", "Artisan Veil", "Apply"],
+    },
+    {
+      id: "atelier_lookbook",
+      name: "Atelier Split Lookbook",
+      tagline: "50/50 serif monograph paired with a framed portrait lookbook plate and salon pieces.",
+      wireframeBlocks: ["Split Hero", "Curated Pieces", "Apply"],
+    },
+    {
+      id: "minimal_gallery",
+      name: "Minimal Monograph",
+      tagline: "Centered obsidian typographic header with quiet gallery rows and compact apply card.",
+      wireframeBlocks: ["Centered Type", "Gallery", "Apply"],
+    },
+  ],
+  drops: [
+    {
+      id: "flagship_runway",
+      name: "Flagship Runway Grid",
+      tagline: "Edition campaign header, filter bar, and configurable product card grid.",
+      recommended: true,
+      wireframeBlocks: ["Campaign Header", "Filters", "Drop Cards"],
+    },
+    {
+      id: "compact_catalog",
+      name: "Compact Catalog",
+      tagline: "Streamlined single-row header leading straight into a dense 4-column edition grid.",
+      wireframeBlocks: ["Inline Title", "Filters", "4-Col Grid"],
+    },
+    {
+      id: "lookbook_split",
+      name: "Alternating Lookbook Rows",
+      tagline: "Wide side-by-side photography, craft specs, unit counts, and claim actions per piece.",
+      wireframeBlocks: ["Header", "Split Row 1", "Split Row 2"],
+    },
+  ],
+  archive: [
+    {
+      id: "museum_grid",
+      name: "Museum Gallery",
+      tagline: "Header with active edition ledger, 4-column preview plates, and chronological timeline.",
+      recommended: true,
+      wireframeBlocks: ["Header + Ledger", "4-Col Plates", "Timeline"],
+    },
+    {
+      id: "editorial_timeline",
+      name: "Timeline First",
+      tagline: "Highlights the edition roadmap first with oversized milestone cards above the plates.",
+      wireframeBlocks: ["Header", "Roadmap Timeline", "Plates"],
+    },
+    {
+      id: "vault_index",
+      name: "Swiss Vault Index",
+      tagline: "Minimalist ruled tabular ledger with serial codes, tiers, editions, and direct links.",
+      wireframeBlocks: ["Header", "Edition Table", "Silhouette Ledger"],
+    },
+  ],
+  atelier: [
+    {
+      id: "brand_manifesto",
+      name: "Brand Manifesto",
+      tagline: "Full-scale header, 4-stage production timeline, material specs, and craft plates.",
+      recommended: true,
+      wireframeBlocks: ["Hero", "4 Stages", "Material Ledger", "Plates"],
+    },
+    {
+      id: "minimal_studio",
+      name: "Minimal Studio",
+      tagline: "Compact monochrome overview placing production stages beside material specs.",
+      wireframeBlocks: ["Header", "Stages | Materials"],
+    },
+    {
+      id: "fabric_dossier",
+      name: "Fabric Dossier",
+      tagline: "Leads with GSM and textile specifications followed by a 3-column macro photo strip.",
+      wireframeBlocks: ["Header", "GSM Dossier", "3-Col Macro Plates"],
+    },
+  ],
+  vote: [
+    {
+      id: "ballot_grid",
+      name: "Ballot Card Grid",
+      tagline: "Clean 3-column visual cards for browsing concepts and casting votes.",
+      recommended: true,
+      wireframeBlocks: ["Header", "Filters", "3-Col Ballot"],
+    },
+    {
+      id: "editorial_list",
+      name: "Ranked Leaderboard List",
+      tagline: "Horizontal ranked rows with thumbnails, vote-share progress bars, and 1-click voting.",
+      wireframeBlocks: ["Header", "Filters", "Ranked Rows"],
+    },
+  ],
+  submit: [
+    {
+      id: "split_studio",
+      name: "Split Residency Studio",
+      tagline: "Submission brief and live pitches side-by-side with the creator pitch form.",
+      recommended: true,
+      wireframeBlocks: ["Brief | Pitch Form", "Recent Submissions"],
+    },
+    {
+      id: "focused_single",
+      name: "Focused Single Column",
+      tagline: "Centered distraction-free submission form with a compact 3-step brief ribbon.",
+      wireframeBlocks: ["3-Step Ribbon", "Centered Form", "Submissions"],
+    },
+  ],
+  comingSoon: [
+    {
+      id: "cinematic_full",
+      name: "Cinematic Full-Bleed",
+      tagline: "Single-viewport full-bleed photography with glass countdown, email signup, and trailer.",
+      recommended: true,
+      wireframeBlocks: ["Full Photo", "Countdown", "Email + Trailer"],
+    },
+    {
+      id: "minimal_typo",
+      name: "Minimal Typographic",
+      tagline: "Solid monochrome canvas with monumental typography, hairline countdown, and email pill.",
+      wireframeBlocks: ["Solid Canvas", "Type Lockup", "Email + Trailer"],
+    },
+    {
+      id: "split_editorial",
+      name: "50/50 Split Editorial",
+      tagline: "Full-height campaign photo on the left with a clean architectural signup panel on the right.",
+      wireframeBlocks: ["Photo | Editorial Panel"],
+    },
+  ],
+};
+
+export const DEFAULT_CHATBOT_CONFIG: ChatbotConfig = {
+  enabled: true,
+  assistantName: "KNITX Concierge",
+  welcomeMessage:
+    "Welcome to KNITX. Ask me about sizing, fabric GSM, Core essentials, Privé drops, or pre-orders.",
+  supportEmail: "concierge@knitx.in",
+  quickPrompts: [
+    "Size & fit guide",
+    "Explore Core essentials",
+    "What is KNITX Privé?",
+    "Pre-order & shipping",
+  ],
+};
+
 export const DEFAULT_PREVIEW_ACCESS: PreviewAccessConfig = {
   enabled: true,
   previewCode: "KNITX-PREVIEW",
@@ -1946,6 +2198,7 @@ export const DEFAULT_SITE_ACCESS: SiteAccessConfig = {
   homeSections: DEFAULT_HOME_SECTIONS.map((s) => ({ ...s })),
   productCardDesign: "gallery_frameless",
   activeHomeLayoutPreset: "editorial_flagship",
+  pageLayouts: { ...DEFAULT_PAGE_LAYOUTS },
 };
 
 export const DEFAULT_ENGAGEMENT_CONFIG: EngagementConfig = {
@@ -3067,6 +3320,94 @@ const VALID_PRODUCT_CARD_DESIGNS: readonly ProductCardDesign[] = [
   "floating_lookbook",
 ];
 
+const VALID_CORE_LAYOUTS: readonly CorePageLayout[] = [
+  "editorial_lookbook",
+  "minimal_grid",
+  "split_showcase",
+];
+const VALID_PRIVE_LAYOUTS: readonly PrivePageLayout[] = [
+  "obsidian_salon",
+  "atelier_lookbook",
+  "minimal_gallery",
+];
+const VALID_DROPS_LAYOUTS: readonly DropsPageLayout[] = [
+  "flagship_runway",
+  "compact_catalog",
+  "lookbook_split",
+];
+const VALID_ARCHIVE_LAYOUTS: readonly ArchivePageLayout[] = [
+  "museum_grid",
+  "editorial_timeline",
+  "vault_index",
+];
+const VALID_ATELIER_LAYOUTS: readonly AtelierPageLayout[] = [
+  "brand_manifesto",
+  "minimal_studio",
+  "fabric_dossier",
+];
+const VALID_VOTE_LAYOUTS: readonly VotePageLayout[] = [
+  "ballot_grid",
+  "editorial_list",
+];
+const VALID_SUBMIT_LAYOUTS: readonly SubmitPageLayout[] = [
+  "split_studio",
+  "focused_single",
+];
+const VALID_COMING_SOON_LAYOUTS: readonly ComingSoonPageLayout[] = [
+  "cinematic_full",
+  "minimal_typo",
+  "split_editorial",
+];
+
+export function mergePageLayoutsConfig(
+  raw: unknown,
+  base: PageLayoutsConfig = DEFAULT_PAGE_LAYOUTS
+): PageLayoutsConfig {
+  const rec = isRecord(raw) ? raw : {};
+  return {
+    core: asEnum(rec.core, VALID_CORE_LAYOUTS, base.core),
+    prive: asEnum(rec.prive, VALID_PRIVE_LAYOUTS, base.prive),
+    drops: asEnum(rec.drops, VALID_DROPS_LAYOUTS, base.drops),
+    archive: asEnum(rec.archive, VALID_ARCHIVE_LAYOUTS, base.archive),
+    atelier: asEnum(rec.atelier, VALID_ATELIER_LAYOUTS, base.atelier),
+    vote: asEnum(rec.vote, VALID_VOTE_LAYOUTS, base.vote),
+    submit: asEnum(rec.submit, VALID_SUBMIT_LAYOUTS, base.submit),
+    comingSoon: asEnum(
+      rec.comingSoon,
+      VALID_COMING_SOON_LAYOUTS,
+      base.comingSoon
+    ),
+  };
+}
+
+export function mergeChatbotConfig(
+  raw: unknown,
+  base: ChatbotConfig = DEFAULT_CHATBOT_CONFIG
+): ChatbotConfig {
+  const rec = isRecord(raw) ? raw : {};
+  const quickPrompts = Array.isArray(rec.quickPrompts)
+    ? rec.quickPrompts
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0)
+        .slice(0, 6)
+    : [...base.quickPrompts];
+
+  return {
+    enabled: asBoolean(rec.enabled, base.enabled),
+    assistantName:
+      asString(rec.assistantName, base.assistantName).trim() ||
+      base.assistantName,
+    welcomeMessage:
+      asString(rec.welcomeMessage, base.welcomeMessage).trim() ||
+      base.welcomeMessage,
+    supportEmail:
+      asString(rec.supportEmail, base.supportEmail).trim() ||
+      base.supportEmail,
+    quickPrompts,
+  };
+}
+
 export function isFutureLaunchDate(
   iso?: string | null,
   nowMs: number = Date.now()
@@ -3206,6 +3547,7 @@ export function mergeSiteAccessConfig(
     homeSections,
     productCardDesign,
     activeHomeLayoutPreset,
+    pageLayouts: mergePageLayoutsConfig(rec.pageLayouts, base.pageLayouts),
   };
 }
 
@@ -3695,6 +4037,43 @@ export function mergeStorefrontConfigV2<
       raw.previewAccess,
       base.previewAccess
     ),
+    chatbot: mergeChatbotConfig(raw.chatbot, base.chatbot),
+  };
+}
+
+export function applyCleanDefaultExperience<
+  T extends StorefrontConfigV2Extension & {
+    accentColor: string;
+    announcementEnabled: boolean;
+  },
+>(config: T): T {
+  const savedPresets = Array.isArray(config.theme?.savedPresets)
+    ? config.theme.savedPresets.map((p) => ({
+        ...p,
+        palette: { ...p.palette },
+      }))
+    : [];
+  const nextTheme: ThemeConfig = {
+    ...DEFAULT_THEME_CONFIG,
+    customPalette: { ...DEFAULT_THEME_CONFIG.customPalette },
+    savedPresets,
+  };
+  const nextSections = applyHomeLayoutPreset(
+    "editorial_flagship",
+    config.siteAccess?.homeSections || DEFAULT_HOME_SECTIONS
+  );
+  return {
+    ...config,
+    accentColor: DEFAULT_THEME_CONFIG.customPalette.accent,
+    announcementEnabled: false,
+    theme: nextTheme,
+    siteAccess: {
+      ...config.siteAccess,
+      activeHomeLayoutPreset: "editorial_flagship",
+      homeSections: nextSections,
+      productCardDesign: "gallery_frameless",
+      pageLayouts: { ...DEFAULT_PAGE_LAYOUTS },
+    },
   };
 }
 

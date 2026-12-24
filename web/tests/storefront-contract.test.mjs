@@ -55,12 +55,14 @@ const trailerShaders = await import("../src/lib/trailer-shaders.ts");
 const trailerEngine = await import("../src/lib/trailer-engine.ts");
 
 const {
+  DEFAULT_CHATBOT_CONFIG,
   DEFAULT_CORE_COLLECTIONS,
   DEFAULT_CORE_PALETTE,
   DEFAULT_CORE_STORE_CONFIG,
   DEFAULT_ENGAGEMENT_CONFIG,
   DEFAULT_HOME_SECTIONS,
   DEFAULT_LAUNCH_SEQUENCE,
+  DEFAULT_PAGE_LAYOUTS,
   DEFAULT_PREVIEW_ACCESS,
   DEFAULT_SITE_ACCESS,
   DEFAULT_SUB_BRANDS_CONFIG,
@@ -70,9 +72,11 @@ const {
   HOUSE_NAV_KEYS,
   MANAGED_PAGE_KEYS,
   NAV_PAGE_KEYS,
+  PAGE_LAYOUT_CATALOG,
   PRIVE_PAGE_KEYS,
   PRODUCT_CARD_DESIGNS,
   THEME_PRESETS,
+  applyCleanDefaultExperience,
   applyHomeLayoutPreset,
   applyLaunchPhasePreset,
   applyThemePreset,
@@ -830,8 +834,6 @@ test("Sprint 6: Home section builder, 5 Drop product card designs, and condition
       "home-hero",
       "home-split-campaign-feature",
       "home-core-spotlight-grid",
-      "home-horizontal-lookbook-reel",
-      "home-atelier-dissection",
       "home-atelier",
       "home-waitlist",
     ]
@@ -1112,8 +1114,8 @@ test("Sprint 7, 8 & 9: 27 HomeSectionType catalog, 26 defaults (7 active + 19 hi
 
   const enabledDefaults = DEFAULT_HOME_SECTIONS.filter((s) => s.enabled);
   const hiddenDefaults = DEFAULT_HOME_SECTIONS.filter((s) => !s.enabled);
-  assert.equal(enabledDefaults.length, 7);
-  assert.equal(hiddenDefaults.length, 19);
+  assert.equal(enabledDefaults.length, 5);
+  assert.equal(hiddenDefaults.length, 21);
   assert.deepEqual(
     enabledDefaults.map((s) => ({ id: s.id, type: s.type, order: s.order })),
     [
@@ -1124,19 +1126,19 @@ test("Sprint 7, 8 & 9: 27 HomeSectionType catalog, 26 defaults (7 active + 19 hi
         order: 1,
       },
       { id: "home-core-spotlight-grid", type: "core_spotlight_grid", order: 2 },
-      {
-        id: "home-horizontal-lookbook-reel",
-        type: "horizontal_lookbook_reel",
-        order: 3,
-      },
-      { id: "home-atelier-dissection", type: "atelier_dissection", order: 4 },
-      { id: "home-atelier", type: "atelier", order: 5 },
-      { id: "home-waitlist", type: "waitlist", order: 6 },
+      { id: "home-atelier", type: "atelier", order: 3 },
+      { id: "home-waitlist", type: "waitlist", order: 4 },
     ]
   );
   assert.deepEqual(
     hiddenDefaults.map((s) => ({ id: s.id, type: s.type, order: s.order })),
     [
+      {
+        id: "home-horizontal-lookbook-reel",
+        type: "horizontal_lookbook_reel",
+        order: 5,
+      },
+      { id: "home-atelier-dissection", type: "atelier_dissection", order: 6 },
       {
         id: "home-prive-spotlight-cinema",
         type: "prive_spotlight_cinema",
@@ -2131,4 +2133,144 @@ test("Sprint 18: 3 new HomeSectionTypes, 4 Home Layout Presets, announcement def
   );
   assert.equal(mergedEdge.siteAccess.activeHomeLayoutPreset, "editorial_flagship");
   assert.deepEqual(mergedEdge.coreStore.categories, []);
+});
+
+test("Sprint 19: clean default palette, all-page layouts, chatbot config & applyCleanDefaultExperience", () => {
+  // Clean Signature Gallery defaults
+  assert.equal(THEME_PRESETS.signature.surfaceTexture, "clean");
+  assert.equal(DEFAULT_THEME_CONFIG.surfaceTexture, "clean");
+
+  // All 8 sub-pages covered by DEFAULT_PAGE_LAYOUTS and PAGE_LAYOUT_CATALOG
+  const subPages = [
+    "core",
+    "prive",
+    "drops",
+    "archive",
+    "atelier",
+    "vote",
+    "submit",
+    "comingSoon",
+  ];
+  assert.deepEqual(Object.keys(DEFAULT_PAGE_LAYOUTS).sort(), [...subPages].sort());
+  assert.deepEqual(Object.keys(PAGE_LAYOUT_CATALOG).sort(), [...subPages].sort());
+  for (const key of subPages) {
+    assert.ok(PAGE_LAYOUT_CATALOG[key].length >= 2, `Expected >=2 layouts for ${key}`);
+    assert.ok(
+      PAGE_LAYOUT_CATALOG[key].some((opt) => opt.id === DEFAULT_PAGE_LAYOUTS[key]),
+      `Default layout for ${key} must exist in catalog`
+    );
+  }
+
+  // mergeStorefrontConfigV2 persists valid pageLayouts and falls back invalid strings
+  const persistedLayouts = mergeStorefrontConfigV2(
+    {
+      siteAccess: {
+        pageLayouts: {
+          core: "minimal_grid",
+          prive: "minimal_gallery",
+          drops: "lookbook_split",
+          archive: "vault_index",
+          atelier: "fabric_dossier",
+          vote: "editorial_list",
+          submit: "focused_single",
+          comingSoon: "split_editorial",
+        },
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.deepEqual(persistedLayouts.siteAccess.pageLayouts, {
+    core: "minimal_grid",
+    prive: "minimal_gallery",
+    drops: "lookbook_split",
+    archive: "vault_index",
+    atelier: "fabric_dossier",
+    vote: "editorial_list",
+    submit: "focused_single",
+    comingSoon: "split_editorial",
+  });
+
+  const fallbackLayouts = mergeStorefrontConfigV2(
+    {
+      siteAccess: {
+        pageLayouts: {
+          core: "invalid_core",
+          prive: 123,
+          drops: "unknown",
+        },
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.deepEqual(fallbackLayouts.siteAccess.pageLayouts, DEFAULT_PAGE_LAYOUTS);
+
+  // Chatbot defaults, round-trip & 6-prompt cap
+  assert.equal(DEFAULT_CHATBOT_CONFIG.enabled, true);
+  assert.equal(DEFAULT_CHATBOT_CONFIG.quickPrompts.length, 4);
+  const mergedChat = mergeStorefrontConfigV2(
+    {
+      chatbot: {
+        enabled: false,
+        assistantName: "Studio Bot ₹ — café",
+        welcomeMessage: "Hello <script>alert(1)</script>",
+        supportEmail: "help@knitx.in",
+        quickPrompts: ["1", "2", " ", "3", "4", "5", "6", "7"],
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+  assert.equal(mergedChat.chatbot.enabled, false);
+  assert.equal(mergedChat.chatbot.assistantName, "Studio Bot ₹ — café");
+  assert.equal(mergedChat.chatbot.welcomeMessage, "Hello <script>alert(1)</script>");
+  assert.equal(mergedChat.chatbot.supportEmail, "help@knitx.in");
+  assert.deepEqual(mergedChat.chatbot.quickPrompts, ["1", "2", "3", "4", "5", "6"]);
+
+  // applyCleanDefaultExperience resets look while keeping savedPresets, gates & custom copy
+  const messyConfig = mergeStorefrontConfigV2(
+    {
+      announcementEnabled: true,
+      accentColor: "#E11D74",
+      theme: {
+        ...applyThemePreset(DEFAULT_THEME_CONFIG, "holi"),
+        savedPresets: [
+          {
+            ...DEFAULT_THEME_CONFIG,
+            id: "saved-1",
+            name: "My Custom Look",
+            palette: { ...DEFAULT_THEME_CONFIG.customPalette },
+            createdAt: "2026-12-20T00:00:00.000Z",
+          },
+        ],
+      },
+      siteAccess: {
+        siteWideComingSoon: true,
+        activeHomeLayoutPreset: "prive_cinema",
+        productCardDesign: "split_monolith",
+        pageLayouts: persistedLayouts.siteAccess.pageLayouts,
+        homeSections: DEFAULT_HOME_SECTIONS.map((s) =>
+          s.id === "home-drops"
+            ? { ...s, enabled: true, customTitle: "KEEP THIS TITLE" }
+            : { ...s, enabled: true }
+        ),
+      },
+    },
+    DEFAULT_STOREFRONT_CONFIG
+  );
+
+  const cleaned = applyCleanDefaultExperience(messyConfig);
+  assert.equal(cleaned.announcementEnabled, false);
+  assert.equal(cleaned.theme.activePreset, "signature");
+  assert.equal(cleaned.theme.surfaceTexture, "clean");
+  assert.equal(cleaned.accentColor, DEFAULT_THEME_CONFIG.customPalette.accent);
+  assert.equal(cleaned.theme.savedPresets.length, 1);
+  assert.equal(cleaned.theme.savedPresets[0].name, "My Custom Look");
+  assert.equal(cleaned.siteAccess.siteWideComingSoon, true);
+  assert.equal(cleaned.siteAccess.activeHomeLayoutPreset, "editorial_flagship");
+  assert.equal(cleaned.siteAccess.productCardDesign, "gallery_frameless");
+  assert.deepEqual(cleaned.siteAccess.pageLayouts, DEFAULT_PAGE_LAYOUTS);
+  assert.equal(cleaned.siteAccess.homeSections.filter((s) => s.enabled).length, 5);
+  assert.equal(
+    cleaned.siteAccess.homeSections.find((s) => s.id === "home-drops")?.customTitle,
+    "KEEP THIS TITLE"
+  );
 });
