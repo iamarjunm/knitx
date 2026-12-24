@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 interface KnitxOpeningCurtainProps {
@@ -41,19 +41,35 @@ export default function KnitxOpeningCurtain({
   const prefersReduced = useReducedMotion();
   const [frameIndex, setFrameIndex] = useState(0);
   const [minSequenceDone, setMinSequenceDone] = useState(false);
+  const [forceReady, setForceReady] = useState(false);
   const [phase, setPhase] = useState<"reel" | "expand" | "exit" | "done">(
     loading ? "reel" : "done"
   );
 
-  // Brief high-impact 35mm lookbook contact-sheet cadence (680ms total minimum so it lands with impact without delaying)
+  const startedExitRef = useRef(false);
+  const timersRef = useRef<number[]>([]);
+
+  // Cleanup any scheduled exit timers only on unmount
+  useEffect(() => {
+    return () => {
+      for (const id of timersRef.current) {
+        window.clearTimeout(id);
+      }
+      timersRef.current = [];
+    };
+  }, []);
+
+  // 35mm contact-sheet frame cadence + minimum showcase beat + hard failsafe ceiling
   useEffect(() => {
     if (phase === "done") return;
     if (prefersReduced) {
       setMinSequenceDone(true);
+      setForceReady(true);
       return;
     }
 
     const reelInterval = window.setInterval(() => {
+      if (startedExitRef.current) return;
       setFrameIndex((prev) => (prev + 1) % REEL_FRAMES.length);
     }, 150);
 
@@ -61,16 +77,27 @@ export default function KnitxOpeningCurtain({
       setMinSequenceDone(true);
     }, 760);
 
+    const failsafeTimer = window.setTimeout(() => {
+      setMinSequenceDone(true);
+      setForceReady(true);
+    }, 2400);
+
     return () => {
       window.clearInterval(reelInterval);
       window.clearTimeout(minTimer);
+      window.clearTimeout(failsafeTimer);
     };
-  }, [phase, prefersReduced]);
+    // Intentionally run once on mount (or if reduced-motion changes)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefersReduced]);
 
-  // Transition from reel -> aperture expansion -> smooth curtain lift once data is ready
+  // One-shot deterministic transition: reel -> expand -> exit -> done (never cancels itself)
   useEffect(() => {
-    if (phase === "done") return;
-    if (loading || !minSequenceDone) return;
+    if (startedExitRef.current) return;
+    if (!minSequenceDone) return;
+    if (loading && !forceReady) return;
+
+    startedExitRef.current = true;
 
     if (prefersReduced) {
       setPhase("done");
@@ -78,19 +105,15 @@ export default function KnitxOpeningCurtain({
     }
 
     setPhase("expand");
-    const exitTimer = window.setTimeout(() => {
+    const exitId = window.setTimeout(() => {
       setPhase("exit");
-    }, 340);
-
-    const doneTimer = window.setTimeout(() => {
+    }, 320);
+    const doneId = window.setTimeout(() => {
       setPhase("done");
     }, 960);
 
-    return () => {
-      window.clearTimeout(exitTimer);
-      window.clearTimeout(doneTimer);
-    };
-  }, [loading, minSequenceDone, prefersReduced, phase]);
+    timersRef.current.push(exitId, doneId);
+  }, [loading, minSequenceDone, forceReady, prefersReduced]);
 
   if (phase === "done") return null;
 
@@ -127,7 +150,6 @@ export default function KnitxOpeningCurtain({
 
       {/* Center Stage: Expanding 35mm Fashion Lookbook Aperture + Difference-Blended Monumental Wordmark */}
       <div className="relative z-10 flex flex-1 items-center justify-center">
-        {/* Expanding Photographic Frame */}
         <motion.div
           initial={{ scale: 0.92, opacity: 0 }}
           animate={
@@ -147,7 +169,6 @@ export default function KnitxOpeningCurtain({
           }}
           className="relative aspect-[3/4] w-[220px] overflow-hidden bg-[#141418] shadow-[0_32px_90px_rgba(0,0,0,0.75)] sm:w-[290px] md:w-[320px]"
         >
-          {/* Preload all 5 frames smoothly with instant crisp exposure cross-cut */}
           {REEL_FRAMES.map((frame, idx) => (
             <img
               key={frame.src}
@@ -163,7 +184,6 @@ export default function KnitxOpeningCurtain({
           ))}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/25" />
 
-          {/* Tiny Bottom-Left Plate Caption inside Photo */}
           <div className="absolute right-3 bottom-3 left-3 flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.2em] text-white/85">
             <span>{currentFrame.label}</span>
             <span>INDIA</span>
@@ -177,7 +197,9 @@ export default function KnitxOpeningCurtain({
               <motion.span
                 key={`${char}-${idx}`}
                 initial={
-                  prefersReduced ? { y: "0%", opacity: 1 } : { y: "110%", opacity: 0 }
+                  prefersReduced
+                    ? { y: "0%", opacity: 1 }
+                    : { y: "110%", opacity: 0 }
                 }
                 animate={
                   phase === "exit"
