@@ -131,17 +131,31 @@ function writeCachedLocalConfig(cfg: StorefrontConfig): void {
 
 export function StorefrontConfigProvider({
   children,
+  initialConfig,
+  initialSource,
 }: {
   children: React.ReactNode;
+  initialConfig?: StorefrontConfig;
+  initialSource?: StorefrontConfigSource;
 }) {
-  const [config, setConfig] = useState<StorefrontConfig>(
-    DEFAULT_STOREFRONT_CONFIG
+  const resolvedInitialConfig = useMemo<StorefrontConfig>(
+    () =>
+      initialConfig
+        ? mergeStorefrontConfigV2(initialConfig, DEFAULT_STOREFRONT_CONFIG)
+        : DEFAULT_STOREFRONT_CONFIG,
+    [initialConfig]
   );
+  const hasAuthoritativeServerConfig = Boolean(
+    initialConfig && initialSource && initialSource !== "default"
+  );
+  const hasAuthoritativeRef = useRef<boolean>(hasAuthoritativeServerConfig);
+
+  const [config, setConfig] = useState<StorefrontConfig>(resolvedInitialConfig);
   const [previewPhaseOverride, setPreviewPhaseOverrideState] = useState<
     LaunchPhaseId | "public" | null
   >(null);
-  const configRef = useRef<StorefrontConfig>(DEFAULT_STOREFRONT_CONFIG);
-  const [loading, setLoading] = useState<boolean>(true);
+  const configRef = useRef<StorefrontConfig>(resolvedInitialConfig);
+  const [loading, setLoading] = useState<boolean>(!hasAuthoritativeServerConfig);
   const [saving, setSaving] = useState<boolean>(false);
 
   const setPreviewPhaseOverride = useCallback(
@@ -196,58 +210,88 @@ export function StorefrontConfigProvider({
 
   const refreshConfig = useCallback(async () => {
     const localCached = readCachedLocalConfig();
-    const controller = new AbortController();
-    const timer =
-      typeof window !== "undefined"
-        ? window.setTimeout(() => controller.abort(), 3500)
-        : null;
 
-    try {
-      const res = await fetch("/api/admin/settings", {
-        method: "GET",
-        cache: "no-store",
-        signal: controller.signal,
-      });
-      if (res.ok) {
-        const data = (await res.json()) as {
+    const fetchOnce = async (): Promise<{
+      config: Partial<StorefrontConfig>;
+      source?: StorefrontConfigSource;
+    } | null> => {
+      const controller = new AbortController();
+      const timer =
+        typeof window !== "undefined"
+          ? window.setTimeout(() => controller.abort(), 8000)
+          : null;
+      try {
+        const res = await fetch("/api/admin/settings", {
+          method: "GET",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!res.ok) return null;
+        return (await res.json()) as {
           config?: Partial<StorefrontConfig>;
           source?: StorefrontConfigSource;
+        } as {
+          config: Partial<StorefrontConfig>;
+          source?: StorefrontConfigSource;
         };
-        if (data.config) {
-          const serverMerged = mergeStorefrontConfigV2(
-            data.config,
-            DEFAULT_STOREFRONT_CONFIG
-          );
-          const serverSource: StorefrontConfigSource =
-            data.source ||
-            (serverMerged.configUpdatedAt > 0 ? "studio" : "default");
+      } catch {
+        return null;
+      } finally {
+        if (timer !== null) {
+          window.clearTimeout(timer);
+        }
+      }
+    };
 
-          // Never overwrite a saved localStorage config with an unstamped default fallback
-          if (localCached && serverSource === "default") {
+    try {
+      let data = await fetchOnce();
+      if (!data?.config) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        data = await fetchOnce();
+      }
+
+      if (data?.config) {
+        const serverMerged = mergeStorefrontConfigV2(
+          data.config,
+          DEFAULT_STOREFRONT_CONFIG
+        );
+        const serverSource: StorefrontConfigSource =
+          data.source ||
+          (serverMerged.configUpdatedAt > 0 ? "studio" : "default");
+
+        // Never overwrite an authoritative server/local config with an unstamped default fallback
+        if (serverSource === "default") {
+          if (hasAuthoritativeRef.current) {
+            return;
+          }
+          if (localCached) {
             commitLocalState(localCached);
             return;
           }
-
-          const candidates: Array<StorefrontConfigCandidate<StorefrontConfig>> =
-            [{ config: serverMerged, source: serverSource }];
-          if (localCached) {
-            candidates.push({ config: localCached, source: "memory" });
-          }
-
-          const newest = pickNewestStorefrontConfig(...candidates);
-          commitLocalState(newest.config);
-          return;
         }
+
+        const candidates: Array<StorefrontConfigCandidate<StorefrontConfig>> = [
+          { config: serverMerged, source: serverSource },
+        ];
+        if (hasAuthoritativeRef.current) {
+          candidates.push({ config: configRef.current, source: "studio" });
+        }
+        if (localCached) {
+          candidates.push({ config: localCached, source: "memory" });
+        }
+
+        const newest = pickNewestStorefrontConfig(...candidates);
+        if (serverSource !== "default") {
+          hasAuthoritativeRef.current = true;
+        }
+        commitLocalState(newest.config);
+        return;
       }
     } catch {
-      // Fall back to local cache or current state
-    } finally {
-      if (timer !== null) {
-        window.clearTimeout(timer);
-      }
+      // Fall back to current authoritative state or local cache
     }
 
-    if (localCached) {
+    if (!hasAuthoritativeRef.current && localCached) {
       commitLocalState(localCached);
     }
   }, [commitLocalState]);
@@ -256,7 +300,7 @@ export function StorefrontConfigProvider({
     let active = true;
     (async () => {
       const localCached = readCachedLocalConfig();
-      if (localCached && active) {
+      if (!hasAuthoritativeRef.current && localCached && active) {
         configRef.current = localCached;
         setConfig(localCached);
       }

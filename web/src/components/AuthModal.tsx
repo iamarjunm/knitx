@@ -290,6 +290,7 @@ export default function AuthModal() {
                   </label>
                   <input
                     type="text"
+                    autoComplete="name"
                     suppressHydrationWarning
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -316,6 +317,7 @@ export default function AuthModal() {
                 </label>
                 <input
                   type="email"
+                  autoComplete="email"
                   suppressHydrationWarning
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -341,6 +343,9 @@ export default function AuthModal() {
                 </label>
                 <input
                   type="password"
+                  autoComplete={
+                    mode === "signup" ? "new-password" : "current-password"
+                  }
                   suppressHydrationWarning
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -380,25 +385,25 @@ export default function AuthModal() {
               </button>
             </form>
 
-            {/* Discreet Local Preview Pass */}
-            <div
-              className={cn(
-                "mt-6 border-t pt-5 text-center",
-                isPriveRoute ? "border-white/12" : "border-[#DDD7CB]"
-              )}
-            >
-              <button
-                type="button"
-                suppressHydrationWarning
-                onClick={handleDemoPass}
+            {/* Discreet Local Preview Pass (only when Firebase is not configured) */}
+            {!isConfigured ? (
+              <div
                 className={cn(
-                  "cursor-pointer font-mono text-[11px] tracking-[0.12em] underline underline-offset-4 transition-opacity hover:opacity-75",
-                  isPriveRoute ? "text-[#C9A96E]" : "text-[#111110]"
+                  "mt-6 border-t pt-5 text-center",
+                  isPriveRoute ? "border-white/12" : "border-[#DDD7CB]"
                 )}
               >
-                Continue with Demo Pass
-              </button>
-              {!isConfigured && (
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={handleDemoPass}
+                  className={cn(
+                    "cursor-pointer font-mono text-[11px] tracking-[0.12em] underline underline-offset-4 transition-opacity hover:opacity-75",
+                    isPriveRoute ? "text-[#C9A96E]" : "text-[#111110]"
+                  )}
+                >
+                  Continue with Demo Pass
+                </button>
                 <p
                   className={cn(
                     "mt-1.5 font-mono text-[10px]",
@@ -407,8 +412,8 @@ export default function AuthModal() {
                 >
                   Instant collector session for previewing all flows.
                 </p>
-              )}
-            </div>
+              </div>
+            ) : null}
           </motion.div>
         </div>
       )}

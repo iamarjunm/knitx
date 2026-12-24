@@ -851,7 +851,14 @@ export default function AdminPortalClient() {
             (next.launchSequence || DEFAULT_LAUNCH_SEQUENCE).phases.find(
               (p) => p.id === phaseId
             )?.label || phaseId;
-          pushToast("success", `Activated ${phaseLabel} and saved live.`);
+          if (result.persistedToStudio) {
+            pushToast("success", `Activated ${phaseLabel} and synced to Sanity.`);
+          } else {
+            pushToast(
+              "error",
+              `Saved ${phaseLabel} locally only — NOT synced to Sanity, so phones/other devices will not see it.${result.studioError ? ` (${result.studioError})` : ""}`
+            );
+          }
         } else {
           pushToast("error", result.error || "Unable to update launch phase.");
         }
@@ -877,12 +884,19 @@ export default function AdminPortalClient() {
           studioError: result.studioError,
           timestamp: Date.now(),
         });
-        pushToast(
-          "success",
-          nextDraft.siteAccess.siteWideComingSoon
-            ? "Whole-Site Coming Soon gate enabled."
-            : "Whole-Site Coming Soon gate unlocked."
-        );
+        if (result.persistedToStudio) {
+          pushToast(
+            "success",
+            nextDraft.siteAccess.siteWideComingSoon
+              ? "Whole-Site Coming Soon gate enabled and synced to Sanity."
+              : "Whole-Site Coming Soon gate unlocked and synced to Sanity."
+          );
+        } else {
+          pushToast(
+            "error",
+            `Site gate saved locally only — NOT synced to Sanity, so phones/other devices will not see it.${result.studioError ? ` (${result.studioError})` : ""}`
+          );
+        }
       } else {
         pushToast("error", result.error || "Unable to toggle site gate.");
       }

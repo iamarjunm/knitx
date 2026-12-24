@@ -5,9 +5,12 @@ import { StorefrontConfigProvider } from "@/context/StorefrontConfigContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { VaultProvider } from "@/context/VaultContext";
 import { SanityLive } from "@/sanity/lib/live";
+import { getServerStorefrontConfig } from "@/lib/server-storefront-config";
 import FlagshipShell from "@/components/flagship/FlagshipShell";
 import AuthModal from "@/components/AuthModal";
 import VaultBagDrawer from "@/components/VaultBagDrawer";
+
+export const dynamic = "force-dynamic";
 
 const GOOGLE_FONTS_HREF =
   "https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap";
@@ -31,11 +34,14 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const { config: initialConfig, source: initialSource } =
+    await getServerStorefrontConfig();
+
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -55,7 +61,10 @@ export default function RootLayout({
           src="https://checkout.razorpay.com/v1/checkout.js"
           strategy="lazyOnload"
         />
-        <StorefrontConfigProvider>
+        <StorefrontConfigProvider
+          initialConfig={initialConfig}
+          initialSource={initialSource}
+        >
           <AuthProvider>
             <VaultProvider>
               <FlagshipShell>{children}</FlagshipShell>
