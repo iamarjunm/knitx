@@ -32,23 +32,24 @@ interface ConciergeResponse {
 }
 
 const MAX_MESSAGE_CHARS = 500;
-const SETTINGS_DOC_ID = "knitxSiteSettings";
 const SETTINGS_FILE_PATH = path.join(
   process.cwd(),
-  ".knitx-storefront-settings.json"
+  ".knitx-storefront-config.json"
 );
 
 async function loadLiveConfig(): Promise<StorefrontConfig> {
   try {
     if (projectId && dataset) {
-      const doc = await client.fetch<{ configJson?: string } | null>(
-        `*[_id == $id][0]{ configJson }`,
-        { id: SETTINGS_DOC_ID },
-        { cache: "no-store" }
-      );
-      if (doc?.configJson) {
+      const doc = await client
+        .withConfig({ perspective: "published", useCdn: false, maxRetries: 0 })
+        .fetch<{ customizerConfig?: string } | null>(
+          `*[_type == "siteSettings" && !(_id in path("drafts.**"))] | order(_id == "siteSettings" desc, _updatedAt desc)[0]{ customizerConfig }`,
+          {},
+          { cache: "no-store" }
+        );
+      if (doc?.customizerConfig) {
         return mergeStorefrontConfigV2(
-          JSON.parse(doc.configJson),
+          JSON.parse(doc.customizerConfig),
           DEFAULT_STOREFRONT_CONFIG
         );
       }

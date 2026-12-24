@@ -1,12 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import {
-  Anton,
-  Instrument_Serif,
-  JetBrains_Mono,
-  Space_Grotesk,
-  Syne,
-} from "next/font/google";
 import "./globals.css";
 import { StorefrontConfigProvider } from "@/context/StorefrontConfigContext";
 import { AuthProvider } from "@/context/AuthContext";
@@ -16,41 +9,8 @@ import FlagshipShell from "@/components/flagship/FlagshipShell";
 import AuthModal from "@/components/AuthModal";
 import VaultBagDrawer from "@/components/VaultBagDrawer";
 
-const anton = Anton({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-anton",
-  display: "swap",
-});
-
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
-  variable: "--font-instrument-serif",
-  display: "swap",
-});
-
-const syne = Syne({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  variable: "--font-syne",
-  display: "swap",
-});
-
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-space-grotesk",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-jetbrains-mono",
-  display: "swap",
-});
+const GOOGLE_FONTS_HREF =
+  "https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap";
 
 export const metadata: Metadata = {
   title: "KNITX — Limited-Edition Streetwear & Core Wardrobe",
@@ -77,11 +37,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${anton.variable} ${instrumentSerif.variable} ${syne.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
-    >
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
+      </head>
       <body
         suppressHydrationWarning
         className="min-h-screen bg-white font-sans text-black antialiased"

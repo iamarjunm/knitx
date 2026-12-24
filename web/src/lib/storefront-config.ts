@@ -1821,10 +1821,10 @@ export const DEFAULT_LAUNCH_SEQUENCE: LaunchSequenceConfig = {
     {
       id: "phase_1_coming_soon",
       label: "Phase 1 · Whole-Site Coming Soon",
-      subtitle: "Full-screen launch gate + spin wheel & founding pass",
+      subtitle: "Full-screen editorial launch gate & founding waitlist",
       targetDate: "",
       showCountdown: true,
-      offerWheelEnabled: true,
+      offerWheelEnabled: false,
       notes: "Capture founding waitlist leads and referral shares before opening.",
     },
     {

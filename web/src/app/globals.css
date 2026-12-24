@@ -40,6 +40,11 @@
 
 :root {
   color-scheme: light;
+  --font-anton: "Anton";
+  --font-instrument-serif: "Instrument Serif";
+  --font-syne: "Syne";
+  --font-space-grotesk: "Space Grotesk";
+  --font-jetbrains-mono: "JetBrains Mono";
   --kx-bg: #FFFFFF;
   --kx-surface: #F4F4F5;
   --kx-ink: #0A0A0A;

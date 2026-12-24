@@ -260,75 +260,6 @@ function PinnedMonumentalHero({
   );
 }
 
-function VelocityDualTrackRibbon({
-  gsmRangeLabel,
-}: {
-  gsmRangeLabel: string;
-}) {
-  const prefersReduced = useReducedMotion();
-  const ribbonRef = useRef<HTMLDivElement | null>(null);
-  const { scrollYProgress } = useScroll({
-    target: ribbonRef,
-    offset: ["start end", "end start"],
-  });
-
-  const topX = useTransform(scrollYProgress, [0, 1], ["-5%", "5%"]);
-  const bottomX = useTransform(scrollYProgress, [0, 1], ["5%", "-5%"]);
-
-  const itemsA = [
-    "KNITX CORE",
-    gsmRangeLabel.toUpperCase(),
-    "ZERO DEADSTOCK",
-    "KNITX PRIVÉ",
-    "CRAFTED IN INDIA",
-  ];
-  const itemsB = [
-    "CUT ONLY WHEN CLAIMED",
-    "SMALL-BATCH ARCHIVE",
-    gsmRangeLabel.toUpperCase(),
-    "CURATED COLORWAYS",
-    "NUMBERED EDITIONS",
-  ];
-
-  return (
-    <div
-      ref={ribbonRef}
-      aria-label="House specifications ribbon"
-      className="overflow-hidden border-y border-white/10 bg-[#0A0A0B] py-4 text-[#F5F0E8]"
-    >
-      <motion.div
-        style={prefersReduced ? undefined : { x: topX }}
-        className="flex w-max items-center gap-8 whitespace-nowrap will-change-transform"
-      >
-        {[...itemsA, ...itemsA, ...itemsA].map((item, idx) => (
-          <span
-            key={`top-${idx}`}
-            className="inline-flex items-center gap-8 font-syne text-xs font-extrabold uppercase tracking-[0.22em] text-white/85 sm:text-sm"
-          >
-            <span>{item}</span>
-            <span className="h-1 w-1 rounded-full bg-[#C9A96E]" />
-          </span>
-        ))}
-      </motion.div>
-
-      <motion.div
-        style={prefersReduced ? undefined : { x: bottomX }}
-        className="mt-2.5 flex w-max items-center gap-8 whitespace-nowrap will-change-transform"
-      >
-        {[...itemsB, ...itemsB, ...itemsB].map((item, idx) => (
-          <span
-            key={`bot-${idx}`}
-            className="inline-flex items-center gap-8 font-editorial text-sm italic tracking-[0.06em] text-[#C9A96E]/85 sm:text-base"
-          >
-            <span>{item}</span>
-            <span className="text-[10px] not-italic text-white/30">✦</span>
-          </span>
-        ))}
-      </motion.div>
-    </div>
-  );
-}
-
 function ExpandingTwoHousesCurtain({
   section,
   coreName,
@@ -833,24 +764,22 @@ export default function FlagshipHomeClient({
   };
 
   const renderHeroSection = (section: HomeSectionItem) => (
-    <React.Fragment key={section.id}>
-      <PinnedMonumentalHero
-        section={section}
-        brandName={config.brandName || "KNITX"}
-        heroEyebrow={heroEyebrow}
-        heroTitle={heroTitle}
-        heroSubtitle={heroSubtitle}
-        accentColor={accentColor}
-        coreEnabled={coreEnabled}
-        priveEnabled={priveEnabled}
-        dropsIsLive={dropsIsLive}
-        mounted={mounted}
-        countdown={countdown}
-        gsmRangeLabel={gsmRangeLabel}
-        onOpenFilm={() => setTrailerOpen(true)}
-      />
-      <VelocityDualTrackRibbon gsmRangeLabel={gsmRangeLabel} />
-    </React.Fragment>
+    <PinnedMonumentalHero
+      key={section.id}
+      section={section}
+      brandName={config.brandName || "KNITX"}
+      heroEyebrow={heroEyebrow}
+      heroTitle={heroTitle}
+      heroSubtitle={heroSubtitle}
+      accentColor={accentColor}
+      coreEnabled={coreEnabled}
+      priveEnabled={priveEnabled}
+      dropsIsLive={dropsIsLive}
+      mounted={mounted}
+      countdown={countdown}
+      gsmRangeLabel={gsmRangeLabel}
+      onOpenFilm={() => setTrailerOpen(true)}
+    />
   );
 
   const renderDropsSection = (section: HomeSectionItem) => {
