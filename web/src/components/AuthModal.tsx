@@ -21,6 +21,7 @@ export default function AuthModal() {
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
+    sendPasswordReset,
     signInDemo,
   } = useAuth();
 
@@ -30,10 +31,12 @@ export default function AuthModal() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authModalOpen) return;
     setError(null);
+    setResetNotice(null);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setAuthModalOpen(false);
     };
@@ -41,16 +44,39 @@ export default function AuthModal() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [authModalOpen, setAuthModalOpen]);
 
-  const handleGoogle = async () => {
+  const handleGoogle = () => {
     setError(null);
+    setResetNotice(null);
+    setSubmitting(true);
+    void signInWithGoogle()
+      .catch((err: unknown) => {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Google sign-in could not be completed."
+        );
+      })
+      .finally(() => {
+        setSubmitting(false);
+      });
+  };
+
+  const handleForgotPassword = async () => {
+    setError(null);
+    setResetNotice(null);
+    if (!email.trim()) {
+      setError("Enter your email address above, then click Forgot password.");
+      return;
+    }
     setSubmitting(true);
     try {
-      await signInWithGoogle();
+      await sendPasswordReset(email.trim());
+      setResetNotice("Password reset email sent — check your inbox.");
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Google sign-in could not be completed."
+          : "Could not send password reset email."
       );
     } finally {
       setSubmitting(false);
@@ -107,7 +133,7 @@ export default function AuthModal() {
           role="dialog"
           aria-modal="true"
           aria-label="Collector Sign In"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6"
         >
           {/* Backdrop */}
           <motion.div
@@ -248,6 +274,7 @@ export default function AuthModal() {
                     onClick={() => {
                       setMode(tab.id);
                       setError(null);
+                      setResetNotice(null);
                     }}
                     className={cn(
                       "relative cursor-pointer pb-3 font-sans text-xs font-medium tracking-[0.08em] uppercase transition-colors",
@@ -333,14 +360,30 @@ export default function AuthModal() {
               </div>
 
               <div>
-                <label
-                  className={cn(
-                    "block font-mono text-[10px] tracking-[0.18em] uppercase",
-                    isPriveRoute ? "text-[#9D9589]" : "text-[#6A655D]"
-                  )}
-                >
-                  Password
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    className={cn(
+                      "block font-mono text-[10px] tracking-[0.18em] uppercase",
+                      isPriveRoute ? "text-[#9D9589]" : "text-[#6A655D]"
+                    )}
+                  >
+                    Password
+                  </label>
+                  {mode === "signin" ? (
+                    <button
+                      type="button"
+                      suppressHydrationWarning
+                      disabled={submitting}
+                      onClick={() => void handleForgotPassword()}
+                      className={cn(
+                        "cursor-pointer font-mono text-[10px] tracking-[0.08em] underline underline-offset-4 transition-opacity hover:opacity-75 disabled:opacity-50",
+                        isPriveRoute ? "text-[#C9A96E]" : "text-[#6A655D]"
+                      )}
+                    >
+                      Forgot password?
+                    </button>
+                  ) : null}
+                </div>
                 <input
                   type="password"
                   autoComplete={
@@ -359,6 +402,12 @@ export default function AuthModal() {
                   )}
                 />
               </div>
+
+              {resetNotice ? (
+                <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3 text-xs text-emerald-500">
+                  {resetNotice}
+                </div>
+              ) : null}
 
               {error && (
                 <div className="flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-xs text-red-400">

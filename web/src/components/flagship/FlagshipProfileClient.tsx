@@ -23,6 +23,11 @@ import { useAuth } from "@/context/AuthContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import { useVault } from "@/context/VaultContext";
 import {
+  readAccountPreferences,
+  writeAccountPreferences,
+  type AccountPreferences,
+} from "@/lib/account-preferences";
+import {
   cleanFlagshipText,
   formatDropEditionLabel,
   getFlagshipCleanImage,
@@ -30,7 +35,7 @@ import {
 import type { DropCampaign, VoteCandidate } from "@/lib/types";
 import { cn, formatInr } from "@/lib/utils";
 
-type ProfileTab = "access" | "orders" | "votes" | "submissions";
+type ProfileTab = "access" | "orders" | "votes" | "submissions" | "settings";
 
 type OrderStage =
   | "confirmed"
@@ -90,12 +95,21 @@ interface ProfileVoteRecord {
   imageUrl: string;
 }
 
+interface ProfileLeadRecord {
+  _id: string;
+  source: string;
+  pageKey: string;
+  status: string;
+  createdAt: string;
+}
+
 interface ProfileApiResponse {
   ok: boolean;
   waitlist: ProfileWaitlistRecord | null;
   orders: ProfileOrderRecord[];
   submissions: ProfileSubmissionRecord[];
   votes: ProfileVoteRecord[];
+  leads?: ProfileLeadRecord[];
 }
 
 const VOTE_STORAGE_KEY = "knitx_flagship_votes";
@@ -142,7 +156,8 @@ export default function FlagshipProfileClient({
   drop: DropCampaign;
   allCandidates: VoteCandidate[];
 }) {
-  const { user, setAuthModalOpen, logout } = useAuth();
+  const { user, setAuthModalOpen, logout, updateDisplayName, sendPasswordReset } =
+    useAuth();
   const { config } = useStorefrontConfig();
   const {
     isVaultUnlocked,
@@ -159,6 +174,31 @@ export default function FlagshipProfileClient({
     null
   );
   const [localVotedIds, setLocalVotedIds] = useState<string[]>([]);
+  const [nameInput, setNameInput] = useState("");
+  const [nameSaving, setNameSaving] = useState(false);
+  const [nameStatus, setNameStatus] = useState<string | null>(null);
+  const [prefs, setPrefs] = useState<AccountPreferences>({
+    fullName: "",
+    phone: "",
+    address: "",
+    city: "",
+    pincode: "",
+    preferredSize: "M",
+  });
+  const [prefsSaved, setPrefsSaved] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetStatus, setResetStatus] = useState<string | null>(null);
+  const [resetError, setResetError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!mounted || !user) return;
+    setNameInput(user.displayName || "");
+    const stored = readAccountPreferences(user.uid);
+    setPrefs({
+      ...stored,
+      fullName: stored.fullName || user.displayName || "",
+    });
+  }, [mounted, user]);
 
   useEffect(() => {
     setMounted(true);
@@ -310,13 +350,62 @@ export default function FlagshipProfileClient({
     return base;
   }, [profileData?.orders, mounted, recentOrder]);
   const submissions = profileData?.submissions || [];
+  const leads = profileData?.leads || [];
+
+  const handleSaveName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNameStatus(null);
+    setNameSaving(true);
+    try {
+      await updateDisplayName(nameInput);
+      setNameStatus("Display name saved.");
+    } catch (err) {
+      setNameStatus(
+        err instanceof Error ? err.message : "Could not update name."
+      );
+    } finally {
+      setNameSaving(false);
+    }
+  };
+
+  const handleSavePreferences = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!safeUser) return;
+    writeAccountPreferences(safeUser.uid, {
+      ...prefs,
+      fullName: prefs.fullName.trim() || safeUser.displayName,
+    });
+    setPrefsSaved(true);
+    window.setTimeout(() => setPrefsSaved(false), 2500);
+  };
+
+  const handlePasswordReset = async () => {
+    if (!safeUser?.email) return;
+    setResetError(null);
+    setResetStatus(null);
+    setResetBusy(true);
+    try {
+      await sendPasswordReset(safeUser.email);
+      setResetStatus(
+        `Password reset email sent to ${safeUser.email}. Check your inbox.`
+      );
+    } catch (err) {
+      setResetError(
+        err instanceof Error
+          ? err.message
+          : "Unable to send password reset email."
+      );
+    } finally {
+      setResetBusy(false);
+    }
+  };
 
   // =========================================================================
   // UNAUTHENTICATED MEMBER GATE
   // =========================================================================
   if (!safeUser) {
     return (
-      <section className="flex min-h-[calc(100svh-3.75rem)] flex-col justify-center bg-[#FFFFFF] px-4 py-12 text-[#000000] sm:px-8 sm:py-20">
+      <section className="flex min-h-[calc(100svh-3.75rem)] flex-col justify-center bg-[#FFFFFF] px-4 pt-[calc(var(--kx-header-offset,60px)+2.5rem)] pb-12 text-[#000000] sm:px-8 sm:pb-20">
         <div className="mx-auto w-full max-w-xl text-center">
           <div className="inline-flex items-center justify-center gap-2 font-mono text-[10px] font-semibold tracking-[0.22em] text-[#666666] uppercase">
             <span
@@ -388,13 +477,21 @@ export default function FlagshipProfileClient({
   return (
     <div className="min-h-screen overflow-x-clip bg-[#FFFFFF] text-[#000000]">
       {/* Architectural Member Header */}
-      <header className="border-b border-black/10 bg-[#FFFFFF] py-10 sm:py-16">
+      <header className="border-b border-black/10 bg-[#FFFFFF] pt-[calc(var(--kx-header-offset,60px)+2.5rem)] pb-10 sm:pb-16">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="flex items-start gap-4 sm:gap-6">
-              {/* Architectural Monogram Square */}
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center bg-[#000000] font-syne text-xl font-extrabold tracking-[0.06em] text-[#FFFFFF] uppercase sm:h-20 sm:w-20 sm:text-2xl">
-                {initials}
+              {/* Architectural Avatar / Monogram Square */}
+              <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden bg-[#000000] font-syne text-xl font-extrabold tracking-[0.06em] text-[#FFFFFF] uppercase sm:h-20 sm:w-20 sm:text-2xl">
+                {safeUser.photoURL ? (
+                  <img
+                    src={safeUser.photoURL}
+                    alt={safeUser.displayName || "Member avatar"}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  initials
+                )}
               </div>
 
               <div className="min-w-0">
@@ -408,6 +505,10 @@ export default function FlagshipProfileClient({
                     {isDropAdmitted
                       ? `${editionLabel} · ADMITTED COLLECTOR`
                       : "KNITX COMMUNITY MEMBER"}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-emerald-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    SIGNED IN
                   </span>
                 </div>
 
@@ -535,6 +636,7 @@ export default function FlagshipProfileClient({
                   id: "submissions",
                   label: `SUBMISSIONS (${submissions.length})`,
                 },
+                { id: "settings", label: "SETTINGS & SHIPPING" },
               ] as const
             ).map((tab) => {
               const isSelected = activeTab === tab.id;
@@ -750,6 +852,37 @@ export default function FlagshipProfileClient({
                 </Link>
               </div>
             </div>
+
+            {leads.length > 0 ? (
+              <div className="border border-black/15 bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3">
+                  <span className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#000000] uppercase">
+                    FOUNDING LIST &amp; PRIVÉ APPLICATIONS ({leads.length})
+                  </span>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-emerald-700">
+                    ON FILE
+                  </span>
+                </div>
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {leads.map((lead) => (
+                    <div
+                      key={lead._id}
+                      className="border border-black/10 bg-[#F4F4F5] p-3.5"
+                    >
+                      <p className="font-mono text-[10px] font-bold tracking-[0.14em] text-[#000000] uppercase">
+                        {lead.source.replace(/_/g, " ")}
+                      </p>
+                      <p className="mt-1 font-mono text-[10px] text-[#666666] uppercase">
+                        {lead.pageKey} · {lead.status}
+                        {lead.createdAt
+                          ? ` · ${formatDateLabel(lead.createdAt)}`
+                          : ""}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -1060,6 +1193,262 @@ export default function FlagshipProfileClient({
               ))}
             </div>
           )
+        ) : null}
+
+        {/* TAB 5: SETTINGS & SHIPPING */}
+        {activeTab === "settings" ? (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Profile Name */}
+            <form
+              onSubmit={handleSaveName}
+              className="space-y-4 border border-black/15 bg-[#FFFFFF] p-6 sm:p-8"
+            >
+              <div className="border-b border-black/10 pb-3">
+                <h2 className="font-syne text-xl font-extrabold uppercase tracking-[-0.02em]">
+                  Profile Identity
+                </h2>
+                <p className="mt-1 text-xs text-[#666666]">
+                  Update the name shown on your Account hub, header badge, and
+                  orders.
+                </p>
+              </div>
+              <div>
+                <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#666666]">
+                  Display Name
+                </label>
+                <input
+                  type="text"
+                  suppressHydrationWarning
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  className="h-11 w-full border border-black/15 bg-[#FFFFFF] px-3.5 text-sm focus:border-[#000000] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#666666]">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  disabled
+                  value={safeUser.email}
+                  className="h-11 w-full border border-black/10 bg-[#F4F4F5] px-3.5 font-mono text-xs text-[#666666]"
+                />
+              </div>
+              {nameStatus ? (
+                <p className="font-mono text-[11px] font-semibold text-emerald-700">
+                  {nameStatus}
+                </p>
+              ) : null}
+              <button
+                type="submit"
+                suppressHydrationWarning
+                disabled={nameSaving}
+                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 bg-[#000000] px-5 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#FFFFFF] hover:opacity-85 disabled:opacity-50"
+              >
+                {nameSaving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
+                <span>{nameSaving ? "Saving..." : "Save Name"}</span>
+              </button>
+            </form>
+
+            {/* Security & Password */}
+            <div className="flex flex-col justify-between space-y-5 border border-black/15 bg-[#F4F4F5] p-6 sm:p-8">
+              <div className="space-y-3">
+                <div className="border-b border-black/10 pb-3">
+                  <h2 className="font-syne text-xl font-extrabold uppercase tracking-[-0.02em]">
+                    Security &amp; Session
+                  </h2>
+                  <p className="mt-1 text-xs text-[#666666]">
+                    Manage your password and active device session.
+                  </p>
+                </div>
+                <p className="text-xs leading-relaxed text-[#666666]">
+                  Signed in as{" "}
+                  <span className="font-mono font-semibold text-[#000000]">
+                    {safeUser.email}
+                  </span>
+                  {safeUser.isDemo ? " (local preview session)" : " via Firebase Auth"}.
+                </p>
+                {resetStatus ? (
+                  <p className="rounded border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+                    {resetStatus}
+                  </p>
+                ) : null}
+                {resetError ? (
+                  <p className="rounded border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                    {resetError}
+                  </p>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  disabled={resetBusy}
+                  onClick={() => void handlePasswordReset()}
+                  className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 border border-[#000000] bg-[#FFFFFF] px-5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#000000] hover:bg-[#000000] hover:text-[#FFFFFF] disabled:opacity-50"
+                >
+                  {resetBusy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : null}
+                  <span>Send Password Reset Email</span>
+                </button>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() => void logout()}
+                  className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 bg-[#000000] px-5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#FFFFFF] hover:opacity-85"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Default Shipping & Fit Preferences */}
+            <form
+              onSubmit={handleSavePreferences}
+              className="space-y-4 border border-black/15 bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3">
+                <div>
+                  <h2 className="font-syne text-xl font-extrabold uppercase tracking-[-0.02em]">
+                    Default Shipping &amp; Fit Preferences
+                  </h2>
+                  <p className="mt-1 text-xs text-[#666666]">
+                    Saved on this device to auto-prefill checkout whenever you
+                    open your Bag.
+                  </p>
+                </div>
+                {prefsSaved ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700">
+                    <Check className="h-3 w-3" />
+                    Saved for Checkout
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#666666]">
+                    Recipient Full Name
+                  </label>
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={prefs.fullName}
+                    onChange={(e) =>
+                      setPrefs((p) => ({ ...p, fullName: e.target.value }))
+                    }
+                    placeholder="Full name"
+                    className="h-11 w-full border border-black/15 px-3.5 text-sm focus:border-[#000000] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#666666]">
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    suppressHydrationWarning
+                    value={prefs.phone}
+                    onChange={(e) =>
+                      setPrefs((p) => ({ ...p, phone: e.target.value }))
+                    }
+                    placeholder="+91 98XXXXXXXX"
+                    className="h-11 w-full border border-black/15 px-3.5 text-sm focus:border-[#000000] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#666666]">
+                    PIN Code
+                  </label>
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={prefs.pincode}
+                    onChange={(e) =>
+                      setPrefs((p) => ({ ...p, pincode: e.target.value }))
+                    }
+                    placeholder="e.g. 400001"
+                    className="h-11 w-full border border-black/15 px-3.5 font-mono text-sm focus:border-[#000000] focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#666666]">
+                    Street Address
+                  </label>
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={prefs.address}
+                    onChange={(e) =>
+                      setPrefs((p) => ({ ...p, address: e.target.value }))
+                    }
+                    placeholder="Apartment, street, landmark"
+                    className="h-11 w-full border border-black/15 px-3.5 text-sm focus:border-[#000000] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#666666]">
+                    City
+                  </label>
+                  <input
+                    type="text"
+                    suppressHydrationWarning
+                    value={prefs.city}
+                    onChange={(e) =>
+                      setPrefs((p) => ({ ...p, city: e.target.value }))
+                    }
+                    placeholder="Mumbai, Delhi, Bengaluru..."
+                    className="h-11 w-full border border-black/15 px-3.5 text-sm focus:border-[#000000] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-2 block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#666666]">
+                  Preferred Garment Size
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {["XS", "S", "M", "L", "XL", "XXL"].map((size) => {
+                    const active = prefs.preferredSize === size;
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        suppressHydrationWarning
+                        onClick={() =>
+                          setPrefs((p) => ({ ...p, preferredSize: size }))
+                        }
+                        className={cn(
+                          "h-10 min-w-[48px] cursor-pointer border px-4 font-mono text-xs font-bold",
+                          active
+                            ? "border-[#000000] bg-[#000000] text-[#FFFFFF]"
+                            : "border-black/15 bg-white text-[#666666] hover:border-[#000000] hover:text-[#000000]"
+                        )}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                suppressHydrationWarning
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 bg-[#000000] px-6 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#FFFFFF] hover:opacity-85"
+              >
+                <Check className="h-3.5 w-3.5" />
+                <span>Save Shipping &amp; Fit Preferences</span>
+              </button>
+            </form>
+          </div>
         ) : null}
       </section>
     </div>

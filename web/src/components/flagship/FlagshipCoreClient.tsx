@@ -207,29 +207,70 @@ export default function FlagshipCoreClient({
     return featured.length > 0 ? featured : cols;
   }, [config.coreStore?.collections]);
 
-  // Honor ?collection=<slug> and ?color=<id> deep links
+  // Honor ?collection=<slug>, ?color=<id>, ?category=<cat>, and ?season=<season> deep links
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const colSlug = params.get("collection");
-    const colorParam = params.get("color");
-    if (colSlug) {
-      const matched = heroCollections.find(
-        (c) => c.slug === colSlug || c.id === colSlug
-      );
-      if (matched) {
-        setActiveCollectionId(matched.id);
+    const applyParams = () => {
+      const params = new URLSearchParams(window.location.search);
+      const colSlug = params.get("collection");
+      const colorParam = params.get("color");
+      const catParam = params.get("category");
+      const seasonParam = params.get("season");
+      if (colSlug) {
+        const matched = heroCollections.find(
+          (c) => c.slug === colSlug || c.id === colSlug
+        );
+        if (matched) {
+          setActiveCollectionId(matched.id);
+        }
       }
-    }
-    if (colorParam) {
-      const matchedColor = activePalette.find(
-        (c) => c.id.toLowerCase() === colorParam.toLowerCase()
-      );
-      if (matchedColor) {
-        setActiveToneFilter(matchedColor.id);
-        setSetToneId(matchedColor.id);
+      if (colorParam) {
+        const matchedColor = activePalette.find(
+          (c) => c.id.toLowerCase() === colorParam.toLowerCase()
+        );
+        if (matchedColor) {
+          setActiveToneFilter(matchedColor.id);
+          setSetToneId(matchedColor.id);
+        }
       }
-    }
+      if (catParam && catParam.trim()) {
+        setActiveCategory(catParam.trim());
+      } else if (params.has("category")) {
+        setActiveCategory("ALL");
+      }
+      if (
+        seasonParam === "summer" ||
+        seasonParam === "winter" ||
+        seasonParam === "forever"
+      ) {
+        setActiveSeasonFilter(seasonParam);
+      } else if (seasonParam === "all") {
+        setActiveSeasonFilter("all");
+      }
+    };
+
+    applyParams();
+    const onCustomFilter = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          category?: string;
+          season?: "all" | "summer" | "winter" | "forever";
+        }>
+      ).detail;
+      if (!detail) return;
+      if (detail.category !== undefined) {
+        setActiveCategory(detail.category);
+      }
+      if (detail.season !== undefined) {
+        setActiveSeasonFilter(detail.season);
+      }
+    };
+    window.addEventListener("popstate", applyParams);
+    window.addEventListener("knitx:core-filter", onCustomFilter);
+    return () => {
+      window.removeEventListener("popstate", applyParams);
+      window.removeEventListener("knitx:core-filter", onCustomFilter);
+    };
   }, [heroCollections, activePalette]);
 
   useEffect(() => {

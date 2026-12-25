@@ -55,6 +55,14 @@ interface ProfileVoteDoc {
   imageUrl?: string;
 }
 
+interface ProfileLeadDoc {
+  _id: string;
+  source?: string;
+  pageKey?: string;
+  status?: string;
+  createdAt?: string;
+}
+
 function normalizeStage(
   raw?: string
 ): "confirmed" | "pattern_cut" | "stitching" | "quality_check" | "dispatched" {
@@ -89,7 +97,7 @@ export async function GET(request: Request) {
 
   const readClient = hasSanityWriteToken ? writeClient : client;
 
-  const [waitlistRes, ordersRes, submissionsRes, votesRes] =
+  const [waitlistRes, ordersRes, submissionsRes, votesRes, leadsRes] =
     await Promise.allSettled([
       readClient.fetch<ProfileWaitlistDoc | null>(
         `*[_type == "waitlistEntry" && (lower(email) == $email || firebaseUid == $uid || uid == $uid)][0]{
@@ -146,6 +154,19 @@ export async function GET(request: Request) {
         { uid },
         { cache: "no-store" }
       ),
+      email
+        ? readClient.fetch<ProfileLeadDoc[]>(
+            `*[_type == "leadCapture" && lower(email) == $email] | order(_createdAt desc)[0...5]{
+              _id,
+              source,
+              pageKey,
+              status,
+              "createdAt": coalesce(createdAt, _createdAt)
+            }`,
+            { email },
+            { cache: "no-store" }
+          )
+        : Promise.resolve([] as ProfileLeadDoc[]),
     ]);
 
   const waitlistDoc =
@@ -161,6 +182,10 @@ export async function GET(request: Request) {
   const rawVotes =
     votesRes.status === "fulfilled" && Array.isArray(votesRes.value)
       ? votesRes.value
+      : [];
+  const rawLeads =
+    leadsRes.status === "fulfilled" && Array.isArray(leadsRes.value)
+      ? leadsRes.value
       : [];
 
   return NextResponse.json({
@@ -207,6 +232,13 @@ export async function GET(request: Request) {
       tierSuggestion: v.tierSuggestion || "small-batch",
       votesCount: typeof v.votesCount === "number" ? v.votesCount : 0,
       imageUrl: v.imageUrl || "/images/look-1of1-knit.jpg",
+    })),
+    leads: rawLeads.map((l) => ({
+      _id: l._id,
+      source: l.source || "site_gate",
+      pageKey: l.pageKey || "home",
+      status: l.status || "subscribed",
+      createdAt: l.createdAt || new Date().toISOString(),
     })),
   });
 }

@@ -11,12 +11,16 @@ import {
   Lock,
   Minus,
   Plus,
+  RotateCcw,
   Ruler,
+  Share2,
   ShieldCheck,
+  Truck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import { useVault } from "@/context/VaultContext";
+import { readAccountPreferences } from "@/lib/account-preferences";
 import OfferGameWidget from "@/components/OfferGameWidget";
 import {
   coreGarmentToProduct,
@@ -106,10 +110,38 @@ export default function FlagshipCoreProductClient({
   const [activeMobileSlide, setActiveMobileSlide] = useState(0);
   const [bagNotice, setBagNotice] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!mounted || !user?.uid) return;
+    const saved = readAccountPreferences(user.uid);
+    if (saved.preferredSize && garment.sizes.includes(saved.preferredSize)) {
+      setSelectedSize(saved.preferredSize);
+    }
+  }, [mounted, user?.uid, garment.sizes]);
+
+  const handleShare = async () => {
+    if (typeof window === "undefined") return;
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: `${garment.title} · KNITX Core`,
+          url,
+        });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 2000);
+    } catch {
+      // User cancelled share or clipboard blocked
+    }
+  };
 
   useEffect(() => {
     setActiveSwatchId(resolveInitialSwatchId(garment, initialColor));
@@ -494,7 +526,28 @@ export default function FlagshipCoreProductClient({
                 </span>
               </div>
 
-              <span className="text-[#666666]">{garment.category}</span>
+              <div className="flex items-center gap-3">
+                <span className="text-[#666666]">{garment.category}</span>
+                <button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() => void handleShare()}
+                  aria-label="Share product link"
+                  className="inline-flex cursor-pointer items-center gap-1 border border-black/15 px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.14em] text-[#000000] transition-colors hover:border-[#000000]"
+                >
+                  {shareCopied ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-600" />
+                      <span>COPIED</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="h-3 w-3" />
+                      <span>SHARE</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* Monumental Title */}
@@ -759,6 +812,22 @@ export default function FlagshipCoreProductClient({
                       <span>{accessBadgeLabel}</span>
                     </span>
                     <span>CUT TO ORDER · {garment.productionDays} DAYS</span>
+                  </div>
+
+                  {/* Checkout Trust Strip */}
+                  <div className="grid grid-cols-3 gap-2 border-t border-black/10 pt-3">
+                    <div className="flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-[#52525B]">
+                      <Truck className="h-3.5 w-3.5 shrink-0 text-[#0A0A0A]" />
+                      <span>Insured Pan-India Air</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-[#52525B]">
+                      <RotateCcw className="h-3.5 w-3.5 shrink-0 text-[#0A0A0A]" />
+                      <span>7-Day Size Exchange</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-[#52525B]">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#0A0A0A]" />
+                      <span>Zero Deadstock Cut</span>
+                    </div>
                   </div>
                 </div>
               ) : (

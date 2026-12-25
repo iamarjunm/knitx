@@ -6,18 +6,18 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
   createUserWithEmailAndPassword,
   getFirebaseAuth,
   getGoogleProvider,
-  getRedirectResult,
   isFirebaseConfigured,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
-  signInWithRedirect,
   signOut,
   updateProfile,
 } from "@/lib/firebase";
@@ -31,6 +31,10 @@ function formatFirebaseAuthError(err: unknown, fallback: string): string {
       ? String((err as { code?: unknown }).code || "")
       : "";
   switch (code) {
+    case "auth/popup-blocked":
+      return "Your browser blocked the Google sign-in popup. Allow popups for this site and click Continue with Google again, or sign in with Email below.";
+    case "auth/cancelled-popup-request":
+      return "Another sign-in popup is already open. Please finish or close it and try again.";
     case "auth/popup-closed-by-user":
       return "Sign-in window closed before completing.";
     case "auth/unauthorized-domain":
@@ -60,13 +64,17 @@ export interface AuthContextValue {
   isConfigured: boolean;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
-  signInWithGoogle: () => Promise<AuthUser | null>;
+  authNotice: string | null;
+  clearAuthNotice: () => void;
+  signInWithGoogle: () => Promise<AuthUser>;
   signInWithEmail: (email: string, password: string) => Promise<AuthUser>;
   signUpWithEmail: (
     name: string,
     email: string,
     password: string
   ) => Promise<AuthUser>;
+  updateDisplayName: (name: string) => Promise<AuthUser>;
+  sendPasswordReset: (email?: string) => Promise<void>;
   signInDemo: (name?: string, email?: string) => AuthUser;
   logout: () => Promise<void>;
 }
@@ -115,6 +123,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
+
+  const clearAuthNotice = useCallback(() => {
+    if (noticeTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+    setAuthNotice(null);
+  }, []);
+
+  const showAuthNotice = useCallback((message: string) => {
+    if (noticeTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    setAuthNotice(message);
+    if (typeof window !== "undefined") {
+      noticeTimerRef.current = window.setTimeout(() => {
+        setAuthNotice(null);
+        noticeTimerRef.current = null;
+      }, 3500);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null && typeof window !== "undefined") {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const auth = getFirebaseAuth();
@@ -126,33 +165,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    void getRedirectResult(auth)
-      .then((result) => {
-        if (!result?.user) return;
-        const fbUser = result.user;
-        const mapped: AuthUser = {
-          uid: fbUser.uid,
-          email: fbUser.email || "",
-          displayName:
-            fbUser.displayName ||
-            fbUser.email?.split("@")[0] ||
-            "KNITX Member",
-          photoURL: fbUser.photoURL || undefined,
-          isDemo: false,
-        };
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
         if (typeof window !== "undefined") {
           window.localStorage.removeItem(DEMO_USER_STORAGE_KEY);
         }
-        setUser(mapped);
-        setAuthModalOpen(false);
-        recordLoginAnalytics(mapped);
-      })
-      .catch(() => {
-        // Ignore stale or absent redirect result errors on mount
-      });
-
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      if (firebaseUser) {
         setUser({
           uid: firebaseUser.uid,
           email: firebaseUser.email || "",
@@ -164,8 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           isDemo: false,
         });
       } else {
-        const demo = loadDemoUser();
-        setUser(demo);
+        setUser(isFirebaseConfigured ? null : loadDemoUser());
       }
       setLoading(false);
     });
@@ -176,9 +192,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInDemo = useCallback(
     (name?: string, email?: string): AuthUser => {
       const cleanName = name?.trim() || "KNITX Member";
-      const cleanEmail =
-        email?.trim().toLowerCase() || "collector@knitx.in";
-      const slug = cleanEmail.replace(/[^a-z0-9]/g, "").slice(0, 12) || "member";
+      const cleanEmail = email?.trim().toLowerCase() || "collector@knitx.in";
+      const slug =
+        cleanEmail.replace(/[^a-z0-9]/g, "").slice(0, 12) || "member";
       const demoUser: AuthUser = {
         uid: `demo_${slug}`,
         email: cleanEmail,
@@ -193,13 +209,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setUser(demoUser);
       setAuthModalOpen(false);
+      showAuthNotice(`Signed in as ${demoUser.displayName}`);
       recordLoginAnalytics(demoUser);
       return demoUser;
     },
-    []
+    [showAuthNotice]
   );
 
-  const signInWithGoogle = useCallback(async (): Promise<AuthUser | null> => {
+  const signInWithGoogle = useCallback(async (): Promise<AuthUser> => {
     const auth = getFirebaseAuth();
     const provider = getGoogleProvider();
     if (!auth || !provider) {
@@ -208,6 +225,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       );
     }
     try {
+      // Keep signInWithPopup as the very first async call to preserve the browser user gesture
       const result = await signInWithPopup(auth, provider);
       const fbUser = result.user;
       const mapped: AuthUser = {
@@ -223,26 +241,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setUser(mapped);
       setAuthModalOpen(false);
+      showAuthNotice(`Signed in as ${mapped.displayName}`);
       recordLoginAnalytics(mapped);
       return mapped;
     } catch (err) {
-      const code =
-        typeof err === "object" && err !== null && "code" in err
-          ? String((err as { code?: unknown }).code || "")
-          : "";
-      if (
-        code === "auth/popup-blocked" ||
-        code === "auth/cancelled-popup-request" ||
-        code === "auth/operation-not-supported-in-this-environment"
-      ) {
-        await signInWithRedirect(auth, provider);
-        return null;
-      }
       throw new Error(
         formatFirebaseAuthError(err, "Google sign-in could not be completed.")
       );
     }
-  }, []);
+  }, [showAuthNotice]);
 
   const signInWithEmail = useCallback(
     async (email: string, password: string): Promise<AuthUser> => {
@@ -268,6 +275,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         setUser(mapped);
         setAuthModalOpen(false);
+        showAuthNotice(`Signed in as ${mapped.displayName}`);
         recordLoginAnalytics(mapped);
         return mapped;
       } catch (err) {
@@ -276,7 +284,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         );
       }
     },
-    []
+    [showAuthNotice]
   );
 
   const signUpWithEmail = useCallback(
@@ -312,6 +320,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         setUser(mapped);
         setAuthModalOpen(false);
+        showAuthNotice(`Account created — welcome, ${mapped.displayName}`);
         recordLoginAnalytics(mapped);
         return mapped;
       } catch (err) {
@@ -323,7 +332,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         );
       }
     },
-    []
+    [showAuthNotice]
+  );
+
+  const updateDisplayName = useCallback(
+    async (nextName: string): Promise<AuthUser> => {
+      const cleaned = nextName.trim();
+      if (!cleaned) {
+        throw new Error("Display name cannot be empty.");
+      }
+      if (!user) {
+        throw new Error("Sign in to update your profile.");
+      }
+      const auth = getFirebaseAuth();
+      if (auth?.currentUser && !user.isDemo) {
+        await updateProfile(auth.currentUser, { displayName: cleaned });
+      }
+      const updated: AuthUser = { ...user, displayName: cleaned };
+      if (updated.isDemo && typeof window !== "undefined") {
+        window.localStorage.setItem(
+          DEMO_USER_STORAGE_KEY,
+          JSON.stringify(updated)
+        );
+      }
+      setUser(updated);
+      showAuthNotice(`Profile updated — ${cleaned}`);
+      return updated;
+    },
+    [showAuthNotice, user]
+  );
+
+  const sendPasswordReset = useCallback(
+    async (targetEmail?: string): Promise<void> => {
+      const cleanEmail = (targetEmail ?? user?.email ?? "").trim();
+      if (!cleanEmail) {
+        throw new Error("Enter your email address first.");
+      }
+      const auth = getFirebaseAuth();
+      if (!auth) {
+        throw new Error(
+          "Password reset emails are unavailable in preview mode."
+        );
+      }
+      try {
+        await sendPasswordResetEmail(auth, cleanEmail);
+      } catch (err) {
+        throw new Error(
+          formatFirebaseAuthError(
+            err,
+            "Could not send password reset email right now."
+          )
+        );
+      }
+    },
+    [user?.email]
   );
 
   const logout = useCallback(async (): Promise<void> => {
@@ -335,7 +397,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await signOut(auth);
     }
     setUser(null);
-  }, []);
+    showAuthNotice("Signed out");
+  }, [showAuthNotice]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -344,9 +407,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isConfigured: isFirebaseConfigured,
       authModalOpen,
       setAuthModalOpen,
+      authNotice,
+      clearAuthNotice,
       signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,
+      updateDisplayName,
+      sendPasswordReset,
       signInDemo,
       logout,
     }),
@@ -354,9 +421,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       loading,
       authModalOpen,
+      authNotice,
+      clearAuthNotice,
       signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,
+      updateDisplayName,
+      sendPasswordReset,
       signInDemo,
       logout,
     ]

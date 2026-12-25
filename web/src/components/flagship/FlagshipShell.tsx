@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Menu, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Menu, Search, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useVault } from "@/context/VaultContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
@@ -14,6 +14,7 @@ import ComingSoonGateView from "@/components/ComingSoonGateView";
 import FounderPreviewBar from "@/components/FounderPreviewBar";
 import KnitxOpeningCurtain from "@/components/flagship/KnitxOpeningCurtain";
 import KnitxConciergeChat from "@/components/flagship/KnitxConciergeChat";
+import StorefrontSearchModal from "@/components/flagship/StorefrontSearchModal";
 import { ScrollProgressRail } from "@/components/flagship/KineticMotionPrimitives";
 import {
   HOUSE_NAV_KEYS,
@@ -118,7 +119,8 @@ export default function FlagshipShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const { user, setAuthModalOpen, logout } = useAuth();
+  const { user, setAuthModalOpen, logout, authNotice, clearAuthNotice } =
+    useAuth();
   const { cartCount, setCartOpen } = useVault();
   const {
     config,
@@ -133,7 +135,48 @@ export default function FlagshipShell({
   const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState<"core" | "prive" | null>(
+    null
+  );
+  const dropdownCloseTimerRef = useRef<number | null>(null);
   const [gateBypassed, setGateBypassed] = useState(false);
+
+  const openMenu = (key: "core" | "prive") => {
+    if (dropdownCloseTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(dropdownCloseTimerRef.current);
+      dropdownCloseTimerRef.current = null;
+    }
+    setOpenDropdown(key);
+  };
+
+  const scheduleCloseMenu = () => {
+    if (typeof window === "undefined") return;
+    if (dropdownCloseTimerRef.current !== null) {
+      window.clearTimeout(dropdownCloseTimerRef.current);
+    }
+    dropdownCloseTimerRef.current = window.setTimeout(() => {
+      setOpenDropdown(null);
+      dropdownCloseTimerRef.current = null;
+    }, 140);
+  };
+
+  const closeMenuImmediately = () => {
+    if (dropdownCloseTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(dropdownCloseTimerRef.current);
+      dropdownCloseTimerRef.current = null;
+    }
+    setOpenDropdown(null);
+  };
+
+  const dispatchCoreFilter = (detail: {
+    category?: string;
+    season?: "all" | "summer" | "winter" | "forever";
+  }) => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("knitx:core-filter", { detail }));
+    }
+  };
   const [previewQueryCode, setPreviewQueryCode] = useState<string | null>(null);
   const [previewSessionCode, setPreviewSessionCode] = useState<string | null>(
     null
@@ -255,7 +298,25 @@ export default function FlagshipShell({
 
   useEffect(() => {
     setDrawerOpen(false);
+    closeMenuImmediately();
   }, [pathname]);
+
+  useEffect(() => {
+    if (!openDropdown) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeMenuImmediately();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openDropdown]);
+
+  useEffect(() => {
+    return () => {
+      if (dropdownCloseTimerRef.current !== null && typeof window !== "undefined") {
+        window.clearTimeout(dropdownCloseTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -386,6 +447,27 @@ export default function FlagshipShell({
     currentPageKey,
   ]);
 
+  useEffect(() => {
+    if (bypassChrome || activeGate) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [bypassChrome, activeGate]);
+
+  const navCoreCategories = useMemo<string[]>(() => {
+    const cats = config.coreStore?.categories;
+    if (Array.isArray(cats) && cats.length > 0) {
+      return cats.slice(0, 6);
+    }
+    return ["Hoodie", "Sweatshirt", "Jogger", "Tee", "Cap", "Sock"];
+  }, [config.coreStore?.categories]);
+  const navGsmRange = config.coreStore?.gsmRangeLabel?.trim() || "240–460 GSM";
+
   if (bypassChrome) {
     return <>{children}</>;
   }
@@ -451,6 +533,16 @@ export default function FlagshipShell({
   const memberFirstName = showUser
     ? showUser.displayName.trim().split(/\s+/)[0] || "MEMBER"
     : null;
+  const memberInitials = showUser
+    ? (showUser.displayName || showUser.email || "KX")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((p) => p[0])
+        .join("")
+        .toUpperCase() || "KX"
+    : "KX";
 
   return (
     <>
@@ -660,21 +752,24 @@ export default function FlagshipShell({
                 isFloatingPillNav &&
                 isHome &&
                 !(mounted && scrolled);
-              return (
+              const hasDropdown = item.key === "core" || item.key === "prive";
+              const isDropdownOpen = hasDropdown && openDropdown === item.key;
+
+              const linkNode = (
                 <Link
-                  key={item.key}
                   href={item.href}
                   data-page-key={item.key}
+                  onClick={closeMenuImmediately}
                   style={
                     isInvertedNav
                       ? {
-                          color: isActive
+                          color: isActive || isDropdownOpen
                             ? shellPalette.bg
                             : `color-mix(in srgb, ${shellPalette.bg} 68%, transparent)`,
                         }
                       : !isTransparent && !pillDarkHero
                         ? {
-                            color: isActive
+                            color: isActive || isDropdownOpen
                               ? shellPalette.ink
                               : shellPalette.muted,
                           }
@@ -683,13 +778,22 @@ export default function FlagshipShell({
                   className={cn(
                     "relative flex h-full items-center gap-1.5 font-sans text-[11px] font-medium uppercase tracking-[0.18em] transition-colors duration-200",
                     isTransparent || pillDarkHero
-                      ? isActive
+                      ? isActive || isDropdownOpen
                         ? "text-white"
                         : "text-white/80 hover:text-white"
                       : "hover:opacity-75"
                   )}
                 >
                   <span>{item.label}</span>
+                  {hasDropdown ? (
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn(
+                        "h-3 w-3 opacity-70 transition-transform duration-200",
+                        isDropdownOpen ? "rotate-180 opacity-100" : ""
+                      )}
+                    />
+                  ) : null}
                   {!isPriveChrome &&
                   item.key === "prive" &&
                   (config.subBrands?.prive?.status ||
@@ -745,25 +849,90 @@ export default function FlagshipShell({
                   ) : null}
                 </Link>
               );
+
+              if (!hasDropdown) {
+                return <React.Fragment key={item.key}>{linkNode}</React.Fragment>;
+              }
+
+              return (
+                <div
+                  key={item.key}
+                  onMouseEnter={() =>
+                    openMenu(item.key === "core" ? "core" : "prive")
+                  }
+                  onMouseLeave={scheduleCloseMenu}
+                  className="flex h-full items-center"
+                >
+                  {linkNode}
+                </div>
+              );
             })}
           </nav>
 
-          {/* Right: Account, Bag & Mobile Trigger */}
-          <div className="flex items-center gap-2 sm:gap-6">
+          {/* Right: Search, Account (Mobile + Desktop), Bag & Mobile Trigger */}
+          <div className="flex items-center gap-2 sm:gap-5">
+            <button
+              suppressHydrationWarning
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search KNITX catalog"
+              title="Search (Ctrl+K)"
+              className={cn(
+                "inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors",
+                isTransparent
+                  ? "text-white hover:bg-white/15"
+                  : "hover:opacity-70"
+              )}
+            >
+              <Search className="h-4 w-4 stroke-[1.9]" />
+            </button>
+
             {showUser ? (
-              <div className="hidden items-center gap-2.5 sm:flex">
+              <div className="flex items-center gap-2.5">
                 <Link
-                  href="/profile"
+                  href="/account"
+                  aria-label={`Signed in as ${showUser.displayName}. Open Account`}
+                  style={{
+                    borderColor: isTransparent
+                      ? "rgba(255,255,255,0.35)"
+                      : shellPalette.border,
+                    backgroundColor: isTransparent
+                      ? "rgba(10,10,10,0.45)"
+                      : shellPalette.surface,
+                    color: isTransparent ? "#FFFFFF" : shellPalette.ink,
+                  }}
                   className={cn(
-                    "max-w-[116px] truncate font-sans text-[11px] font-semibold uppercase tracking-[0.16em] transition-opacity hover:opacity-70",
-                    pathname === "/profile" ? "underline underline-offset-4" : ""
+                    "inline-flex h-9 items-center gap-2 rounded-full border pl-1 pr-1 sm:pr-3 transition-opacity hover:opacity-85",
+                    pathname === "/account" || pathname === "/profile"
+                      ? "ring-1 ring-current/40"
+                      : ""
                   )}
                 >
-                  {memberFirstName}
+                  <span className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0A0A0A] font-mono text-[10px] font-bold text-white uppercase">
+                    {showUser.photoURL ? (
+                      <img
+                        src={showUser.photoURL}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      memberInitials
+                    )}
+                    <span
+                      aria-hidden="true"
+                      className="absolute right-0 bottom-0 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white"
+                    />
+                  </span>
+                  <span className="hidden max-w-[104px] truncate font-sans text-[11px] font-semibold uppercase tracking-[0.14em] sm:inline">
+                    {memberFirstName}
+                  </span>
                 </Link>
                 <span
                   aria-hidden="true"
-                  className={isTransparent ? "text-white/35" : "opacity-30"}
+                  className={cn(
+                    "hidden sm:inline",
+                    isTransparent ? "text-white/35" : "opacity-30"
+                  )}
                 >
                   ·
                 </span>
@@ -772,7 +941,7 @@ export default function FlagshipShell({
                   type="button"
                   onClick={() => logout()}
                   className={cn(
-                    "cursor-pointer font-sans text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors",
+                    "hidden cursor-pointer font-sans text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors sm:inline-flex",
                     isTransparent
                       ? "text-white/75 hover:text-white"
                       : "opacity-70 hover:opacity-100"
@@ -787,13 +956,14 @@ export default function FlagshipShell({
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
                 className={cn(
-                  "hidden cursor-pointer font-sans text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors sm:inline-flex",
+                  "inline-flex h-8 cursor-pointer items-center rounded-full border px-2.5 font-sans text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors sm:h-auto sm:rounded-none sm:border-0 sm:px-0 sm:text-[11px] sm:tracking-[0.16em]",
                   isTransparent
-                    ? "text-white hover:text-white/75"
-                    : "hover:opacity-70"
+                    ? "border-white/35 bg-black/30 text-white hover:bg-white hover:text-[#0A0A0A] sm:bg-transparent sm:hover:bg-transparent sm:hover:text-white/75"
+                    : "border-current/25 hover:opacity-70"
                 )}
               >
-                ACCOUNT
+                <span className="sm:hidden">SIGN IN</span>
+                <span className="hidden sm:inline">ACCOUNT</span>
               </button>
             )}
 
@@ -844,6 +1014,261 @@ export default function FlagshipShell({
           </div>
         </div>
       </header>
+
+      {/* Desktop Architectural Mega-Dropdowns (CORE & PRIVÉ) */}
+      <AnimatePresence>
+        {openDropdown ? (
+          <motion.div
+            key={openDropdown}
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            onMouseEnter={() => openMenu(openDropdown)}
+            onMouseLeave={scheduleCloseMenu}
+            style={{ top: showAnnouncement ? "92px" : "60px" }}
+            className="fixed inset-x-0 z-40 hidden justify-center px-6 pt-2 md:flex"
+          >
+            {openDropdown === "core" ? (
+              <div className="grid w-full max-w-4xl grid-cols-12 gap-6 rounded-2xl border border-black/12 bg-white/98 p-6 text-[#0A0A0A] shadow-[0_24px_70px_-20px_rgba(0,0,0,0.28)] backdrop-blur-md">
+                {/* Col 1: Shop by Category */}
+                <div className="col-span-4 space-y-2.5">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#666666]">
+                    Shop by Category
+                  </p>
+                  <ul className="space-y-1.5">
+                    <li>
+                      <Link
+                        href="/core"
+                        onClick={() => {
+                          dispatchCoreFilter({ category: "ALL", season: "all" });
+                          closeMenuImmediately();
+                        }}
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0A0A0A] transition-opacity hover:opacity-65"
+                      >
+                        <span>All Core Silhouettes</span>
+                      </Link>
+                    </li>
+                    {navCoreCategories.map((cat) => (
+                      <li key={cat}>
+                        <Link
+                          href={`/core?category=${encodeURIComponent(cat)}`}
+                          onClick={() => {
+                            dispatchCoreFilter({ category: cat });
+                            closeMenuImmediately();
+                          }}
+                          className="block text-xs font-medium text-[#52525B] transition-colors hover:text-[#0A0A0A]"
+                        >
+                          {cat}
+                        </Link>
+                      </li>
+                    ))}
+                    <li className="pt-1">
+                      <Link
+                        href="/core#set-builder"
+                        onClick={closeMenuImmediately}
+                        className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#0A0A0A] underline underline-offset-4 hover:opacity-70"
+                      >
+                        <span>Monochrome Set Builder</span>
+                      </Link>
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Col 2: By Season */}
+                <div className="col-span-4 space-y-2.5 border-l border-black/8 pl-6">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#666666]">
+                    By Season
+                  </p>
+                  <ul className="space-y-2.5">
+                    {[
+                      {
+                        season: "summer" as const,
+                        title: "Summer Collection",
+                        meta: "Breathable tees, caps & light essentials",
+                      },
+                      {
+                        season: "winter" as const,
+                        title: "Winter Heavyweight",
+                        meta: "Structured hoodies, sweatshirts & joggers",
+                      },
+                      {
+                        season: "forever" as const,
+                        title: "Forever Essentials",
+                        meta: "Year-round staples & everyday socks",
+                      },
+                    ].map((entry) => (
+                      <li key={entry.season}>
+                        <Link
+                          href={`/core?season=${entry.season}`}
+                          onClick={() => {
+                            dispatchCoreFilter({
+                              season: entry.season,
+                              category: "ALL",
+                            });
+                            closeMenuImmediately();
+                          }}
+                          className="group block"
+                        >
+                          <span className="text-xs font-semibold text-[#0A0A0A] group-hover:underline">
+                            {entry.title}
+                          </span>
+                          <span className="mt-0.5 block text-[11px] text-[#666666]">
+                            {entry.meta}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                    <li className="pt-1">
+                      <Link
+                        href="/atelier"
+                        onClick={closeMenuImmediately}
+                        className="text-xs font-medium text-[#52525B] transition-colors hover:text-[#0A0A0A]"
+                      >
+                        Atelier &amp; Fabrics →
+                      </Link>
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Col 3: Editorial Feature Card */}
+                <Link
+                  href="/core"
+                  onClick={closeMenuImmediately}
+                  className="group relative col-span-4 overflow-hidden rounded-xl bg-[#0A0A0B]"
+                >
+                  <img
+                    src="/images/v13-core-hoodie-obsidian.jpg"
+                    alt="KNITX Core"
+                    className="h-full min-h-[210px] w-full object-cover object-center opacity-85 transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+                  <div className="absolute right-4 bottom-4 left-4 text-white">
+                    <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-white/80">
+                      {navGsmRange} · PERMANENT
+                    </span>
+                    <div className="mt-1 flex items-center justify-between">
+                      <span className="font-syne text-sm font-extrabold uppercase">
+                        Explore KNITX Core
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                    </div>
+                  </div>
+                </Link>
+              </div>
+            ) : (
+              <div className="grid w-full max-w-4xl grid-cols-12 gap-6 rounded-2xl border border-[#C9A96E]/35 bg-[#0A0A0D]/98 p-6 text-[#F5F0E8] shadow-[0_24px_70px_-20px_rgba(0,0,0,0.65)] backdrop-blur-md">
+                {/* Col 1: Privé Salon */}
+                <div className="col-span-4 space-y-2.5">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#C9A96E]">
+                    Privé Salon
+                  </p>
+                  <ul className="space-y-3">
+                    {[
+                      {
+                        href: "/prive",
+                        title: "Privé Salon",
+                        meta: "Exclusive handmade releases & previews",
+                      },
+                      {
+                        href: "/drops",
+                        title: "Active Drops",
+                        meta: "Limited-batch & 1-of-1 editions",
+                      },
+                      {
+                        href: "/archive",
+                        title: "Archive Ledger",
+                        meta: "Retired patterns · Zero restocks",
+                      },
+                    ].map((entry) => (
+                      <li key={entry.href}>
+                        <Link
+                          href={entry.href}
+                          onClick={closeMenuImmediately}
+                          className="group block"
+                        >
+                          <span className="text-xs font-semibold text-[#F5F0E8] group-hover:text-[#C9A96E]">
+                            {entry.title}
+                          </span>
+                          <span className="mt-0.5 block text-[11px] text-[#9D9589]">
+                            {entry.meta}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Col 2: Community & Craft */}
+                <div className="col-span-4 space-y-2.5 border-l border-white/10 pl-6">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#C9A96E]">
+                    Community &amp; Craft
+                  </p>
+                  <ul className="space-y-3">
+                    {[
+                      {
+                        href: "/vote",
+                        title: "Community Ballot",
+                        meta: "Vote on the next Privé drop",
+                      },
+                      {
+                        href: "/submit",
+                        title: "Submit Concept",
+                        meta: "Creator residency submissions",
+                      },
+                      {
+                        href: "/atelier",
+                        title: "Atelier & Craft",
+                        meta: "Sample-first cut & sew process",
+                      },
+                    ].map((entry) => (
+                      <li key={entry.href}>
+                        <Link
+                          href={entry.href}
+                          onClick={closeMenuImmediately}
+                          className="group block"
+                        >
+                          <span className="text-xs font-semibold text-[#F5F0E8] group-hover:text-[#C9A96E]">
+                            {entry.title}
+                          </span>
+                          <span className="mt-0.5 block text-[11px] text-[#9D9589]">
+                            {entry.meta}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Col 3: Privé Feature Card */}
+                <Link
+                  href="/prive"
+                  onClick={closeMenuImmediately}
+                  className="group relative col-span-4 overflow-hidden rounded-xl border border-[#C9A96E]/25 bg-[#111114]"
+                >
+                  <img
+                    src="/images/v13-drops-shadow-runway.jpg"
+                    alt="KNITX Privé"
+                    className="h-full min-h-[210px] w-full object-cover object-center opacity-75 transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#070709]/92 via-[#070709]/35 to-transparent" />
+                  <div className="absolute right-4 bottom-4 left-4 text-[#F5F0E8]">
+                    <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#C9A96E]">
+                      BY INVITATION · ZERO RESTOCKS
+                    </span>
+                    <div className="mt-1 flex items-center justify-between">
+                      <span className="font-editorial text-lg italic">
+                        Enter KNITX Privé
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5 text-[#C9A96E] transition-transform group-hover:translate-x-1" />
+                    </div>
+                  </div>
+                </Link>
+              </div>
+            )}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {/* Full-Height Mobile Drawer (Theme & Sub-Brand Aware) */}
       <AnimatePresence>
@@ -917,50 +1342,118 @@ export default function FlagshipShell({
                     const isActive =
                       pathname === item.href ||
                       pathname.startsWith(`${item.href}/`);
+                    const subLinks: Array<{
+                      label: string;
+                      href: string;
+                      detail?: {
+                        category?: string;
+                        season?: "all" | "summer" | "winter" | "forever";
+                      };
+                    }> =
+                      item.key === "core"
+                        ? [
+                            {
+                              label: "All",
+                              href: "/core",
+                              detail: { category: "ALL", season: "all" },
+                            },
+                            {
+                              label: "Summer",
+                              href: "/core?season=summer",
+                              detail: { category: "ALL", season: "summer" },
+                            },
+                            {
+                              label: "Winter",
+                              href: "/core?season=winter",
+                              detail: { category: "ALL", season: "winter" },
+                            },
+                            ...navCoreCategories.slice(0, 3).map((cat) => ({
+                              label: cat,
+                              href: `/core?category=${encodeURIComponent(cat)}`,
+                              detail: { category: cat },
+                            })),
+                          ]
+                        : item.key === "prive"
+                          ? [
+                              { label: "Drops", href: "/drops" },
+                              { label: "Archive", href: "/archive" },
+                              { label: "Vote", href: "/vote" },
+                              { label: "Submit", href: "/submit" },
+                              { label: "Atelier", href: "/atelier" },
+                            ]
+                          : [];
+
                     return (
-                      <Link
+                      <div
                         key={item.key}
-                        href={item.href}
-                        data-page-key={item.key}
-                        onClick={() => setDrawerOpen(false)}
                         style={{ borderColor: shellPalette.border }}
-                        className="flex min-h-[52px] items-center justify-between border-b py-3.5 transition-opacity last:border-b-0 hover:opacity-75 sm:py-4"
+                        className="border-b last:border-b-0"
                       >
-                        <div className="flex items-baseline gap-4">
-                          <span
-                            style={{ color: shellPalette.muted }}
-                            className="font-mono text-[10px] tracking-[0.18em]"
-                          >
-                            {item.num}
-                          </span>
-                          <span
-                            style={{
-                              color: isActive ? accentColor : shellPalette.ink,
-                            }}
-                            className="font-syne text-xl font-extrabold uppercase tracking-[0.04em]"
-                          >
-                            {item.label}
-                          </span>
-                          {item.badge ? (
+                        <Link
+                          href={item.href}
+                          data-page-key={item.key}
+                          onClick={() => setDrawerOpen(false)}
+                          className="flex min-h-[52px] items-center justify-between py-3.5 transition-opacity hover:opacity-75 sm:py-4"
+                        >
+                          <div className="flex items-baseline gap-4">
+                            <span
+                              style={{ color: shellPalette.muted }}
+                              className="font-mono text-[10px] tracking-[0.18em]"
+                            >
+                              {item.num}
+                            </span>
                             <span
                               style={{
-                                borderColor: shellPalette.border,
-                                backgroundColor: shellPalette.surface,
-                                color: shellPalette.ink,
+                                color: isActive ? accentColor : shellPalette.ink,
                               }}
-                              className="border px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.14em]"
+                              className="font-syne text-xl font-extrabold uppercase tracking-[0.04em]"
                             >
-                              {item.badge}
+                              {item.label}
                             </span>
-                          ) : null}
-                        </div>
-                        <span
-                          style={{ color: shellPalette.muted }}
-                          className="font-mono text-[10px] uppercase tracking-[0.18em]"
-                        >
-                          {isActive ? "ACTIVE" : "→"}
-                        </span>
-                      </Link>
+                            {item.badge ? (
+                              <span
+                                style={{
+                                  borderColor: shellPalette.border,
+                                  backgroundColor: shellPalette.surface,
+                                  color: shellPalette.ink,
+                                }}
+                                className="border px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.14em]"
+                              >
+                                {item.badge}
+                              </span>
+                            ) : null}
+                          </div>
+                          <span
+                            style={{ color: shellPalette.muted }}
+                            className="font-mono text-[10px] uppercase tracking-[0.18em]"
+                          >
+                            {isActive ? "ACTIVE" : "→"}
+                          </span>
+                        </Link>
+                        {subLinks.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5 pb-3.5 pl-8">
+                            {subLinks.map((sub) => (
+                              <Link
+                                key={sub.label}
+                                href={sub.href}
+                                onClick={() => {
+                                  if (sub.detail) {
+                                    dispatchCoreFilter(sub.detail);
+                                  }
+                                  setDrawerOpen(false);
+                                }}
+                                style={{
+                                  borderColor: shellPalette.border,
+                                  color: shellPalette.muted,
+                                }}
+                                className="rounded-full border px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] transition-colors hover:border-current hover:text-current"
+                              >
+                                {sub.label}
+                              </Link>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
                     );
                   })}
                 </nav>
@@ -1010,25 +1503,47 @@ export default function FlagshipShell({
                 {showUser ? (
                   <div className="space-y-2.5">
                     <Link
-                      href="/profile"
+                      href="/account"
                       onClick={() => setDrawerOpen(false)}
                       style={{
                         borderColor: shellPalette.border,
                         backgroundColor: shellPalette.surface,
                         color: shellPalette.ink,
                       }}
-                      className="flex min-h-[44px] items-center justify-between gap-3 border px-3.5 py-2.5 transition-opacity hover:opacity-85"
+                      className="flex min-h-[52px] items-center justify-between gap-3 border px-3.5 py-2.5 transition-opacity hover:opacity-85"
                     >
-                      <div className="min-w-0">
-                        <p className="truncate font-sans text-xs font-semibold uppercase tracking-[0.14em]">
-                          {showUser.displayName}
-                        </p>
-                        <p
-                          style={{ color: shellPalette.muted }}
-                          className="font-mono text-[9px] uppercase tracking-[0.16em]"
-                        >
-                          VIEW MEMBER PROFILE
-                        </p>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0A0A0A] font-mono text-[11px] font-bold text-white uppercase">
+                          {showUser.photoURL ? (
+                            <img
+                              src={showUser.photoURL}
+                              alt=""
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            memberInitials
+                          )}
+                          <span
+                            aria-hidden="true"
+                            className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white"
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="truncate font-sans text-xs font-semibold uppercase tracking-[0.14em]">
+                              {showUser.displayName}
+                            </p>
+                            <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.12em] text-emerald-600">
+                              SIGNED IN
+                            </span>
+                          </div>
+                          <p
+                            style={{ color: shellPalette.muted }}
+                            className="font-mono text-[9px] uppercase tracking-[0.16em]"
+                          >
+                            OPEN ACCOUNT &amp; ORDERS
+                          </p>
+                        </div>
                       </div>
                       <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.16em]">
                         →
@@ -1246,10 +1761,10 @@ export default function FlagshipShell({
                   <>
                     <li>
                       <Link
-                        href="/profile"
+                        href="/account"
                         className="transition-opacity hover:opacity-60"
                       >
-                        Member Profile
+                        My Account
                       </Link>
                     </li>
                     <li>
@@ -1281,10 +1796,10 @@ export default function FlagshipShell({
                 <li>Zero deadstock · Strictly zero restocks</li>
                 <li className="pt-1 font-medium" style={{ color: shellPalette.ink }}>
                   <Link
-                    href="/profile"
+                    href="/account"
                     className="transition-opacity hover:opacity-60"
                   >
-                    Member Profile
+                    Account &amp; Orders
                   </Link>
                 </li>
               </ul>
@@ -1342,6 +1857,34 @@ export default function FlagshipShell({
         palette={shellPalette}
         pathname={normalizedPath}
       />
+
+      <StorefrontSearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        isPriveChrome={isPriveChrome}
+      />
+
+      <AnimatePresence>
+        {authNotice ? (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            transition={{ duration: 0.22 }}
+            onClick={clearAuthNotice}
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-6 left-1/2 z-[80] inline-flex -translate-x-1/2 cursor-pointer items-center gap-2.5 rounded-full border border-white/15 bg-[#0A0A0A] px-5 py-2.5 font-mono text-[11px] font-semibold tracking-[0.1em] text-white shadow-2xl"
+          >
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 shrink-0 rounded-full bg-emerald-400"
+            />
+            <span>{authNotice}</span>
+          </motion.button>
+        ) : null}
+      </AnimatePresence>
     </div>
         )
       ) : null}

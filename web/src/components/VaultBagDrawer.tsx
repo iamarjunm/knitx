@@ -17,6 +17,10 @@ import { useAuth } from "@/context/AuthContext";
 import { useStorefrontConfig } from "@/context/StorefrontConfigContext";
 import { useVault } from "@/context/VaultContext";
 import { calculateBundleDiscount } from "@/lib/core-catalog";
+import {
+  readAccountPreferences,
+  writeAccountPreferences,
+} from "@/lib/account-preferences";
 import { cn, formatInr, formatTimer } from "@/lib/utils";
 import type { OrderReceipt, ProductTier } from "@/lib/types";
 
@@ -251,9 +255,21 @@ export default function VaultBagDrawer() {
 
   useEffect(() => {
     if (cartOpen) {
+      const savedPrefs = user?.uid ? readAccountPreferences(user.uid) : null;
       setFullName(
-        (prev) => prev || user?.displayName || waitlistPass?.name || ""
+        (prev) =>
+          prev ||
+          savedPrefs?.fullName ||
+          user?.displayName ||
+          waitlistPass?.name ||
+          ""
       );
+      if (savedPrefs) {
+        setPhone((prev) => prev || savedPrefs.phone);
+        setAddress((prev) => prev || savedPrefs.address);
+        setCity((prev) => prev || savedPrefs.city);
+        setPincode((prev) => prev || savedPrefs.pincode);
+      }
       setError(null);
     }
   }, [cartOpen, user, waitlistPass]);
@@ -346,6 +362,17 @@ export default function VaultBagDrawer() {
           throw new Error(verified.error || "Payment verification failed.");
         }
 
+        if (user?.uid) {
+          const existingPrefs = readAccountPreferences(user.uid);
+          writeAccountPreferences(user.uid, {
+            ...existingPrefs,
+            fullName: fullName.trim(),
+            phone: phone.trim(),
+            address: address.trim(),
+            city: city.trim(),
+            pincode: cleanPincode,
+          });
+        }
         setRecentOrder(verified.receipt);
         clearCart();
         setCartOpen(false);
@@ -743,6 +770,48 @@ export default function VaultBagDrawer() {
                     })}
                   </div>
 
+                  {/* Complete-the-Set Bundle Progress / AOV Upsell */}
+                  {(() => {
+                    const configuredDiscount =
+                      config.coreStore?.bundleDiscountInr ?? 0;
+                    if (cart.length === 0 || configuredDiscount <= 0) {
+                      return null;
+                    }
+                    const hasTopInCart = cart.some((item) =>
+                      /hoodie|sweatshirt|crewneck/i.test(item.product.title)
+                    );
+                    const hasBottomInCart = cart.some((item) =>
+                      /jogger|trouser/i.test(item.product.title)
+                    );
+                    if (bundleDiscountInr > 0) {
+                      return (
+                        <div className="border-b border-emerald-200 bg-emerald-50 px-6 py-3 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-800 sm:px-7">
+                          COMPLETE-THE-SET UNLOCKED · −{formatInr(bundleDiscountInr)}{" "}
+                          AUTO-APPLIED
+                        </div>
+                      );
+                    }
+                    if (hasTopInCart !== hasBottomInCart) {
+                      return (
+                        <div className="flex items-center justify-between gap-3 border-b border-hairline bg-stone/60 px-6 py-3 sm:px-7">
+                          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink">
+                            Add any KNITX Core{" "}
+                            {hasTopInCart ? "Jogger" : "Hoodie or Sweatshirt"}{" "}
+                            to save {formatInr(configuredDiscount)} automatically
+                          </span>
+                          <Link
+                            href="/core"
+                            onClick={() => setCartOpen(false)}
+                            className="shrink-0 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink underline underline-offset-4 hover:opacity-70"
+                          >
+                            Pair Now →
+                          </Link>
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
+
                   {/* Indian Shipping Form */}
                   <form
                     onSubmit={handleCheckout}
@@ -1097,15 +1166,22 @@ export default function VaultBagDrawer() {
                     className="flex flex-1 cursor-pointer items-center justify-center gap-2 border border-hairline bg-surface py-3 text-xs font-medium tracking-[0.12em] text-ink uppercase transition-colors hover:border-ink"
                   >
                     <Printer className="h-3.5 w-3.5 stroke-[1.5]" />
-                    <span>Print Certificate</span>
+                    <span>Print</span>
                   </button>
+                  <Link
+                    href="/account"
+                    onClick={() => setRecentOrder(null)}
+                    className="flex flex-1 items-center justify-center border border-ink bg-surface py-3 text-xs font-medium tracking-[0.12em] text-ink uppercase transition-colors hover:bg-ink hover:text-paper"
+                  >
+                    Track in My Account
+                  </Link>
                   <button
                     type="button"
                     suppressHydrationWarning
                     onClick={() => setRecentOrder(null)}
                     className="flex-1 cursor-pointer bg-ink py-3 text-xs font-medium tracking-[0.12em] text-paper uppercase transition-opacity hover:opacity-88"
                   >
-                    Return to Archive
+                    Done
                   </button>
                 </div>
               </div>

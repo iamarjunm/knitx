@@ -1,14 +1,15 @@
 import { getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import type { Analytics } from "firebase/analytics";
 import {
+  browserLocalPersistence,
   createUserWithEmailAndPassword,
   getAuth,
-  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
+  sendPasswordResetEmail,
+  setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
-  signInWithRedirect,
   signOut,
   updateProfile,
   type Auth,
@@ -54,6 +55,9 @@ export function getFirebaseAuth(): Auth | null {
     const app = getFirebaseApp();
     if (!app) return null;
     authInstance = getAuth(app);
+    void setPersistence(authInstance, browserLocalPersistence).catch(
+      () => undefined
+    );
   }
   return authInstance;
 }
@@ -105,11 +109,10 @@ export async function getFirebaseAnalytics(): Promise<Analytics | null> {
 
 export {
   createUserWithEmailAndPassword,
-  getRedirectResult,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
-  signInWithRedirect,
   signOut,
   updateProfile,
 };
